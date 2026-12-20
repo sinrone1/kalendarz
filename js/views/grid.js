@@ -1,7 +1,7 @@
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261220191309';
-import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js?v=20261220191309';
-import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261220191309';
+import * as D from '../dates.js?v=20261220192310';
+import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js?v=20261220192310';
+import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261220192310';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -182,7 +182,9 @@ export function createGrid(ctx, mode, anchor) {
   let raf = 0, lastPt = null;
 
   function mkGhost(node, label) {
-    const gh = node.cloneNode(true); gh.classList.add('ghost'); gh.style.left = node.style.left; gh.style.width = node.style.width;
+    const gh = node.cloneNode(true); gh.classList.add('ghost');
+    // pozycja w pikselach względem całej siatki: procenty z kolumny dnia liczone od siatki rozciągały ducha na wszystkie dni
+    { const nr = node.getBoundingClientRect(), cr = cols.getBoundingClientRect(); gh.style.left = `${nr.left - cr.left}px`; gh.style.width = `${nr.width}px`; }
     gh.querySelector('.grip')?.remove();
     gh.append(h('div', { class: 'drag-time' }, label || ''));
     cols.append(gh); node.classList.add('lifted');
