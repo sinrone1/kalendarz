@@ -1,11 +1,11 @@
 // Arkusze: szczegóły wydarzenia, edytor, szybkie dodawanie (język naturalny + dyktowanie), wybór zakresu serii.
-import * as D from './dates.js?v=20261220214513';
-import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261220214513';
-import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261220214513';
-import { parseQuick } from './parser.js?v=20261220214513';
-import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField, splitEmoji, withEmoji, emojiButton } from './ui.js?v=20261220214513';
-import { placePhotoUrl, mapSnapshotUrl } from './api.js?v=20261220214513';
-import { timeBtn } from './timepick.js?v=20261220214513';
+import * as D from './dates.js?v=20261220214822';
+import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261220214822';
+import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261220214822';
+import { parseQuick } from './parser.js?v=20261220214822';
+import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField, splitEmoji, withEmoji, emojiButton } from './ui.js?v=20261220214822';
+import { placePhotoUrl, mapSnapshotUrl } from './api.js?v=20261220214822';
+import { timeBtn } from './timepick.js?v=20261220214822';
 
 export const remText = (m) => m === 0 ? 'At time of event' : m < 60 ? `${m} min before` : m < 1440 ? `${m / 60} h before` : m % 10080 === 0 ? `${m / 10080} ${m / 10080 === 1 ? 'week' : 'weeks'} before` : `${m / 1440} ${m / 1440 === 1 ? 'day' : 'days'} before`;
 export const REM_OPTIONS = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
