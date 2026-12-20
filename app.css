@@ -496,3 +496,4 @@ body[data-view="agenda"] #topbar, body[data-view="day"]:has(.allday.empty) #topb
 .ag-row .tt, .t-title, .ag-day, .t-sechead, .ag-row .when b, .ag-row .when { font-size: 1rem; font-weight: 500; }
 .ag-row .when span, .ag-row .sub, .t-meta { font-size: 0.9412rem; font-weight: 500; }
 .ag-day b { font-weight: 500; }
+.ag-row .tt, .t-title { font-weight: 600; } /* tytuły wydarzeń i zadań: 17 pt, 600 */

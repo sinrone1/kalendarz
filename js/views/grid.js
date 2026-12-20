@@ -1,7 +1,7 @@
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261220183347';
-import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js?v=20261220183347';
-import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261220183347';
+import * as D from '../dates.js?v=20261220183400';
+import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js?v=20261220183400';
+import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261220183400';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
