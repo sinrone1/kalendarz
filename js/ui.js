@@ -1,0 +1,163 @@
+// Drobne narzędzia UI: tworzenie DOM, ikony, arkusze (bottom sheets), toasty, gesty wspólne.
+export function h(tag, props = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'style') { if (typeof v === 'string') el.style.cssText = v; else for (const [sk, sv] of Object.entries(v)) { if (sk.startsWith('--')) el.style.setProperty(sk, sv); else el.style[sk] = sv; } }
+    else if (k === 'html') el.innerHTML = v;
+    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
+    else if (k === 'dataset') Object.assign(el.dataset, v);
+    else if (k === 'value') el.value = v;
+    else if (k === 'checked' || k === 'disabled' || k === 'selected') el[k] = !!v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of children.flat(Infinity)) { if (c == null || c === false) continue; el.append(c.nodeType ? c : document.createTextNode(String(c))); }
+  return el;
+}
+export const $ = (sel, root = document) => root.querySelector(sel);
+export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+const P = (d, extra = '') => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
+export const ICON = {
+  search: P('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
+  plus: P('<path d="M12 5v14M5 12h14"/>', 'stroke-width="2.4"'),
+  gear: P('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
+  cals: P('<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/>'),
+  mic: P('<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/>'),
+  trash: P('<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>'),
+  copy: P('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>'),
+  edit: P('<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'),
+  pin: P('<path d="M12 22s7-6.3 7-12a7 7 0 1 0-14 0c0 5.7 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>'),
+  clock: P('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+  bell: P('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0"/>'),
+  repeat: P('<path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/>'),
+  close: P('<path d="M18 6 6 18M6 6l12 12"/>'),
+  left: P('<path d="m15 18-6-6 6-6"/>'),
+  right: P('<path d="m9 18 6-6-6-6"/>'),
+  day: P('<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18"/><rect x="7" y="13" width="4" height="4" rx="1" fill="currentColor" stroke="none"/>'),
+  days3: P('<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M9 9v12M15 9v12"/>'),
+  week: P('<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M7.5 9v12M12 9v12M16.5 9v12"/>'),
+  month: P('<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M3 14h18M3 18h18M9 9v12M15 9v12"/>'),
+  tasks: P('<circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5-6"/>'),
+  flag: P('<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>'),
+  agenda: P('<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1" fill="currentColor"/><circle cx="3.5" cy="12" r="1" fill="currentColor"/><circle cx="3.5" cy="18" r="1" fill="currentColor"/>'),
+  note: P('<path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"/>'),
+  video: P('<rect x="2" y="6" width="14" height="12" rx="2"/><path d="m22 8-6 4 6 4z"/>'),
+  check: P('<path d="m5 12 5 5L20 7"/>', 'stroke-width="2.6"'),
+  refresh: P('<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>'),
+  offline: P('<path d="M2 2l20 20M8.5 16.4a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5-2.7M2 8.8a15 15 0 0 1 4.2-2.6M19 12.9a10 10 0 0 0-2-1.6M22 8.8A15 15 0 0 0 12 5"/><circle cx="12" cy="20" r="1" fill="currentColor"/>'),
+};
+
+let zTop = 100;
+const overlays = () => document.getElementById('overlays');
+export function sheet({ title = '', body, left, right, onClose, tall = false, cls = '' }) {
+  const root = h('div', { class: 'sheet-root', style: `z-index:${++zTop}` });
+  const backdrop = h('div', { class: 'backdrop' });
+  const leftEl = left ? h('button', { class: 'sheet-btn', onclick: () => left.onClick(api), ...(left.attrs || {}) }, left.label) : h('span', { class: 'sheet-btn ghost' });
+  const rightEl = right ? h('button', { class: 'sheet-btn strong', onclick: () => right.onClick(api), ...(right.attrs || {}) }, right.label) : h('span', { class: 'sheet-btn ghost' });
+  const head = h('div', { class: 'sheet-head' }, h('div', { class: 'grab' }), leftEl, h('h3', {}, title), rightEl);
+  const bodyEl = h('div', { class: 'sheet-body' }, body);
+  const el = h('div', { class: `sheet ${tall ? 'tall' : ''} ${cls}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, head, bodyEl);
+  root.append(backdrop, el);
+  let closed = false;
+  const api = {
+    el, root, body: bodyEl, head, setTitle: (t) => { head.querySelector('h3').textContent = t; },
+    close(reason) {
+      if (closed) return; closed = true;
+      el.style.transform = ''; root.classList.add('closing');
+      setTimeout(() => { root.remove(); onClose?.(reason); }, 220);
+    },
+  };
+  const openedAt = Date.now(); // ignoruje „ducha kliknięcia”: click po touchend, który otworzył arkusz
+  backdrop.addEventListener('click', () => { if (Date.now() - openedAt > 450) api.close('backdrop'); });
+  // przeciągnięcie w dół zamyka arkusz
+  let sy = null, dy = 0, st = 0;
+  head.addEventListener('touchstart', (e) => { sy = e.touches[0].clientY; dy = 0; st = Date.now(); el.style.transition = 'none'; }, { passive: true });
+  head.addEventListener('touchmove', (e) => { if (sy == null) return; dy = Math.max(0, e.touches[0].clientY - sy); el.style.transform = `translateY(${dy}px)`; }, { passive: true });
+  head.addEventListener('touchend', () => {
+    if (sy == null) return; el.style.transition = '';
+    const v = dy / Math.max(1, Date.now() - st);
+    if (dy > 110 || v > 0.6) api.close('swipe'); else el.style.transform = '';
+    sy = null;
+  });
+  overlays().append(root);
+  requestAnimationFrame(() => root.classList.add('open'));
+  return api;
+}
+
+export function actionSheet({ title = '', message = '', actions }) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (v) => { if (done) return; done = true; s.close(); resolve(v); };
+    const list = h('div', { class: 'actions' },
+      message && h('p', { class: 'action-msg' }, message),
+      actions.map((a) => h('button', { class: `action ${a.style || ''}`, onclick: () => finish(a.value), 'data-v': String(a.value) }, a.label)),
+      h('button', { class: 'action cancel', onclick: () => finish(null) }, 'Cancel'));
+    const s = sheet({ title, body: list, cls: 'compact', onClose: () => { if (!done) { done = true; resolve(null); } } });
+  });
+}
+
+// Toasty
+export function toast(msg, { kind = 'info', action, ms = 3200 } = {}) {
+  const root = document.getElementById('toasts');
+  const el = h('div', { class: `toast ${kind}`, role: 'status' }, h('span', {}, msg), action && h('button', { onclick: () => { action.fn(); remove(); } }, action.label));
+  const remove = () => { el.classList.add('out'); setTimeout(() => el.remove(), 200); };
+  root.append(el);
+  requestAnimationFrame(() => el.classList.add('in'));
+  const t = setTimeout(remove, ms);
+  el.addEventListener('click', (e) => { if (e.target === el) { clearTimeout(t); remove(); } });
+  return remove;
+}
+
+// Rozpoznawanie dotyku/myszy w jednym API. h: { down(pt,e)->true|false, move(pt,e), up(pt,e), cancel(e) }
+export function bindPointer(el, hd) {
+  let active = null;
+  const pt = (e, t) => ({ x: t.clientX, y: t.clientY, t: Date.now() });
+  el.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) { if (active) { hd.cancel?.(e); active = null; } return; }
+    active = 'touch'; if (hd.down(pt(e, e.touches[0]), e) === false) active = null;
+  }, { passive: true });
+  el.addEventListener('touchmove', (e) => { if (active === 'touch') hd.move(pt(e, e.touches[0]), e); }, { passive: false });
+  el.addEventListener('touchend', (e) => { if (active === 'touch') { active = null; hd.up(pt(e, e.changedTouches[0]), e); } });
+  el.addEventListener('touchcancel', (e) => { if (active === 'touch') { active = null; hd.cancel?.(e); } });
+  el.addEventListener('mousedown', (e) => {
+    if (e.button !== 0 || active) return;
+    active = 'mouse';
+    if (hd.down(pt(e, e), e) === false) { active = null; return; }
+    const mm = (ev) => hd.move(pt(ev, ev), ev);
+    const mu = (ev) => { window.removeEventListener('mousemove', mm); window.removeEventListener('mouseup', mu); if (active === 'mouse') { active = null; hd.up(pt(ev, ev), ev); } };
+    window.addEventListener('mousemove', mm); window.addEventListener('mouseup', mu);
+  });
+}
+export const lock = { drag: false }; // true gdy trwa przeciąganie/zmiana rozmiaru zdarzenia
+
+export function hexToRgb(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return [79, 140, 255];
+  const n = parseInt(m[1], 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+export const rgba = (hex, a) => { const [r, g, b] = hexToRgb(hex); return `rgba(${r},${g},${b},${a})`; };
+export const isLight = () => document.documentElement.dataset.theme === 'light';
+export function applyTheme(t) {
+  const th = t === 'dark' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = th;
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', th === 'light' ? '#ffffff' : '#000000');
+  document.querySelector('meta[name=color-scheme]')?.setAttribute('content', th);
+}
+// tło i tekst wydarzenia: w jasnym motywie pastelowe tło i przyciemniony kolor, w ciemnym odwrotnie
+const dk = (hex, k) => { const [r, g, b] = hexToRgb(hex); const f = (x) => Math.round(x * (1 - k)); return `rgb(${f(r)},${f(g)},${f(b)})`; };
+export const bgTint = (hex, a) => rgba(hex, isLight() ? Math.min(.9, a * 0.62) : a);
+export const fgTint = (hex, k) => (isLight() ? dk(hex, 0.42) : lighten(hex, k));
+// jasny odcień koloru do tekstu na ciemnym tle
+export function lighten(hex, k = 0.55) { const [r, g, b] = hexToRgb(hex); const f = (x) => Math.round(x + (255 - x) * k); return `rgb(${f(r)},${f(g)},${f(b)})`; }
+export function linkify(text) {
+  const frag = document.createDocumentFragment();
+  const re = /(https?:\/\/[^\s<]+)/g; let last = 0, m;
+  while ((m = re.exec(text))) {
+    if (m.index > last) frag.append(text.slice(last, m.index));
+    frag.append(h('a', { href: m[1], target: '_blank', rel: 'noopener' }, m[1]));
+    last = m.index + m[1].length;
+  }
+  if (last < text.length) frag.append(text.slice(last));
+  return frag;
+}

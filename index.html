@@ -1,1 +1,60 @@
-<!doctype html><meta charset="utf-8"><title>Calendar</title><p>Calendar — w budowie.</p>
+<!doctype html>
+<html data-theme="light" lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#ffffff">
+<meta name="color-scheme" content="light">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Calendar">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="app.css">
+<title>Calendar</title>
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="title-wrap">
+      <div class="title-line"><span id="titleText">Calendar</span></div>
+      <div class="sub-row"><span id="subtitle"></span><button id="status" hidden type="button"></button></div>
+    </div>
+    <div class="top-actions">
+      <button id="search-btn" class="ico" type="button" aria-label="Search"></button>
+      <button id="cals-btn" class="ico" type="button" aria-label="Calendars"></button>
+    </div>
+  </header>
+  <div id="strip" hidden></div>
+  <main id="view"></main>
+  <button id="fab" type="button" aria-label="New event"></button>
+  <nav id="tabs" aria-label="Views">
+    <button type="button" data-view="day" aria-label="Day" aria-selected="false"><span class="i"></span></button>
+    <button type="button" data-view="days3" aria-label="3 days" aria-selected="false"><span class="i"></span></button>
+    <button type="button" data-view="week" aria-label="Week" aria-selected="false"><span class="i"></span></button>
+    <button type="button" data-view="month" aria-label="Month" aria-selected="false"><span class="i"></span></button>
+    <button type="button" data-view="agenda" aria-selected="false"><span class="i"></span>Agenda</button>
+    <button type="button" data-view="tasks" aria-selected="false"><span class="i"></span>Tasks</button>
+  </nav>
+</div>
+<div id="overlays"></div>
+<div id="banners"></div>
+<div id="toasts" aria-live="polite"></div>
+<div id="login" hidden>
+  <div class="login-card">
+    <div class="login-icon"><img src="icons/icon-192.png" alt="" width="96" height="96"></div>
+    <h1>Calendar</h1>
+    <p id="login-msg"></p>
+    <a id="login-btn" class="google-btn" href="#">Sign in with Google</a>
+    <p id="login-setup" hidden class="setup">Google sign-in is not configured.</p>
+  </div>
+</div>
+<script>window.KAL_BUILD = '20261220';</script>
+<script src="js/google-shim.js"></script>
+<script type="module" src="js/chrome.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

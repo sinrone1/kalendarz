@@ -1,0 +1,509 @@
+// Stan aplikacji, cache, synchronizacja dwukierunkowa z Google Calendar, kolejka zmian offline.
+import * as D from './dates.js';
+import { api, ApiError } from './api.js';
+import * as db from './db.js';
+import { parseRule, buildRule, countBefore, untilString, untilFromMs } from './rrule.js';
+
+export const KEY_SEP = '\u0001';
+export const S = {
+  user: null, calendars: [], colors: { event: {}, calendar: {} }, events: new Map(),
+  hidden: new Set(), settings: { defaultCal: null, defaultReminder: 'cal', notify: false, view: 'day', hourH: 96, theme: 'light', tasksOn: true, showTasks: true, hiddenTaskLists: [], tasksList: 'today' },
+  taskEvents: [], taskTimed: [],
+  sync: {}, window: { min: 0, max: 0 }, queue: [], online: true, syncing: false, lastSync: 0, rev: 0, lastError: null, authRequired: false, masters: {},
+};
+const subs = new Set();
+export const subscribe = (fn) => { subs.add(fn); return () => subs.delete(fn); };
+let emitPending = false;
+export function emit(kind = 'data') {
+  S.rev++; idx = null;
+  if (emitPending) return; emitPending = true;
+  queueMicrotask(() => { emitPending = false; for (const f of subs) { try { f(kind); } catch (e) { console.error(e); } } });
+}
+export const bus = new EventTarget();
+const toast = (msg, kind = 'info') => bus.dispatchEvent(new CustomEvent('toast', { detail: { msg, kind } }));
+
+// ---- narzędzia --------------------------------------------------------------------
+const B32 = '0123456789abcdefghijklmnopqrstuv';
+export function uid() {
+  const a = new Uint8Array(26); crypto.getRandomValues(a);
+  return Array.from(a, (x) => B32[x % 32]).join('');
+}
+const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
+export function mergeNulls(t, p) { // semantyka PATCH: null usuwa, obiekty łączone
+  for (const [k, v] of Object.entries(p)) {
+    if (v === null) delete t[k];
+    else if (isObj(v) && isObj(t[k])) t[k] = mergeNulls({ ...t[k] }, v);
+    else t[k] = isObj(v) ? mergeNulls({}, v) : v;
+  }
+  return t;
+}
+function mergePatch(a, b) { // łączenie dwóch patchy (null zostaje nullem)
+  const o = { ...a };
+  for (const [k, v] of Object.entries(b)) o[k] = isObj(v) && isObj(o[k]) ? mergePatch(o[k], v) : v;
+  return o;
+}
+const keyOf = (calId, id) => calId + KEY_SEP + id;
+
+// ---- model zdarzenia --------------------------------------------------------------------
+export function norm(raw, calId) {
+  const allDay = !!raw.start?.date;
+  const ev = {
+    key: keyOf(calId, raw.id), id: raw.id, calId, raw, allDay,
+    title: raw.summary || '', location: raw.location || '', notes: raw.description || '',
+    colorId: raw.colorId || null, recurringId: raw.recurringEventId || null, status: raw.status || 'confirmed',
+    meet: raw.hangoutLink || raw.conferenceData?.entryPoints?.find((e) => e.entryPointType === 'video')?.uri || null,
+  };
+  if (allDay) { ev.s = D.dayFromIso(raw.start.date); ev.e = D.dayFromIso(raw.end?.date || raw.start.date); if (ev.e <= ev.s) ev.e = ev.s + 1; ev.startDay = ev.s; ev.endDay = ev.e - 1; }
+  else { ev.s = Date.parse(raw.start.dateTime); ev.e = Date.parse(raw.end?.dateTime || raw.start.dateTime); ev.startDay = D.dayOf(ev.s); ev.endDay = D.dayOf(Math.max(ev.s, ev.e - 1)); }
+  const me = (raw.attendees || []).find((a) => a.self);
+  ev.declined = me?.responseStatus === 'declined';
+  return ev;
+}
+export const calById = (id) => S.calendars.find((c) => c.id === id);
+export const calName = (c) => (c ? c.summaryOverride || c.summary : '');
+export const isWritable = (c) => !!c && (c.accessRole === 'owner' || c.accessRole === 'writer');
+export const writableCals = () => S.calendars.filter(isWritable);
+export const canEdit = (ev) => !!ev.task || isWritable(calById(ev.calId)) && !ev.raw.locked;
+export function evColor(ev) {
+  if (ev.task) return ev.color;
+  if (ev.colorId && S.colors.event[ev.colorId]) return S.colors.event[ev.colorId].background;
+  return calById(ev.calId)?.backgroundColor || '#4f8cff';
+}
+export function effectiveReminders(ev) {
+  const r = ev.raw.reminders;
+  if (!r || r.useDefault) return (calById(ev.calId)?.defaultReminders || []).filter((x) => x.method === 'popup' || x.method === 'email').map((x) => x.minutes);
+  return (r.overrides || []).map((x) => x.minutes);
+}
+export function defaultCalendar() {
+  return calById(S.settings.defaultCal) && isWritable(calById(S.settings.defaultCal)) ? calById(S.settings.defaultCal)
+    : S.calendars.find((c) => c.primary && isWritable(c)) || writableCals()[0] || null;
+}
+
+// ---- indeks dni ----------------------------------------------------------------------------
+let idx = null;
+function buildIndex() {
+  const m = new Map();
+  const slot = (d) => { let x = m.get(d); if (!x) { x = { allDay: [], timed: [] }; m.set(d, x); } return x; };
+  for (const ev of S.events.values()) {
+    if (ev.status === 'cancelled' || ev.declined || S.hidden.has(ev.calId)) continue;
+    if (ev.allDay) { for (let d = ev.s; d < ev.e && d < ev.s + 400; d++) slot(d).allDay.push(ev); continue; }
+    const first = ev.startDay, last = Math.min(ev.endDay, first + 60);
+    for (let d = first; d <= last; d++) {
+      const a = d === first ? D.minOf(ev.s) : 0;
+      let b = d === last ? (ev.e <= ev.s ? a : D.minOf(ev.e - 1) + 1) : 1440;
+      if (d === last && ev.endDay > last) b = 1440;
+      slot(d).timed.push({ ev, a, b: Math.max(b, a + 15 > 1440 ? 1440 : a + 15) , cont: d !== first, contEnd: d !== ev.endDay });
+    }
+  }
+  for (const ev of S.taskEvents) {
+    if (ev.allDay) { slot(ev.s).allDay.push(ev); continue; }
+    const a = D.minOf(ev.s), b = ev.e <= ev.s ? a : (ev.e - D.msAt(ev.startDay, 0)) / 60000;
+    slot(ev.startDay).timed.push({ ev, a, b: Math.max(b, Math.min(1440, a + 15)), cont: false, contEnd: false });
+  }
+  for (const x of m.values()) {
+    x.allDay.sort((p, q) => (!!p.task - !!q.task) || (p.s - q.s) || (p.task ? (p.task.time ?? 1e4) - (q.task.time ?? 1e4) : 0) || p.title.localeCompare(q.title, 'pl'));
+    x.timed.sort((p, q) => p.a - q.a || q.b - p.b);
+  }
+  return m;
+}
+const EMPTY = { allDay: [], timed: [] };
+export function dayData(day) { if (!idx) idx = buildIndex(); return idx.get(day) || EMPTY; }
+// Lista zdarzeń dnia w kolejności agendy
+export function agendaForDay(day) { const d = dayData(day); return [...d.allDay.map((ev) => ({ ev, allDay: true })), ...d.timed.map((t) => ({ ev: t.ev, a: t.a, b: t.b, cont: t.cont }))]; }
+
+// ---- init i persystencja -------------------------------------------------------------------------
+async function persistMeta() {
+  await db.kv.set('meta', { user: S.user, calendars: S.calendars, colors: S.colors, hidden: [...S.hidden], settings: S.settings, sync: S.sync, window: S.window, lastSync: S.lastSync, masters: S.masters });
+}
+export const saveSettings = () => persistMeta();
+export async function init() {
+  const meta = await db.kv.get('meta');
+  if (meta) {
+    S.user = meta.user; S.calendars = meta.calendars || []; S.colors = meta.colors || S.colors; S.hidden = new Set(meta.hidden || []);
+    Object.assign(S.settings, meta.settings || {}); S.sync = meta.sync || {}; S.window = meta.window || S.window; S.lastSync = meta.lastSync || 0; S.masters = meta.masters || {};
+  }
+  for (const rec of await db.eventsTable.all()) { const ev = norm(rec.raw, rec.calId); S.events.set(ev.key, ev); }
+  S.queue = (await db.queueTable.all()).sort((a, b) => a.qid - b.qid);
+  emit('init');
+}
+const evRecord = (ev) => ({ key: ev.key, calId: ev.calId, raw: ev.raw });
+
+// ---- synchronizacja ------------------------------------------------------------------------------------------
+function ensureWindow() {
+  const t = D.today();
+  const w = S.window;
+  if (!w.min || w.min > t - 30 || w.max < t + 120) { S.window = { min: t - 120, max: t + 400 }; S.sync = {}; return true; }
+  return false;
+}
+const iso = (day) => D.toGoogleDateTime(D.msAt(day, 0));
+function pendingDeleted(calId, raw) {
+  return S.queue.some((q) => q.type === 'delete' && q.calId === calId && (q.id === raw.id || q.id === raw.recurringEventId));
+}
+async function replaceCal(calId, rawItems) {
+  const old = [...S.events.values()].filter((e) => e.calId === calId).map((e) => e.key);
+  for (const k of old) S.events.delete(k);
+  const recs = [];
+  for (const raw of rawItems) { if (raw.status === 'cancelled' || pendingDeleted(calId, raw)) continue; const ev = norm(raw, calId); S.events.set(ev.key, ev); recs.push(evRecord(ev)); }
+  await db.eventsTable.delMany(old); await db.eventsTable.putMany(recs);
+}
+async function applyIncremental(calId, rawItems) {
+  const del = [], put = [];
+  for (const raw of rawItems) {
+    const k = keyOf(calId, raw.id);
+    if (raw.status === 'cancelled') { if (S.events.delete(k)) del.push(k); continue; }
+    if (pendingDeleted(calId, raw)) continue;
+    const ev = norm(raw, calId); S.events.set(k, ev); put.push(evRecord(ev));
+  }
+  await db.eventsTable.delMany(del); await db.eventsTable.putMany(put);
+}
+export async function syncCal(cal, { full = false } = {}) {
+  const meta = S.sync[cal.id]; const w = S.window;
+  const inc = !full && meta && meta.token && meta.min === w.min && meta.max === w.max;
+  try {
+    if (inc) {
+      const r = await api.events(cal.id, { syncToken: meta.token });
+      await applyIncremental(cal.id, r.items); S.sync[cal.id] = { ...meta, token: r.nextSyncToken || meta.token };
+    } else {
+      const r = await api.events(cal.id, { timeMin: iso(w.min), timeMax: iso(w.max) });
+      await replaceCal(cal.id, r.items); S.sync[cal.id] = { token: r.nextSyncToken, min: w.min, max: w.max };
+    }
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 410 && inc) return syncCal(cal, { full: true });
+    throw e;
+  }
+}
+function sortCalendars(items) {
+  const rank = (c) => (c.primary ? 0 : c.accessRole === 'owner' ? 1 : c.accessRole === 'writer' ? 2 : 3);
+  return items.slice().sort((a, b) => rank(a) - rank(b) || calName(a).localeCompare(calName(b), 'pl'));
+}
+let syncPromise = null;
+export function syncAll(opts = {}) {
+  if (syncPromise) return syncPromise;
+  syncPromise = (async () => {
+    S.syncing = true; emit('sync');
+    try {
+      const f = await flush();
+      if (f.stalled) { S.online = false; return; }
+      if (S.queue.some((op) => !(op.hold > Date.now()))) return;
+      const c = await api.calendars();
+      S.online = true; S.authRequired = false; S.lastError = null;
+      S.calendars = sortCalendars(c.items);
+      if (c.colors) S.colors = c.colors;
+      const known = new Set(S.calendars.map((x) => x.id));
+      const gone = [...S.events.values()].filter((e) => !known.has(e.calId)).map((e) => e.key);
+      for (const k of gone) S.events.delete(k);
+      if (gone.length) await db.eventsTable.delMany(gone);
+      if (ensureWindow() || opts.full) { S.sync = {}; }
+      if (!S.settings.defaultCal) S.settings.defaultCal = (S.calendars.find((x) => x.primary) || {}).id || null;
+      emit('calendars');
+      const targets = S.calendars.filter((x) => !S.hidden.has(x.id));
+      let i = 0;
+      const worker = async () => { while (i < targets.length) { const cal = targets[i++]; await syncCal(cal, { full: !!opts.full }); emit('data'); } };
+      await Promise.all([worker(), worker(), worker()]);
+      S.lastSync = Date.now();
+      await persistMeta();
+    } catch (e) {
+      if (e instanceof ApiError && e.reauth) { S.authRequired = true; bus.dispatchEvent(new Event('reauth')); }
+      else if (e instanceof ApiError && e.offline) S.online = false;
+      else { S.lastError = e.message; console.warn('sync', e); }
+    } finally { S.syncing = false; syncPromise = null; emit('sync'); }
+  })();
+  return syncPromise;
+}
+let rangeTimer = null;
+export function ensureRange(d0, d1) {
+  const w = S.window; if (!w.min) return;
+  if (d0 >= w.min + 2 && d1 <= w.max - 2) return;
+  S.window = { min: Math.min(w.min, d0 - 60), max: Math.max(w.max, d1 + 120) };
+  S.sync = {};
+  clearTimeout(rangeTimer); rangeTimer = setTimeout(() => syncAll({ full: true }), 250);
+}
+export async function resyncCal(calId) { const c = calById(calId); if (c) { await syncCal(c, { full: true }); await persistMeta(); emit('data'); } }
+
+export async function setCalendarVisible(calId, visible) {
+  if (visible) S.hidden.delete(calId); else S.hidden.add(calId);
+  emit('data'); await persistMeta();
+  if (visible && !S.sync[calId]) { const c = calById(calId); if (c) { try { await syncCal(c); await persistMeta(); emit('data'); } catch { /* sync ponowi */ } } }
+}
+
+// ---- kolejka zmian ---------------------------------------------------------------------------------------------------
+let qseq = Date.now();
+async function enqueue(op) {
+  // koalescencja
+  const same = (x) => x.calId === op.calId && x.id === op.id;
+  if (op.type === 'patch') {
+    const ins = S.queue.find((x) => x.type === 'insert' && same(x));
+    if (ins) { ins.body = mergeNulls({ ...ins.body }, op.body); await db.queueTable.putMany([ins]); return; }
+    const pt = S.queue.find((x) => x.type === 'patch' && same(x));
+    if (pt) { pt.body = mergePatch(pt.body, op.body); await db.queueTable.putMany([pt]); return; }
+  }
+  if (op.type === 'delete') {
+    const ins = S.queue.find((x) => x.type === 'insert' && same(x));
+    const rm = S.queue.filter((x) => same(x) && (x.type === 'patch' || x.type === 'insert'));
+    if (rm.length) { S.queue = S.queue.filter((x) => !rm.includes(x)); await db.queueTable.delMany(rm.map((x) => x.qid)); }
+    if (ins) return;
+  }
+  op.qid = ++qseq;
+  S.queue.push(op); await db.queueTable.putMany([op]);
+}
+async function dropOp(op) { S.queue = S.queue.filter((x) => x !== op); await db.queueTable.delMany([op.qid]); }
+export const pendingCount = () => S.queue.length;
+
+async function putLocal(raw, calId) { const ev = norm(raw, calId); S.events.set(ev.key, ev); await db.eventsTable.putMany([evRecord(ev)]); return ev; }
+async function delLocal(calId, id) { const k = keyOf(calId, id); S.events.delete(k); await db.eventsTable.delMany([k]); }
+
+async function runOp(op) {
+  if (op.type === 'insert') {
+    try { const r = await api.insert(op.calId, op.body); await putLocal(r, op.calId); }
+    catch (e) { if (e instanceof ApiError && e.status === 409) { const r = await api.patch(op.calId, op.id, op.body); await putLocal(r, op.calId); } else throw e; }
+  } else if (op.type === 'patch') {
+    const r = await api.patch(op.calId, op.id, op.body);
+    if (!S.queue.some((x) => x.type === 'move' && x.calId === op.calId && x.id === op.id)) await putLocal(r, op.calId);
+  } else if (op.type === 'delete') {
+    try { await api.remove(op.calId, op.id); } catch (e) { if (!(e instanceof ApiError && (e.status === 404 || e.status === 410))) throw e; }
+  } else if (op.type === 'move') {
+    const r = await api.move(op.calId, op.id, op.dest); await delLocal(op.calId, op.id); await putLocal(r, op.dest);
+  }
+}
+let flushPromise = null;
+export function flush() {
+  if (flushPromise) return flushPromise;
+  flushPromise = (async () => {
+    let resync = false;
+    for (const op of [...S.queue]) {
+      if (op.hold && op.hold > Date.now()) continue;
+      try { await runOp(op); await dropOp(op); S.online = true; }
+      catch (e) {
+        if (e instanceof ApiError && e.reauth) { S.authRequired = true; bus.dispatchEvent(new Event('reauth')); return { stalled: true }; }
+        if (e instanceof ApiError && e.transient) { if (e.offline) S.online = false; return { stalled: true }; }
+        // błąd trwały: porzucamy operację, pokazujemy powód i odświeżamy dane z serwera
+        await dropOp(op); resync = true;
+        toast(`Could not save the change: ${e.message}`, 'error');
+      }
+    }
+    if (resync) setTimeout(() => syncAll({ full: true }), 50);
+    emit('queue');
+    return { stalled: false };
+  })().finally(() => { flushPromise = null; });
+  return flushPromise;
+}
+let kickTimer = null;
+const kick = (ms = 0) => { clearTimeout(kickTimer); kickTimer = setTimeout(() => { flush().then(() => emit('queue')); }, ms); };
+
+// ---- szkic <-> zdarzenie -----------------------------------------------------------------------------------------
+export function draftFromEvent(ev) {
+  const r = ev.raw.reminders;
+  const rem = !r || r.useDefault ? { mode: 'default', list: [] } : { mode: (r.overrides || []).length ? 'custom' : 'none', list: (r.overrides || []).map((x) => x.minutes) };
+  return {
+    id: ev.id, calId: ev.calId, title: ev.title, allDay: ev.allDay, location: ev.location, notes: ev.notes, colorId: ev.colorId,
+    startMs: ev.allDay ? D.msAt(ev.s, 9 * 60) : ev.s, endMs: ev.allDay ? D.msAt(ev.s, 10 * 60) : ev.e,
+    startDay: ev.startDay, endDay: ev.allDay ? ev.endDay : ev.startDay, reminders: rem, rrule: null, rruleChanged: false,
+  };
+}
+export function newDraft({ day, startMin, endMin, allDay = false, calId } = {}) {
+  const cal = (calId && calById(calId)) || defaultCalendar();
+  const d = day ?? D.today();
+  const sm = startMin ?? 9 * 60;
+  return {
+    id: null, calId: cal?.id || null, title: '', allDay, location: '', notes: '', colorId: null,
+    startMs: D.msAt(d, sm), endMs: D.msAt(d, endMin ?? sm + 60), startDay: d, endDay: d,
+    reminders: { mode: 'default', list: [] }, rrule: null, rruleChanged: false,
+  };
+}
+export function toBody(dr, { instance = false } = {}) {
+  const b = {
+    summary: dr.title || null, location: dr.location || null, description: dr.notes || null, colorId: dr.colorId || null,
+  };
+  if (dr.allDay) {
+    b.start = { date: D.isoDate(dr.startDay), dateTime: null, timeZone: null };
+    b.end = { date: D.isoDate(dr.endDay + 1), dateTime: null, timeZone: null };
+  } else {
+    b.start = { dateTime: D.toGoogleDateTime(dr.startMs), timeZone: D.TZ, date: null };
+    b.end = { dateTime: D.toGoogleDateTime(dr.endMs), timeZone: D.TZ, date: null };
+  }
+  const r = dr.reminders;
+  b.reminders = r.mode === 'default' ? { useDefault: true } : { useDefault: false, overrides: (r.mode === 'none' ? [] : r.list).slice(0, 5).map((m) => ({ method: 'popup', minutes: m })) };
+  if (!instance && (dr.rruleChanged || !dr.id)) b.recurrence = dr.rrule ? [dr.rrule, ...(dr.rruleExtra || [])] : null;
+  return b;
+}
+function stripNulls(o) { // dla insertu: bez kluczy null
+  if (Array.isArray(o)) return o;
+  if (!isObj(o)) return o;
+  const r = {}; for (const [k, v] of Object.entries(o)) { if (v === null) continue; r[k] = stripNulls(v); } return r;
+}
+function needOnline() {
+  if (!S.online && !navigator.onLine) throw new ApiError(0, { message: 'Changes to recurring events need an internet connection.' });
+}
+
+// ---- mutacje --------------------------------------------------------------------------------------------------------------
+export async function createEvent(draft) {
+  const id = uid();
+  const body = stripNulls(toBody({ ...draft, id: null }));
+  body.id = id;
+  const now = new Date().toISOString();
+  const raw = { kind: 'calendar#event', status: 'confirmed', created: now, updated: now, ...body };
+  const ev = await putLocal(raw, draft.calId);
+  await enqueue({ type: 'insert', calId: draft.calId, id, body });
+  emit('data'); kick();
+  return ev;
+}
+async function patchLocal(ev, body) {
+  const raw = mergeNulls(JSON.parse(JSON.stringify(ev.raw)), body);
+  return putLocal(raw, ev.calId);
+}
+export async function updateEvent(ev, draft, scope = 'this') {
+  const inst = !!ev.recurringId;
+  if (!inst || scope === 'this') {
+    const body = toBody(draft, { instance: inst });
+    // zmiana kalendarza (dozwolona tylko dla zwykłych wydarzeń i całych serii)
+    await patchLocal(ev, body);
+    await enqueue({ type: 'patch', calId: ev.calId, id: ev.id, body });
+    if (draft.calId && draft.calId !== ev.calId && !inst) {
+      await enqueue({ type: 'move', calId: ev.calId, id: ev.id, dest: draft.calId });
+      await delLocal(ev.calId, ev.id);
+      const raw = mergeNulls(JSON.parse(JSON.stringify(ev.raw)), body); await putLocal(raw, draft.calId);
+    }
+    emit('data'); kick();
+    return;
+  }
+  needOnline();
+  const master = await getMaster(ev);
+  if (scope === 'all') return patchSeries(ev, draft, master);
+  return splitSeries(ev, draft, master);
+}
+export async function getMaster(ev) {
+  const id = ev.recurringId || ev.id;
+  try {
+    const m = await api.getEvent(ev.calId, id);
+    S.masters[calMasterKey(ev.calId, id)] = { recurrence: m.recurrence || [], start: m.start, end: m.end }; persistMeta();
+    return m;
+  } catch (e) { if (e instanceof ApiError && e.offline) throw new ApiError(0, { message: 'No connection. Cannot read the series rule.' }); throw e; }
+}
+export const calMasterKey = (calId, id) => calId + KEY_SEP + id;
+export const cachedMaster = (ev) => S.masters[calMasterKey(ev.calId, ev.recurringId || ev.id)] || null;
+const sameInstant = (a, b) => a === b;
+function seriesStartFromDraft(ev, draft, master) {
+  // przenosi zmianę czasu z instancji na początek serii (arytmetyka w czasie ściennym, odporna na DST)
+  if (draft.allDay) {
+    const mS = D.dayFromIso(master.start.date);
+    const ns = mS + (draft.startDay - ev.startDay);
+    return { start: { date: D.isoDate(ns), dateTime: null, timeZone: null }, end: { date: D.isoDate(ns + (draft.endDay - draft.startDay) + 1), dateTime: null, timeZone: null } };
+  }
+  const mMs = Date.parse(master.start.dateTime);
+  const ns = D.msAt(D.dayOf(mMs) + (D.dayOf(draft.startMs) - ev.startDay), D.minOf(draft.startMs));
+  return { start: { dateTime: D.toGoogleDateTime(ns), timeZone: D.TZ, date: null }, end: { dateTime: D.toGoogleDateTime(ns + (draft.endMs - draft.startMs)), timeZone: D.TZ, date: null } };
+}
+async function patchSeries(ev, draft, master) {
+  const body = toBody(draft, { instance: false });
+  const timeChanged = draft.allDay !== ev.allDay || (draft.allDay ? draft.startDay !== ev.startDay || draft.endDay !== ev.endDay : draft.startMs !== ev.s || draft.endMs !== ev.e);
+  if (timeChanged) Object.assign(body, seriesStartFromDraft(ev, draft, master)); else { delete body.start; delete body.end; }
+  if (!draft.rruleChanged) delete body.recurrence;
+  const r = await api.patch(ev.calId, master.id, body);
+  if (draft.calId && draft.calId !== ev.calId) await api.move(ev.calId, master.id, draft.calId);
+  await resyncCal(ev.calId); if (draft.calId !== ev.calId) await resyncCal(draft.calId);
+  return r;
+}
+function ruleLine(master) { return (master.recurrence || []).find((x) => /^RRULE:/i.test(x)); }
+async function splitSeries(ev, draft, master) {
+  const rule = ruleLine(master);
+  if (!rule) return patchSeries(ev, draft, master);
+  const mAll = !!master.start.date;
+  const mStartDay = mAll ? D.dayFromIso(master.start.date) : D.dayOf(Date.parse(master.start.dateTime));
+  const mStartMin = mAll ? 0 : D.minOf(Date.parse(master.start.dateTime));
+  if (ev.startDay === mStartDay && (mAll || D.minOf(ev.s) === mStartMin)) return patchSeries(ev, draft, master);
+  const pr = parseRule(rule);
+  let first = { ...pr }, second = { ...pr };
+  if (pr.count) {
+    const n1 = countBefore(rule, mStartDay, ev.startDay, mStartMin);
+    first.count = n1; second.count = Math.max(1, pr.count - n1);
+  } else {
+    first.until = mAll ? untilString(ev.startDay - 1, true) : untilFromMs(ev.s - 1000);
+  }
+  first.until = pr.count ? null : first.until;
+  const others = (master.recurrence || []).filter((x) => x !== rule);
+  await api.patch(ev.calId, master.id, { recurrence: [buildRule({ ...first, byday: pr.byday, bymonthday: pr.bymonthday, bymonth: pr.bymonth }), ...others] });
+  const body = stripNulls(toBody({ ...draft, id: null }));
+  const newRule = draft.rruleChanged ? draft.rrule : buildRule({ ...second, byday: pr.byday, bymonthday: pr.bymonthday, bymonth: pr.bymonth });
+  body.recurrence = newRule ? [newRule, ...others] : undefined; if (!body.recurrence) delete body.recurrence;
+  body.id = uid();
+  await api.insert(draft.calId || ev.calId, body);
+  await resyncCal(ev.calId); if (draft.calId && draft.calId !== ev.calId) await resyncCal(draft.calId);
+}
+
+// Usuwanie. Zwraca funkcję "cofnij" (zmiana jest wstrzymana na kilka sekund, więc cofnięcie jest bezpieczne).
+export const UNDO_MS = 6000;
+export async function deleteEvent(ev, scope = 'this') {
+  const inst = !!ev.recurringId;
+  if (inst && scope === 'following') {
+    needOnline();
+    const master = await getMaster(ev); const rule = ruleLine(master);
+    const mAll = !!master.start.date;
+    const mStartDay = mAll ? D.dayFromIso(master.start.date) : D.dayOf(Date.parse(master.start.dateTime));
+    const mStartMin = mAll ? 0 : D.minOf(Date.parse(master.start.dateTime));
+    if (!rule || (ev.startDay === mStartDay && (mAll || D.minOf(ev.s) === mStartMin))) return deleteEvent({ ...ev, recurringId: ev.recurringId, id: ev.id }, 'all');
+    const pr = parseRule(rule);
+    const upd = { ...pr }; if (pr.count) upd.count = countBefore(rule, mStartDay, ev.startDay, mStartMin); else upd.until = mAll ? untilString(ev.startDay - 1, true) : untilFromMs(ev.s - 1000);
+    const others = (master.recurrence || []).filter((x) => x !== rule);
+    await api.patch(ev.calId, master.id, { recurrence: [buildRule(upd), ...others] });
+    await resyncCal(ev.calId);
+    return null;
+  }
+  const targetId = inst && scope === 'all' ? ev.recurringId : ev.id;
+  const removed = [];
+  if (inst && scope === 'all') for (const x of S.events.values()) { if (x.calId === ev.calId && (x.recurringId === ev.recurringId || x.id === ev.recurringId)) removed.push(x); }
+  else { const x = S.events.get(ev.key); if (x) removed.push(x); }
+  for (const x of removed) await delLocal(x.calId, x.id);
+  const wasQueuedInsert = S.queue.some((q) => q.type === 'insert' && q.calId === ev.calId && q.id === targetId);
+  const snapshot = [...S.queue];
+  const op = { type: 'delete', calId: ev.calId, id: targetId, hold: Date.now() + UNDO_MS };
+  await enqueue(op);
+  emit('data');
+  setTimeout(() => kick(), UNDO_MS + 50);
+  return async function undo() {
+    // przywróć lokalnie i usuń wstrzymaną operację
+    S.queue = snapshot; await db.queueTable.clear(); await db.queueTable.putMany(S.queue);
+    for (const x of removed) await putLocal(x.raw, x.calId);
+    emit('data');
+    void wasQueuedInsert;
+  };
+}
+
+// Przesuwanie i zmiana czasu trwania gestem
+export async function reschedule(ev, { startMs, endMs, startDay, endDay }, scope = 'this') {
+  const d = draftFromEvent(ev);
+  if (ev.allDay) { d.startDay = startDay; d.endDay = endDay; } else { d.startMs = startMs; d.endMs = endMs; d.startDay = D.dayOf(startMs); d.endDay = D.dayOf(startMs); }
+  return updateEvent(ev, d, scope);
+}
+
+// ---- wyszukiwanie ----------------------------------------------------------------------------------------------------------------
+export function searchLocal(q) {
+  const f = D.fold(q).trim(); if (!f) return [];
+  const words = f.split(/\s+/);
+  const out = [];
+  for (const ev of S.events.values()) {
+    if (ev.status === 'cancelled' || S.hidden.has(ev.calId)) continue;
+    const hay = D.fold(`${ev.title} ${ev.location} ${ev.notes} ${calName(calById(ev.calId))}`);
+    if (words.every((w) => hay.includes(w))) out.push(ev);
+  }
+  return out;
+}
+export async function searchRemote(q) {
+  const t = D.today();
+  const res = [];
+  const cals = S.calendars.filter((c) => !S.hidden.has(c.id));
+  await Promise.all(cals.map(async (c) => {
+    try {
+      const r = await api.events(c.id, { q, timeMin: iso(t - 730), timeMax: iso(t + 730) });
+      for (const raw of r.items) if (raw.status !== 'cancelled') res.push(norm(raw, c.id));
+    } catch { /* pomijamy pojedyncze błędy */ }
+  }));
+  return res;
+}
+
+export async function logoutAndWipe() {
+  try { await api.logout(); } catch { /* */ }
+  S.events.clear(); S.calendars = []; S.user = null; S.queue = []; S.sync = {};
+  await db.wipe(); emit('data');
+}
+export function setUser(u) { S.user = u; persistMeta(); }
+export { ApiError };

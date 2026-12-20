@@ -1,0 +1,272 @@
+// Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
+import * as D from '../dates.js';
+import { S, dayData, evColor, canEdit, calById, calName } from '../store.js';
+import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint } from '../ui.js';
+
+const SNAP = 15;
+const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
+export function layoutCluster(items) {
+  const out = []; let cluster = [], end = -1;
+  const flush = () => {
+    if (!cluster.length) return;
+    const ends = [];
+    for (const it of cluster) { let c = ends.findIndex((e) => e <= it.a); if (c < 0) { c = ends.length; ends.push(it.b); } else ends[c] = it.b; it.col = c; }
+    for (const it of cluster) it.n = ends.length;
+    out.push(...cluster); cluster = [];
+  };
+  for (const it of items) { if (cluster.length && it.a >= end) { flush(); end = -1; } cluster.push(it); end = Math.max(end, it.b); }
+  flush(); return out;
+}
+const snap = (m) => Math.round(m / SNAP) * SNAP;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+export function createGrid(ctx, mode, anchor) {
+  const HH = S.settings.hourH || 96;
+  const ppm = HH / 60;
+  const strip = mode === 'days3'; // 3 dni: pas 5 kolumn (po jednej zapasowej z każdej strony), przesuwany o jeden dzień
+  const days = mode === 'day' ? [anchor] : strip ? [anchor - 1, anchor, anchor + 1, anchor + 2, anchor + 3] : Array.from({ length: 7 }, (_, i) => D.weekStart(anchor) + i);
+  const nd = days.length, LO = strip ? 1 : 0, HI = strip ? nd - 2 : nd - 1;
+  const vis = strip ? days.slice(1, 4) : days;
+  const stripEls = [];
+  const clipOf = (inner) => { if (!strip) return inner; const s = h('div', { class: 'strip-in' }, inner); stripEls.push(s); return h('div', { class: 'clip' }, s); };
+  const el = h('div', { class: `page grid ${mode}` });
+  const head = mode !== 'day' ? h('div', { class: 'wk-head' }, h('div', { class: 'gutter' }, h('span', { class: 'wk-num' }, 'wk ' + D.isoWeek(vis[0]))), clipOf(days.map((d) => h('button', { class: `wk-day ${d === D.today() ? 'today' : ''} ${mode === 'week' && d === ctx.cursor() ? 'sel' : ''}`, onclick: () => ctx.goDay(d), 'aria-label': D.fmtDayLong(d) }, h('span', { class: 'l' }, D.WD_SHORT[D.dow(d)].replace('.', '')), h('span', { class: 'n' }, D.ymd(d).d))))) : null;
+  const allday = h('div', { class: 'allday' });
+  const scroller = h('div', { class: 'scroller' });
+  const tl = h('div', { class: 'timeline', style: { height: `${24 * HH}px` } });
+  const gutter = h('div', { class: 'gutter-col' }, Array.from({ length: 23 }, (_, i) => h('span', { class: 'hl', style: { top: `${(i + 1) * HH}px` } }, String(i + 1))));
+  const cols = h('div', { class: 'cols' });
+  const colEls = days.map((d) => h('div', { class: `col ${d === D.today() ? 'today' : ''}`, dataset: { day: d } }));
+  for (let i = 1; i < 24; i++) cols.append(h('div', { class: 'hline', style: { top: `${i * HH}px` } }));
+  cols.append(...colEls);
+  tl.append(gutter, clipOf(cols)); scroller.append(tl);
+  el.append(...[head, allday, scroller].filter(Boolean));
+
+  let dragging = false, dirty = false, nowTimer = null;
+
+  function evBox(seg, day) {
+    const { ev, a, b } = seg;
+    const c = evColor(ev);
+    const top = a * ppm, height = Math.max(14, (b - a) * ppm - 1);
+    const editable = canEdit(ev); // przenosić można także wydarzenia przechodzące przez północ; długość zmienia się tylko przy wydarzeniu w obrębie jednego dnia
+    const resizable = editable && !seg.cont && !seg.contEnd;
+    const time = `${D.fmtTime(a)}–${D.fmtTime(b === 1440 ? 1440 : b)}`;
+    const short = height < 34;
+    const node = h('div', {
+      class: `ev ${height < 30 ? 's' : ''} ${seg.cont ? 'cont' : ''} ${editable ? 'editable' : ''} ${ev.task ? 'task' : ''} ${ev.done ? 'done' : ''}`, dataset: { key: ev.key },
+      style: { top: `${top}px`, height: `${height}px`, '--c': c, '--bg': bgTint(c, 0.3), '--fg': fgTint(c, 0.62) },
+    },
+    !short && h('div', { class: 'm tmr' }, ev.allDay ? '' : D.fmtTime(a)),
+    h('div', { class: 't' }, (ev.prefix || '') + (ev.title || '(No title)'), short ? h('span', { class: 'tm' }, ' ' + D.fmtTime(a)) : null),
+    height >= 62 && ev.location ? h('div', { class: 'm loc' }, ev.location) : null,
+    resizable && height >= 26 ? h('div', { class: 'grip', 'aria-hidden': 'true' }) : null);
+    void time;
+    return node;
+  }
+
+  function chip(ev, day) {
+    const c = evColor(ev);
+    const span = ev.e - ev.s;
+    const idx = day - ev.s + 1;
+    void span; void idx; // licznik „n/N” zbędny: wielodniowe wydarzenia są jednym paskiem przez kolumny
+    return h('button', { class: `chip ${ev.task ? 'task' : ''} ${ev.done ? 'done' : ''}`, style: { '--c': c, '--bg': bgTint(c, 0.34), '--fg': fgTint(c, 0.7) }, dataset: { key: ev.key }, onclick: () => ctx.openEvent(ev) },
+      h('span', { class: 'ct' }, (ev.prefix || '') + (ev.title || '(No title)')));
+  }
+
+  function paint() {
+    if (dragging) { dirty = true; return; }
+    dirty = false;
+    // całodniowe
+    allday.replaceChildren();
+    // wydarzenia całodniowe: wielodniowe to jeden pasek rozciągnięty przez kolumny dni (jak w Fantastical)
+    const items = new Map();
+    days.forEach((d, i) => { for (const ev of dayData(d).allDay) { const it = items.get(ev.key); if (it) it.to = i + 1; else items.set(ev.key, { ev, from: i, to: i + 1 }); } });
+    const list = [...items.values()].sort((p, q) => (q.to - q.from) - (p.to - p.from) || p.from - q.from || (!!p.ev.task - !!q.ev.task) || (p.ev.title || '').localeCompare(q.ev.title || '', 'pl'));
+    const lanes = [];
+    for (const it of list) { let l = lanes.findIndex((r) => r.every((o) => o.to <= it.from || o.from >= it.to)); if (l < 0) { l = lanes.length; lanes.push([]); } lanes[l].push(it); it.lane = l; }
+    allday.classList.toggle('empty', list.length === 0);
+    if (list.length) {
+      allday.append(h('div', { class: 'gutter ad-label' }, mode === 'day' ? 'all day' : 'all day'));
+      const wrap = h('div', { class: 'ad-grid', style: { gridTemplateColumns: `repeat(${nd}, minmax(0, 1fr))` } });
+      for (const it of list) {
+        const c = chip(it.ev, days[it.from]);
+        c.style.gridColumn = `${it.from + 1} / ${it.to + 1}`; c.style.gridRow = String(it.lane + 1);
+        if (!it.ev.task && days[it.from] > it.ev.s) c.classList.add('cl');
+        if (!it.ev.task && days[it.to - 1] < it.ev.e - 1) c.classList.add('cr');
+        wrap.append(c);
+      }
+      allday.append(clipOf(wrap));
+    }
+    // oś czasu
+    days.forEach((d, i) => {
+      const col = colEls[i]; col.replaceChildren();
+      const segs = layoutCluster(dayData(d).timed.map((t) => ({ ...t })));
+      for (const seg of segs) {
+        const node = evBox(seg, d);
+        node.style.left = `calc(${(seg.col / seg.n) * 100}% + 1px)`;
+        node.style.width = `calc(${100 / seg.n}% - 3px)`;
+        node._seg = seg; node._day = d;
+        col.append(node);
+      }
+    });
+    updateNow();
+  }
+  function updateNow() {
+    $now?.remove(); $now = null; $nowLbl?.remove(); $nowLbl = null;
+    for (const hl of gutter.querySelectorAll('.hl.dim')) hl.classList.remove('dim');
+    const i = days.indexOf(D.today());
+    if (i < 0) return;
+    const min = D.nowMin();
+    $now = h('div', { class: 'now', style: { top: `${min * ppm}px` } }, h('i'));
+    colEls[i].append($now);
+    // czerwona godzina w kolumnie godzin, zamiast najbliższej pełnej godziny
+    $nowLbl?.remove(); $nowLbl = h('div', { class: 'now-lbl', style: { top: `${min * ppm}px` } }, D.fmtTime(min)); gutter.append($nowLbl);
+    for (const hl of gutter.querySelectorAll('.hl')) hl.classList.toggle('dim', Math.abs(parseFloat(hl.style.top) - min * ppm) < 18);
+  }
+  let $now = null, $nowLbl = null;
+  nowTimer = setInterval(updateNow, 30000);
+
+  // --- gesty -------------------------------------------------------------------------------------------
+  const geo = () => { const r = cols.getBoundingClientRect(); return { left: r.left, top: r.top, w: r.width / nd }; };
+  let g = null; // stan gestu
+  const findSeg = (node) => ({ ev: node._seg.ev, seg: node._seg, day: node._day });
+  let raf = 0, lastPt = null;
+
+  function mkGhost(node, label) {
+    const gh = node.cloneNode(true); gh.classList.add('ghost'); gh.style.left = node.style.left; gh.style.width = node.style.width;
+    gh.querySelector('.grip')?.remove();
+    gh.append(h('div', { class: 'drag-time' }, label || ''));
+    cols.append(gh); node.classList.add('lifted');
+    return gh;
+  }
+  function place(pt) {
+    const ge = geo();
+    const min = (pt.y - ge.top) / ppm;
+    if (g.mode === 'drag') {
+      const idx = nd === 1 ? 0 : clamp(Math.floor((pt.x - ge.left) / ge.w), LO, HI);
+      const dur = g.seg.b - g.seg.a;
+      let start = snap(min - g.grab); start = clamp(start, 0, 1440 - dur);
+      g.idx = idx; g.start = start; g.end = start + dur;
+      Object.assign(g.ghost.style, { top: `${start * ppm}px`, left: `${idx * ge.w + 2}px`, width: `${ge.w - 5}px`, height: `${dur * ppm - 1}px` });
+      g.ghost.querySelector('.drag-time').textContent = `${D.fmtTime(start)}–${D.fmtTime(g.end)}${nd > 1 ? ' · ' + D.WD_SHORT[D.dow(days[idx])] : ''}`;
+    } else if (g.mode === 'resize') {
+      let end = snap(min); end = clamp(end, g.seg.a + SNAP, 1440);
+      g.end = end;
+      g.ghost.style.height = `${(end - g.seg.a) * ppm - 1}px`;
+      g.ghost.querySelector('.drag-time').textContent = `${D.fmtTime(g.seg.a)}–${D.fmtTime(end)}`;
+    }
+  }
+  function autoscroll() {
+    if (!g || !(g.mode === 'drag' || g.mode === 'resize') || !lastPt) { raf = 0; return; }
+    const r = scroller.getBoundingClientRect(); let dy = 0;
+    if (lastPt.y < r.top + 56) dy = -Math.ceil((r.top + 56 - lastPt.y) / 5);
+    else if (lastPt.y > r.bottom - 56) dy = Math.ceil((lastPt.y - (r.bottom - 56)) / 5);
+    if (dy) { scroller.scrollTop += clamp(dy, -18, 18); place(lastPt); }
+    raf = requestAnimationFrame(autoscroll);
+  }
+  function begin(mode, node, pt) {
+    const { ev, seg, day } = findSeg(node);
+    const ge = geo();
+    g = { ...g, mode, ev, seg, day, node, grab: (pt.y - ge.top) / ppm - seg.a };
+    g.ghost = mkGhost(node, '');
+    dragging = true; lock.drag = true;
+    if (navigator.vibrate) navigator.vibrate(8);
+    document.body.classList.add('no-select');
+    place(pt); lastPt = pt; raf = requestAnimationFrame(autoscroll);
+  }
+  function end(commit) {
+    if (!g) return;
+    clearTimeout(g.timer); cancelAnimationFrame(raf);
+    const wasDrag = g.mode === 'drag' || g.mode === 'resize';
+    const gg = g; g = null;
+    if (wasDrag) {
+      gg.ghost.remove(); gg.node.classList.remove('lifted');
+      dragging = false; lock.drag = false; document.body.classList.remove('no-select');
+      if (commit) {
+        const { ev, seg } = gg;
+        if (gg.mode === 'drag') {
+          const day = days[gg.idx];
+          if (!(day === gg.day && gg.start === seg.a)) {
+            // odcinek wydarzenia wielodniowego: przesuwamy cały czas trwania o różnicę położenia odcinka
+            const offMs = D.msAt(gg.day, seg.a) - ev.s;
+            const startMs = D.msAt(day, gg.start) - offMs; ctx.reschedule(ev, { startMs, endMs: startMs + (ev.e - ev.s) }, 'move');
+          }
+        } else if (gg.end !== seg.b) {
+          ctx.reschedule(ev, { startMs: ev.s, endMs: D.msAt(gg.day, gg.end) }, 'resize');
+        }
+      }
+      if (dirty) paint();
+    }
+  }
+  bindPointer(scroller, {
+    down(pt, e) {
+      if (lock.drag) return false;
+      const node = e.target.closest?.('.ev:not(.ghost)');
+      g = { start: pt, mode: 'pending', moved: false, isTouch: e.type === 'touchstart' };
+      if (node) {
+        const { ev } = findSeg(node);
+        g.node = node; g.target = 'ev';
+        // przeniesienie i zmiana długości dopiero po przytrzymaniu (HOLD ms) bez ruchu; zwykłe przesunięcie palcem to przewijanie albo zmiana dnia
+        if (node.classList.contains('editable')) {
+          const mode = e.target.closest('.grip') ? 'resize' : 'drag';
+          g.timer = setTimeout(() => { if (g && g.mode === 'pending' && !g.moved) begin(mode, node, g.start); }, HOLD);
+        }
+        void ev;
+      } else {
+        g.target = 'empty';
+        g.timer = setTimeout(() => {
+          if (g && g.mode === 'pending' && !g.moved) {
+            const ge = geo(); const day = days[nd === 1 ? 0 : clamp(Math.floor((g.start.x - ge.left) / ge.w), LO, HI)];
+            const min = clamp(snap((g.start.y - ge.top) / ppm - 30), 0, 1380);
+            g.mode = 'created'; if (navigator.vibrate) navigator.vibrate(8);
+            ctx.createAt(day, min);
+          }
+        }, 480);
+      }
+    },
+    move(pt, e) {
+      if (!g) return;
+      lastPt = pt;
+      const dist = Math.hypot(pt.x - g.start.x, pt.y - g.start.y);
+      if (g.mode === 'pending') {
+        if (dist > 8) {
+          g.moved = true;
+          clearTimeout(g.timer);
+        }
+        return;
+      }
+      if (g.mode === 'drag' || g.mode === 'resize') { if (e.cancelable) e.preventDefault(); place(pt); }
+    },
+    up(pt) {
+      if (!g) return;
+      if (g.mode === 'pending' && !g.moved && g.target === 'ev') { const { ev } = findSeg(g.node); clearTimeout(g.timer); g = null; ctx.openEvent(ev); return; }
+      end(true);
+      g = null;
+    },
+    cancel() { end(false); g = null; },
+  });
+
+  function scrollToDefault() {
+    let target;
+    if (vis.includes(D.today())) target = Math.max(0, D.nowMin() - 90) * ppm;
+    else {
+      const first = Math.min(...vis.map((d) => dayData(d).timed[0]?.a ?? 1440));
+      target = (first < 1440 ? Math.max(0, first - 60) : 7 * 60) * ppm;
+    }
+    scroller.scrollTop = target;
+  }
+  paint();
+  return {
+    el, paint, scroller, kind: mode, anchor,
+    getScroll: () => scroller.scrollTop, setScroll: (v) => { scroller.scrollTop = v; },
+    strip, slideBy(dx) { for (const e of stripEls) { e.style.transition = 'none'; e.style.transform = `translateX(calc(-20% + ${dx}px))`; } },
+    colW: () => (stripEls[0] ? stripEls[0].parentElement.clientWidth / 3 : 0),
+    settle(dir) { // dir: 1 = następny dzień, -1 = poprzedni, 0 = wróć
+      const w = stripEls[0] ? stripEls[0].parentElement.clientWidth / 3 : 0;
+      for (const e of stripEls) { e.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1)'; e.style.transform = `translateX(calc(-20% - ${dir * w}px))`; }
+      return new Promise((res) => setTimeout(res, 235));
+    },
+    scrollToDefault, scrollToNow: () => scroller.scrollTo({ top: Math.max(0, D.nowMin() - 90) * ppm, behavior: 'smooth' }),
+    destroy() { clearInterval(nowTimer); end(false); },
+  };
+}

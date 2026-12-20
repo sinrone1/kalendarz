@@ -1,0 +1,413 @@
+// Zadania: Google Tasks (listy = projekty, podzadania, termin jako sama data) + pola, których Google nie ma
+// (priorytet, godzina, tagi, powtarzanie), zapisywane w stopce notatki zadania: "[kal: p3 t17:30 #dom r:FREQ=WEEKLY]".
+// Zmiany działają offline: są zapisywane lokalnie od razu i wysyłane w kolejności, gdy wróci łączność.
+import * as D from './dates.js';
+import { api, ApiError } from './api.js';
+import * as db from './db.js';
+import { S, emit, bus, uid, syncAll, saveSettings } from './store.js';
+import { parseQuick } from './parser.js';
+import { parseRule, expandDays } from './rrule.js';
+
+export const T = { lists: [], tasks: [], queue: [], status: 'idle', syncing: false, lastSync: 0, loaded: false, message: '' };
+export const SEP = '\u0001';
+export const UNDO_MS = 6000;
+const toast = (msg, kind = 'info') => bus.dispatchEvent(new CustomEvent('toast', { detail: { msg, kind } }));
+export const PALETTE = ['#4f8cff', '#33b679', '#f6bf26', '#e67c73', '#9e69af', '#039be5', '#f4511e', '#8e8e93'];
+
+// ---- stopka z polami dodatkowymi ----------------------------------------------------------------------------------
+const FOOT = /(?:\n{1,2}|^)\[kal:([^\]]*)\]\s*$/;
+export function parseNotes(raw) {
+  const text = String(raw || '');
+  const m = FOOT.exec(text);
+  const ex = { p: 0, time: null, end: null, color: null, tags: [], rep: null };
+  if (!m) return { notes: text, ...ex };
+  for (const tok of m[1].trim().split(/\s+/)) {
+    if (/^p[1-3]$/.test(tok)) ex.p = +tok[1];
+    else if (/^t\d{2}:\d{2}(-\d{2}:\d{2})?$/.test(tok)) {
+      const [a, b] = tok.slice(1).split('-'); const mins = (s) => { const [hh, mm] = s.split(':').map(Number); return hh < 24 && mm < 60 ? hh * 60 + mm : (hh === 24 && mm === 0 ? 1440 : null); };
+      ex.time = mins(a); if (b) ex.end = mins(b);
+    }
+    else if (/^c:[0-9a-fA-F]{6}$/.test(tok)) ex.color = '#' + tok.slice(2).toLowerCase();
+    else if (tok.startsWith('#') && tok.length > 1) ex.tags.push(tok.slice(1));
+    else if (tok.startsWith('r:') && tok.length > 2) ex.rep = 'RRULE:' + tok.slice(2);
+  }
+  if (ex.time == null || ex.end == null || ex.end <= ex.time) ex.end = null;
+  return { notes: text.slice(0, m.index), ...ex };
+}
+export function composeNotes(notes, ex) {
+  const parts = [];
+  if (ex.p) parts.push('p' + ex.p);
+  if (ex.time != null) parts.push('t' + D.fmtTime(ex.time) + (ex.end != null && ex.end > ex.time ? '-' + D.fmtTime(ex.end) : ''));
+  if (ex.color) parts.push('c:' + String(ex.color).replace('#', '').toLowerCase());
+  for (const t of ex.tags || []) parts.push('#' + t);
+  if (ex.rep) parts.push('r:' + ex.rep.replace(/^RRULE:/i, ''));
+  const base = String(notes || '').replace(/\s+$/, '');
+  if (!parts.length) return base;
+  return (base ? base + '\n\n' : '') + `[kal: ${parts.join(' ')}]`;
+}
+export const cleanTag = (s) => String(s || '').replace(/^#+/, '').toLowerCase().replace(/[^a-z0-9_\-ąćęłńóśźż]/g, '');
+
+// ---- model --------------------------------------------------------------------------------------------------------------
+export function normTask(raw, listId) {
+  const x = parseNotes(raw.notes);
+  const due = raw.due ? D.dayFromIso(raw.due) : null;
+  return {
+    key: listId + SEP + raw.id, id: raw.id, listId, raw, title: raw.title || '', notes: x.notes, done: raw.status === 'completed',
+    due, parent: raw.parent || null, position: raw.position || '', p: x.p, time: x.time, end: x.end, color: x.color, tags: x.tags, rep: x.rep,
+    completed: raw.completed ? Date.parse(raw.completed) : null, updated: raw.updated ? Date.parse(raw.updated) : 0,
+  };
+}
+const dueIso = (day) => D.isoDate(day) + 'T00:00:00.000Z';
+export const isTmp = (id) => String(id).startsWith('tmp_');
+export const listById = (id) => T.lists.find((l) => l.id === id);
+export const taskById = (listId, id) => T.tasks.find((t) => t.listId === listId && t.id === id);
+export const listColor = (listId) => { const ov = S.settings.listColors?.[listId]; if (ov) return ov; const i = T.lists.findIndex((l) => l.id === listId); return PALETTE[(i < 0 ? 0 : i) % PALETTE.length]; };
+const bySibling = (a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : a.seq - b.seq);
+let seqN = 0;
+export function childrenOf(t) { return T.tasks.filter((x) => x.listId === t.listId && x.parent === t.id).sort(bySibling); }
+export function topLevel(listId) { return T.tasks.filter((x) => x.listId === listId && !x.parent).sort(bySibling); }
+// Zadania listy w kolejności drzewa (rodzic, jego podzadania)
+export function treeOf(listId) {
+  const out = [];
+  for (const t of topLevel(listId)) { out.push(t); out.push(...childrenOf(t)); }
+  return out;
+}
+export const tasksEnabled = () => S.settings.tasksOn !== false;
+export const openCount = (listId) => T.tasks.filter((t) => t.listId === listId && !t.done).length;
+
+// ---- trwałość -----------------------------------------------------------------------------------------------------------
+let saveT = null;
+function persist() {
+  clearTimeout(saveT);
+  saveT = setTimeout(() => {
+    db.kv.set('tasks', { lists: T.lists, tasks: T.tasks.map((t) => ({ listId: t.listId, raw: t.raw })), lastSync: T.lastSync }).catch(() => {});
+    db.kv.set('tqueue', T.queue).catch(() => {});
+  }, 30);
+}
+export async function persistNow() {
+  clearTimeout(saveT);
+  await db.kv.set('tasks', { lists: T.lists, tasks: T.tasks.map((t) => ({ listId: t.listId, raw: t.raw })), lastSync: T.lastSync });
+  await db.kv.set('tqueue', T.queue);
+}
+export async function initTasks() {
+  const d = await db.kv.get('tasks');
+  if (d) { T.lists = d.lists || []; T.tasks = (d.tasks || []).map((x) => normTask(x.raw, x.listId)); T.lastSync = d.lastSync || 0; }
+  T.queue = (await db.kv.get('tqueue')) || [];
+  T.tasks.forEach((t) => { t.seq = ++seqN; });
+  T.loaded = true;
+  rebuildEvents();
+}
+
+// ---- zadania w kalendarzu (pseudo-wydarzenia całodniowe) --------------------------------------------------------------------------
+export function rebuildEvents() {
+  const evs = [], timed = [];
+  if (tasksEnabled() && S.settings.showTasks !== false) {
+    const hidden = new Set(S.settings.hiddenTaskLists || []);
+    for (const t of T.tasks) {
+      if (t.due == null || hidden.has(t.listId) || !listById(t.listId)) continue;
+      const ev = {
+        key: 'task' + SEP + t.key, id: t.id, calId: 'tasks:' + t.listId, raw: {}, allDay: true, title: t.title, location: '', notes: '', colorId: null, recurringId: null,
+        status: 'confirmed', meet: null, s: t.due, e: t.due + 1, startDay: t.due, endDay: t.due, declined: false, task: t, done: t.done, color: t.color || listColor(t.listId),
+        prefix: t.done ? '✓ ' : '○ ',
+      };
+      if (t.time == null) { evs.push(ev); continue; }
+      // zadanie z godziną: leży na siatce godzinowej (bez końca: półgodzinny blok)
+      const s = D.msAt(t.due, t.time), e = D.msAt(t.due, t.end != null ? t.end : Math.min(1440, t.time + 30));
+      const te = { ...ev, allDay: false, s, e, startDay: t.due, endDay: t.due, noEnd: t.end == null };
+      evs.push(te);
+      if (!t.done) timed.push({ ...te, e: s });
+    }
+  }
+  S.taskEvents = evs; S.taskTimed = timed;
+}
+const changed = () => { rebuildEvents(); persist(); emit('data'); emit('tasks'); };
+
+// ---- kolejka --------------------------------------------------------------------------------------------------------------
+let qseq = Date.now();
+function qpush(op) { op.qid = ++qseq; T.queue.push(op); }
+const sameId = (op, id) => op.id === id;
+function remap(tmp, real) {
+  for (const t of T.tasks) {
+    if (t.id === tmp) { t.id = real; t.key = t.listId + SEP + real; t.raw = { ...t.raw, id: real }; }
+    if (t.parent === tmp) { t.parent = real; t.raw = { ...t.raw, parent: real }; }
+  }
+  for (const l of T.lists) if (l.id === tmp) l.id = real;
+  for (const t of T.tasks) if (t.listId === tmp) { t.listId = real; t.key = real + SEP + t.id; }
+  if (S.settings.listColors?.[tmp]) { const m = { ...S.settings.listColors }; m[real] = m[tmp]; delete m[tmp]; S.settings.listColors = m; saveSettings(); }
+  for (const op of T.queue) {
+    if (op.id === tmp) op.id = real;
+    if (op.parent === tmp) op.parent = real;
+    if (op.previous === tmp) op.previous = real;
+    if (op.listId === tmp) op.listId = real;
+  }
+  for (const k of ['tasksList']) if (S.settings[k] === tmp) S.settings[k] = real;
+}
+function dropOps(pred) { T.queue = T.queue.filter((q) => !pred(q)); }
+
+async function runOp(op) {
+  if (op.type === 'lcreate') { const r = await api.tasklistCreate({ title: op.title }); remap(op.tmp, r.id); const l = listById(r.id); if (l) Object.assign(l, { title: r.title, etag: r.etag }); }
+  else if (op.type === 'lpatch') await api.tasklistPatch(op.id, { title: op.title });
+  else if (op.type === 'ldelete') await api.tasklistDelete(op.id);
+  else if (op.type === 'tcreate') {
+    const r = await api.taskCreate(op.listId, op.body, { parent: op.parent, previous: op.previous });
+    const local = T.tasks.find((t) => t.listId === op.listId && t.id === op.tmp);
+    remap(op.tmp, r.id);
+    if (local) { const keep = local.raw; local.raw = { ...r, ...keep, id: r.id, position: r.position, etag: r.etag }; Object.assign(local, normTask(local.raw, op.listId), { seq: local.seq }); }
+  } else if (op.type === 'tpatch') await api.taskPatch(op.listId, op.id, op.body);
+  else if (op.type === 'tdelete') { try { await api.taskDelete(op.listId, op.id); } catch (e) { if (!(e instanceof ApiError && (e.status === 404 || e.status === 410))) throw e; } }
+  else if (op.type === 'tmove') await api.taskMove(op.listId, op.id, { parent: op.parent, previous: op.previous });
+}
+
+let flushing = null, flushTimer = null;
+export function scheduleFlush(ms = 0) { clearTimeout(flushTimer); flushTimer = setTimeout(() => { flushTasks().then(() => emit('tasks')); }, ms); }
+export function flushTasks() {
+  if (flushing) return flushing;
+  flushing = (async () => {
+    let stalled = false;
+    for (const op of [...T.queue]) {
+      if (!T.queue.includes(op)) continue;
+      if (op.hold && op.hold > Date.now()) { scheduleFlush(op.hold - Date.now() + 20); stalled = true; continue; }
+      try { await runOp(op); T.queue = T.queue.filter((q) => q !== op); S.online = true; if (T.status !== 'ok' && T.status !== 'idle') T.status = 'ok'; }
+      catch (e) {
+        if (e instanceof ApiError && e.reauth) { S.authRequired = true; bus.dispatchEvent(new Event('reauth')); return { stalled: true }; }
+        if (e instanceof ApiError && e.status === 403 && (e.body?.error === 'scope' || e.body?.error === 'api_disabled')) { T.status = e.body.error; T.message = e.message; persist(); return { stalled: true }; }
+        if (e instanceof ApiError && e.transient) { if (e.offline) S.online = false; return { stalled: true }; }
+        T.queue = T.queue.filter((q) => q !== op);
+        toast(`Could not save the task: ${e.message}`, 'error');
+        T.needResync = true;
+      }
+      persist();
+    }
+    if (T.needResync) { T.needResync = false; setTimeout(() => syncTasks({ force: true }), 50); }
+    return { stalled };
+  })().finally(() => { flushing = null; });
+  return flushing;
+}
+
+// ---- synchronizacja ---------------------------------------------------------------------------------------------------------------
+let syncing = null;
+export function syncTasks({ force = false } = {}) {
+  if (!tasksEnabled() || !T.loaded) return Promise.resolve();
+  if (syncing) return syncing;
+  if (!force && Date.now() - T.lastSync < 25000 && T.status === 'ok') return Promise.resolve();
+  syncing = (async () => {
+    T.syncing = true; emit('tasks');
+    try {
+      const f = await flushTasks();
+      if (f.stalled || T.queue.length) return;
+      const ls = await api.tasklists();
+      const lists = ls.items || [];
+      const all = []; let i = 0;
+      const worker = async () => { while (i < lists.length) { const l = lists[i++]; const r = await api.tasks(l.id); for (const raw of r.items || []) all.push({ listId: l.id, raw }); } };
+      await Promise.all([worker(), worker(), worker()]);
+      if (T.queue.length) return; // w międzyczasie ktoś dodał zmianę: nie nadpisujemy jej starymi danymi
+      const prev = new Map(T.tasks.map((t) => [t.key, t.seq]));
+      T.lists = lists.map((l) => ({ id: l.id, title: l.title, etag: l.etag, updated: l.updated }));
+      T.tasks = all.map((x) => { const t = normTask(x.raw, x.listId); t.seq = prev.get(t.key) || ++seqN; return t; });
+      T.lastSync = Date.now(); T.status = 'ok'; T.message = ''; S.online = true;
+      changed();
+    } catch (e) {
+      if (e instanceof ApiError && e.reauth) { S.authRequired = true; bus.dispatchEvent(new Event('reauth')); }
+      else if (e instanceof ApiError && e.status === 403 && (e.body?.error === 'scope' || e.body?.error === 'api_disabled')) { T.status = e.body.error; T.message = e.message; }
+      else if (e instanceof ApiError && e.offline) S.online = false;
+      else { T.message = e.message; console.warn('tasks sync', e); }
+    } finally { T.syncing = false; syncing = null; emit('tasks'); }
+  })();
+  return syncing;
+}
+
+// ---- operacje na zadaniach (od razu lokalnie, potem w kolejce) -----------------------------------------------------------------------------
+function rawFrom(t, ex) { // surowy obiekt zadania w formacie Google, z uwzględnieniem stopki
+  const raw = { ...t.raw, id: t.id, title: t.title, status: t.done ? 'completed' : 'needsAction', notes: composeNotes(t.notes, ex || { p: t.p, time: t.time, end: t.end, color: t.color, tags: t.tags, rep: t.rep }) };
+  if (!raw.notes) delete raw.notes;
+  if (t.due != null) raw.due = dueIso(t.due); else delete raw.due;
+  if (t.parent) raw.parent = t.parent; else delete raw.parent;
+  return raw;
+}
+function lastSiblingId(listId, parent) {
+  const sib = T.tasks.filter((x) => x.listId === listId && (x.parent || null) === (parent || null)).sort(bySibling);
+  return sib.length ? sib[sib.length - 1].id : null;
+}
+export function createTask({ listId, title, notes = '', due = null, time = null, end = null, color = null, p = 0, tags = [], rep = null, parent = null, done = false }) {
+  const list = listById(listId) || T.lists[0];
+  if (!list) throw new Error('Add a project (task list) first.');
+  const par = parent ? taskById(list.id, parent) : null;
+  if (par && par.parent) throw new Error('A subtask cannot have its own subtasks.');
+  const ex = { p, time, end, color, tags, rep };
+  const tmp = 'tmp_' + uid().slice(0, 12);
+  const prev = lastSiblingId(list.id, par?.id);
+  const raw = { id: tmp, title: title || '', status: done ? 'completed' : 'needsAction', updated: new Date().toISOString(), position: '99999999999999999999' };
+  const cn = composeNotes(notes, ex); if (cn) raw.notes = cn;
+  if (due != null) raw.due = dueIso(due);
+  if (par) raw.parent = par.id;
+  const t = normTask(raw, list.id); t.seq = ++seqN;
+  T.tasks.push(t);
+  const body = { title: raw.title, status: raw.status }; if (cn) body.notes = cn; if (due != null) body.due = raw.due;
+  qpush({ type: 'tcreate', tmp, listId: list.id, body, parent: par?.id || null, previous: prev });
+  changed(); scheduleFlush(40);
+  return t;
+}
+// changes: title, notes, due (dzień|null), time, p, tags, rep, done
+export function updateTask(t, ch) {
+  const ex = { p: 'p' in ch ? ch.p : t.p, time: 'time' in ch ? ch.time : t.time, end: 'end' in ch ? ch.end : t.end, color: 'color' in ch ? ch.color : t.color, tags: 'tags' in ch ? ch.tags : t.tags, rep: 'rep' in ch ? ch.rep : t.rep };
+  const was = { done: t.done, due: t.due, time: t.time, rep: t.rep };
+  if ('title' in ch) t.title = ch.title;
+  if ('notes' in ch) t.notes = ch.notes;
+  if ('due' in ch) t.due = ch.due;
+  if ('done' in ch) t.done = !!ch.done;
+  if (ex.time == null || ex.end == null || ex.end <= ex.time) ex.end = null;
+  Object.assign(t, { p: ex.p, time: ex.time, end: ex.end, color: ex.color, tags: ex.tags, rep: ex.rep });
+  const raw = rawFrom(t, ex);
+  if (t.done) raw.completed = t.raw.completed || new Date().toISOString(); else delete raw.completed;
+  t.raw = raw; t.completed = raw.completed ? Date.parse(raw.completed) : null;
+  const body = { title: raw.title, status: raw.status, notes: raw.notes ?? null, due: raw.due ?? null };
+  if (!t.done) body.completed = null;
+  // koalescencja
+  const cr = T.queue.find((q) => q.type === 'tcreate' && q.tmp === t.id);
+  if (cr) { cr.body = { title: body.title, status: body.status, ...(body.notes ? { notes: body.notes } : {}), ...(body.due ? { due: body.due } : {}) }; }
+  else {
+    const pt = T.queue.find((q) => q.type === 'tpatch' && q.listId === t.listId && q.id === t.id);
+    if (pt) pt.body = { ...pt.body, ...body }; else qpush({ type: 'tpatch', listId: t.listId, id: t.id, body });
+  }
+  // powtarzanie: po ukończeniu tworzymy kolejne wystąpienie
+  let next = null;
+  if (!was.done && t.done && t.rep && t.due != null && !t.parent) next = spawnNext(t);
+  changed(); scheduleFlush(40);
+  return next;
+}
+export function nextOccurrence(t) {
+  if (!t.rep || t.due == null) return null;
+  const r = parseRule(t.rep);
+  if (!r.freq || (r.count && r.count <= 1)) return null;
+  const base = t.rep.replace(/;?COUNT=\d+/i, '');
+  const from = Math.max(t.due, D.today()) + 1;
+  const day = expandDays(base, t.due, from, from + 800, t.time || 0).find((d) => d > t.due);
+  return day == null ? null : { day, rule: r.count ? base + ';COUNT=' + (r.count - 1) : t.rep };
+}
+function spawnNext(t) {
+  const n = nextOccurrence(t);
+  if (!n) return null;
+  const nt = createTask({ listId: t.listId, title: t.title, notes: t.notes, due: n.day, time: t.time, end: t.end, color: t.color, p: t.p, tags: t.tags, rep: n.rule });
+  toast('Next occurrence: ' + D.fmtDayShort(n.day));
+  return nt;
+}
+export const toggleDone = (t) => updateTask(t, { done: !t.done });
+
+export function deleteTask(t) {
+  const kids = childrenOf(t);
+  const gone = [t, ...kids];
+  const cr = T.queue.find((q) => q.type === 'tcreate' && q.tmp === t.id);
+  const copies = gone.map((x) => ({ ...x }));
+  const removedOps = [];
+  T.tasks = T.tasks.filter((x) => !gone.includes(x));
+  if (cr) { // zadanie nigdy nie dotarło do Google: wystarczy usunąć je z kolejki
+    const ids = new Set(gone.map((x) => x.id));
+    const drop = T.queue.filter((q) => (q.tmp && ids.has(q.tmp)) || (q.id && ids.has(q.id)) || (q.parent && ids.has(q.parent)));
+    removedOps.push(...drop); T.queue = T.queue.filter((q) => !drop.includes(q));
+    changed();
+    return () => { T.queue.push(...removedOps); T.tasks.push(...copies); changed(); scheduleFlush(40); };
+  }
+  const drop = T.queue.filter((q) => (q.type === 'tpatch' || q.type === 'tmove') && q.listId === t.listId && gone.some((x) => x.id === q.id));
+  removedOps.push(...drop); T.queue = T.queue.filter((q) => !drop.includes(q));
+  const op = { type: 'tdelete', listId: t.listId, id: t.id, hold: Date.now() + UNDO_MS };
+  qpush(op);
+  changed(); scheduleFlush(UNDO_MS + 30);
+  return () => { T.queue = T.queue.filter((q) => q !== op); T.queue.push(...removedOps); T.tasks.push(...copies); changed(); scheduleFlush(40); };
+}
+// Przeniesienie do innego projektu = utworzenie kopii (z podzadaniami) w nowej liście i usunięcie oryginału
+export function changeList(t, listId) {
+  if (t.listId === listId || t.parent) return t;
+  const kids = childrenOf(t);
+  const nt = createTask({ listId, title: t.title, notes: t.notes, due: t.due, time: t.time, end: t.end, color: t.color, p: t.p, tags: t.tags, rep: t.rep, done: t.done });
+  for (const k of kids) createTask({ listId, parent: nt.id, title: k.title, notes: k.notes, due: k.due, time: k.time, end: k.end, color: k.color, p: k.p, tags: k.tags, rep: k.rep, done: k.done });
+  const op = { type: 'tdelete', listId: t.listId, id: t.id }; // bez opóźnienia: to nie jest usunięcie, tylko przeniesienie
+  const gone = [t, ...kids];
+  const cr = T.queue.find((q) => q.type === 'tcreate' && q.tmp === t.id);
+  T.tasks = T.tasks.filter((x) => !gone.includes(x));
+  if (cr) { const ids = new Set(gone.map((x) => x.id)); T.queue = T.queue.filter((q) => !((q.tmp && ids.has(q.tmp) && q.listId === t.listId) || (q.id && ids.has(q.id) && q.listId === t.listId) || (q.parent && ids.has(q.parent) && q.listId === t.listId))); }
+  else { T.queue = T.queue.filter((q) => !((q.type === 'tpatch' || q.type === 'tmove') && q.listId === t.listId && gone.some((x) => x.id === q.id))); qpush(op); }
+  changed(); scheduleFlush(60);
+  return nt;
+}
+// Zmiana rodzica (podzadanie <-> zadanie główne) w obrębie listy
+export function setParent(t, parentId) {
+  if ((t.parent || null) === (parentId || null)) return;
+  if (parentId) {
+    const par = taskById(t.listId, parentId);
+    if (!par || par.parent || childrenOf(t).length || par.id === t.id) throw new Error('This task cannot become a subtask.');
+  }
+  const prev = lastSiblingId(t.listId, parentId);
+  t.parent = parentId || null; t.raw = { ...t.raw }; if (parentId) t.raw.parent = parentId; else delete t.raw.parent;
+  t.seq = ++seqN; t.position = '99999999999999999999';
+  const cr = T.queue.find((q) => q.type === 'tcreate' && q.tmp === t.id);
+  if (cr) { cr.parent = parentId || null; cr.previous = prev === t.id ? null : prev; }
+  else qpush({ type: 'tmove', listId: t.listId, id: t.id, parent: parentId || null, previous: prev === t.id ? null : prev });
+  changed(); scheduleFlush(40);
+}
+
+// ---- projekty (listy) -------------------------------------------------------------------------------------------------------------------------
+export function createList(title) {
+  const tmp = 'tmp_' + uid().slice(0, 12);
+  const l = { id: tmp, title: title.trim() || 'Untitled' };
+  T.lists.push(l);
+  qpush({ type: 'lcreate', tmp, title: l.title });
+  changed(); scheduleFlush(40);
+  return l;
+}
+export function renameList(l, title) {
+  l.title = title.trim() || l.title;
+  const cr = T.queue.find((q) => q.type === 'lcreate' && q.tmp === l.id);
+  if (cr) cr.title = l.title;
+  else { const pt = T.queue.find((q) => q.type === 'lpatch' && q.id === l.id); if (pt) pt.title = l.title; else qpush({ type: 'lpatch', id: l.id, title: l.title }); }
+  changed(); scheduleFlush(40);
+}
+export function deleteList(l) {
+  const cr = T.queue.find((q) => q.type === 'lcreate' && q.tmp === l.id);
+  T.tasks = T.tasks.filter((t) => t.listId !== l.id);
+  T.lists = T.lists.filter((x) => x !== l);
+  dropOps((q) => q.listId === l.id || q.tmp === l.id || (q.type.startsWith('l') && q.id === l.id));
+  if (!cr) qpush({ type: 'ldelete', id: l.id });
+  changed(); scheduleFlush(40);
+}
+export function setListColor(listId, hex) {
+  const m = { ...(S.settings.listColors || {}) };
+  if (hex) m[listId] = hex; else delete m[listId];
+  S.settings.listColors = m; saveSettings(); rebuildEvents(); emit('data'); emit('tasks');
+}
+export async function setListInCalendar(listId, on) {
+  const set = new Set(S.settings.hiddenTaskLists || []);
+  if (on) set.delete(listId); else set.add(listId);
+  S.settings.hiddenTaskLists = [...set];
+  rebuildEvents(); emit('data');
+}
+
+// ---- widoki pomocnicze (do listy zadań) -----------------------------------------------------------------------------------------------------------
+export function bucketOf(t, today = D.today()) {
+  if (t.due == null) return 'none';
+  if (t.due < today) return 'late';
+  if (t.due === today) return 'today';
+  if (t.due === today + 1) return 'tomorrow';
+  return 'later';
+}
+export function sortFlat(a, b) {
+  return ((a.due ?? 1e9) - (b.due ?? 1e9)) || ((a.time ?? 1e4) - (b.time ?? 1e4)) || (b.p - a.p) || a.title.localeCompare(b.title, 'pl');
+}
+export function allTags() { return [...new Set(T.tasks.flatMap((t) => t.tags))].sort((a, b) => a.localeCompare(b, 'pl')); }
+export function searchTasks(q) {
+  const f = D.fold(q); if (!f) return [];
+  return T.tasks.filter((t) => D.fold(t.title + ' ' + t.notes + ' ' + t.tags.join(' ')).includes(f)).sort(sortFlat).slice(0, 30);
+}
+
+// ---- szybkie dodawanie: "Kupić mleko jutro o 18 !2 #dom" ---------------------------------------------------------------------------------------
+export function parseTaskText(text, now = { day: D.today(), min: D.nowMin() }) {
+  let t = String(text || ''); const tags = []; let p = 0;
+  t = t.replace(/(^|\s)#([\p{L}\d_-]+)/gu, (m, sp, tag) => { const c = cleanTag(tag); if (c && !tags.includes(c)) tags.push(c); return sp; });
+  t = t.replace(/(^|\s)!([1-3])(?=\s|$)/g, (m, sp, n) => { p = +n; return sp; });
+  const q = parseQuick(t.trim(), now, { defaultDay: now.day });
+  const hasDue = q.hasDate || q.hasTime || !!q.rrule;
+  return {
+    title: (q.title || '').trim(), due: hasDue ? q.startDay : null, time: q.hasTime ? q.startMin : null, end: q.hasTime && q.explicitEnd && q.endMin != null && q.endDay === q.startDay && q.endMin > q.startMin ? q.endMin : null, p, tags,
+    rep: q.rrule || null, notes: q.location ? 'Place: ' + q.location : '',
+  };
+}
+export async function syncEverything(opts = {}) { await syncAll(opts); await syncTasks({ force: true }); }

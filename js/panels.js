@@ -1,0 +1,134 @@
+// Panele: wyszukiwarka, kalendarze, ustawienia.
+import * as D from './dates.js';
+import { S, calById, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js';
+import { h, sheet, toast, ICON, $, applyTheme } from './ui.js';
+import { support, requestPermission } from './notify.js';
+import * as db from './db.js';
+import { searchTasks, syncEverything, tasksEnabled, T, listById } from './tasks.js';
+import { dueLabel } from './tasksheets.js';
+
+// ---- wyszukiwarka ---------------------------------------------------------------------------------------
+export function openSearch(ctx) {
+  const input = h('input', { type: 'search', id: 'search-input', class: 'search-input', placeholder: 'Search events, places, notes', autocomplete: 'off', enterkeyhint: 'search', 'aria-label': 'Search' });
+  const list = h('div', { class: 'search-list', id: 'search-results' });
+  const status = h('div', { class: 'search-status' });
+  let seq = 0, timer = null;
+  const body = h('div', { class: 'search' }, h('div', { class: 'search-bar' }, h('span', { html: ICON.search }), input), status, list);
+  const s = sheet({ title: 'Search', body, tall: true, cls: 'search-sheet', left: { label: 'Close', onClick: (a) => a.close() } });
+
+  function render(evs, q) {
+    list.replaceChildren();
+    if (!q.trim()) { status.textContent = ''; return; }
+    const today = D.today();
+    const uniq = new Map(evs.map((e) => [e.calId + e.id, e]));
+    const all = [...uniq.values()].sort((a, b) => a.startDay - b.startDay || a.s - b.s);
+    const upcoming = all.filter((e) => e.endDay >= today), past = all.filter((e) => e.endDay < today).reverse();
+    const group = (title, items) => {
+      if (!items.length) return;
+      list.append(h('div', { class: 'sr-head' }, title));
+      let last = null;
+      for (const ev of items.slice(0, 120)) {
+        if (ev.startDay !== last) { list.append(h('div', { class: 'sr-day' }, D.fmtDayLong(ev.startDay, D.ymd(ev.startDay).y !== D.ymd(today).y))); last = ev.startDay; }
+        const c = evColor(ev);
+        list.append(h('button', { class: 'ag-row', dataset: { key: ev.key }, onclick: () => { s.close(); ctx.jumpToEvent(ev); } },
+          h('div', { class: 'when' }, ev.allDay ? h('b', {}, 'all day') : [h('b', {}, D.fmtMs(ev.s)), h('span', {}, D.fmtMs(ev.e))]), h('i', { class: 'bar', style: { background: c } }),
+          h('div', { class: 'what' }, h('div', { class: 'tt' }, ev.title || '(No title)'), h('div', { class: 'sub' }, [ev.location, calName(calById(ev.calId))].filter(Boolean).join(' · ')))));
+      }
+    };
+    const tk = tasksEnabled() ? searchTasks(q) : [];
+    if (tk.length) {
+      list.append(h('div', { class: 'sr-head' }, 'Tasks'));
+      for (const t of tk) {
+        list.append(h('button', { class: `ag-row task ${t.done ? 'done' : ''}`, dataset: { key: t.key }, onclick: () => { s.close(); ctx.openTaskKey(t.key); } },
+          h('div', { class: 'when' }, h('b', {}, t.due != null ? dueLabel(t.due) : 'task'), h('span', {}, t.done ? 'done' : '')), h('i', { class: 'bar', style: { background: '#8e8e93' } }),
+          h('div', { class: 'what' }, h('div', { class: 'tt' }, t.title || '(No title)'), h('div', { class: 'sub' }, [listById(t.listId)?.title, ...t.tags.map((x) => '#' + x)].filter(Boolean).join(' · ')))));
+      }
+    }
+    group('Upcoming', upcoming); group('Earlier', past);
+    status.textContent = all.length + tk.length ? `Found: ${all.length + tk.length}` : 'No results';
+  }
+  function run() {
+    const q = input.value; const my = ++seq;
+    const local = searchLocal(q); render(local, q);
+    clearTimeout(timer);
+    if (q.trim().length >= 2 && navigator.onLine) {
+      timer = setTimeout(async () => {
+        status.textContent = 'Also searching Google Calendar…';
+        const remote = await searchRemote(q.trim());
+        if (my === seq) render([...local, ...remote], q);
+      }, 350);
+    }
+  }
+  input.addEventListener('input', run);
+  setTimeout(() => input.focus(), 320);
+  return s;
+}
+
+// ---- kalendarze --------------------------------------------------------------------------------------------
+export function openCalendars(ctx) {
+  const list = h('div', { class: 'cal-list' });
+  const foot = h('div', { class: 'cal-foot' });
+  function paint() {
+    list.replaceChildren(...S.calendars.map((c) => {
+      const on = !S.hidden.has(c.id);
+      return h('button', { class: `cal-row ${on ? 'on' : ''}`, 'aria-pressed': on, dataset: { cal: c.id }, onclick: async () => { await setCalendarVisible(c.id, S.hidden.has(c.id)); paint(); } },
+        h('i', { class: 'cal-dot', style: { '--c': c.backgroundColor, background: on ? c.backgroundColor : 'transparent', borderColor: c.backgroundColor } }, on ? h('span', { html: ICON.check }) : null),
+        h('span', { class: 'cal-name' }, calName(c)),
+        c.accessRole === 'reader' || c.accessRole === 'freeBusyReader' ? h('span', { class: 'tag' }, 'read-only') : null,
+        c.primary ? h('span', { class: 'tag' }, 'primary') : null);
+    }));
+    foot.textContent = S.calendars.length ? '' : 'No calendars. Sync the app.';
+  }
+  paint();
+  const s = sheet({ title: 'Calendars', body: h('div', {}, list, foot), left: { label: 'Close', onClick: (a) => a.close() }, right: { label: 'Settings', onClick: (a) => { a.close(); setTimeout(() => openSettings(ctx), 240); }, attrs: { id: 'btn-settings' } } });
+  return s;
+}
+
+// ---- ustawienia ------------------------------------------------------------------------------------------------
+export function openSettings(ctx) {
+  const sup = support();
+  const lastSync = S.lastSync ? new Date(S.lastSync).toLocaleString('en-GB', { timeZone: D.TZ, hour12: false, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'not yet';
+  const rem = S.settings.defaultReminder;
+  const sel = (id, opts, value, onChange) => h('select', { id, onchange: (e) => onChange(e.target.value) }, opts.map(([v, l]) => h('option', { value: String(v), selected: String(v) === String(value) }, l)));
+  const notifStatus = h('div', { class: 'help', id: 'notif-status' });
+  function notifText() {
+    const parts = [];
+    if (sup.native) parts.push('Native app: reminders are scheduled as local iOS notifications (limit of 64 pending; the next 60 are scheduled).');
+    else {
+      parts.push('Event reminders are saved in Google Calendar. When the app is closed, they are delivered by Google Calendar or by the Google account added in iOS (Settings → Calendar → Accounts).');
+      if (!sup.standalone) parts.push('System notifications from this app on iPhone work after adding it to the Home Screen (Share → Add to Home Screen).');
+      parts.push('While the app is open, reminders appear at the top of the screen.');
+    }
+    notifStatus.textContent = parts.join(' ');
+  }
+  notifText();
+  const notifToggle = h('label', { class: 'switch' }, h('input', { type: 'checkbox', id: 'set-notify', checked: S.settings.notify, onchange: async (e) => {
+    if (e.target.checked) {
+      const r = await requestPermission();
+      if (r !== 'granted') { e.target.checked = false; S.settings.notify = false; toast(r === 'unsupported' ? 'This browser does not support system notifications. Reminders will show in the app.' : 'Notification permission denied (Settings → Notifications).', { kind: 'error', ms: 5000 }); }
+      else S.settings.notify = true;
+    } else S.settings.notify = false;
+    await saveSettings(); ctx.notifyChanged?.();
+  } }), h('i'));
+  const body = h('div', { class: 'settings' },
+    h('div', { class: 'card' }, h('div', { class: 'row' }, h('div', { class: 'who' }, h('b', {}, S.user?.name || 'Google account'), h('span', { class: 'muted' }, S.user?.email || '')), h('button', { class: 'btn danger sm', id: 'btn-logout', onclick: async () => { s.close(); await logoutAndWipe(); ctx.showLogin(); } }, 'Sign out'))),
+    h('div', { class: 'card' },
+      h('div', { class: 'row' }, h('label', { for: 'set-cal' }, 'Default calendar'), sel('set-cal', writableCals().map((c) => [c.id, calName(c)]), S.settings.defaultCal, async (v) => { S.settings.defaultCal = v; await saveSettings(); })),
+      h('div', { class: 'row' }, h('label', { for: 'set-rem' }, 'Default reminder'), sel('set-rem', [['cal', 'From calendar'], ['none', 'None'], [5, '5 min'], [10, '10 min'], [15, '15 min'], [30, '30 min'], [60, '1 hour'], [1440, '1 day']], rem, async (v) => { S.settings.defaultReminder = v === 'cal' || v === 'none' ? v : +v; await saveSettings(); })),
+      h('div', { class: 'row' }, h('label', { for: 'set-theme' }, 'Theme'), sel('set-theme', [['light', 'Light'], ['dark', 'Dark']], S.settings.theme || 'light', async (v) => { S.settings.theme = v; applyTheme(v); await saveSettings(); ctx.rebuild(); })),
+      h('div', { class: 'row' }, h('label', { for: 'set-density' }, 'Hour height'), sel('set-density', [[64, 'Compact'], [80, 'Medium'], [96, 'Standard'], [120, 'Large']], S.settings.hourH, async (v) => { S.settings.hourH = +v; await saveSettings(); ctx.rebuild(); }))),
+    h('div', { class: 'card' },
+      h('div', { class: 'row' }, h('label', { for: 'set-tasks' }, 'Google Tasks'), h('label', { class: 'switch' }, h('input', { type: 'checkbox', id: 'set-tasks', checked: S.settings.tasksOn !== false, onchange: async (e) => { S.settings.tasksOn = e.target.checked; await saveSettings(); ctx.tasksSettingChanged?.(); } }), h('i'))),
+      h('div', { class: 'row' }, h('label', { for: 'set-showtasks' }, 'Tasks in calendar'), h('label', { class: 'switch' }, h('input', { type: 'checkbox', id: 'set-showtasks', checked: S.settings.showTasks !== false, onchange: async (e) => { S.settings.showTasks = e.target.checked; await saveSettings(); ctx.tasksSettingChanged?.(); } }), h('i'))),
+      h('div', { class: 'row sub' }, h('span', { class: 'muted' }, 'Tasks with a due date appear in the all-day section. Google Tasks stores only the date, so time, priority, tags and repeat are saved in the task notes. A reminder for a task with a time shows in the app while it is open.'))),
+    h('div', { class: 'card' }, h('div', { class: 'row' }, h('label', { for: 'set-notify' }, 'Notifications'), notifToggle), h('div', { class: 'row sub' }, notifStatus)),
+    h('div', { class: 'card' },
+      h('div', { class: 'row' }, h('span', {}, 'Last sync'), h('span', { class: 'muted', id: 'last-sync' }, lastSync)),
+      h('div', { class: 'row' }, h('span', {}, 'Changes waiting to send'), h('span', { class: 'muted' }, String(S.queue.length + T.queue.length))),
+      h('button', { class: 'btn wide', id: 'btn-sync', onclick: async () => { toast('Syncing…'); await syncEverything(); $('#last-sync', body).textContent = 'just now'; toast(S.online ? 'Synced' : 'No connection', { kind: S.online ? 'info' : 'error' }); } }, h('span', { html: ICON.refresh }), 'Sync now'),
+      h('button', { class: 'btn wide', id: 'btn-resync', onclick: async () => { toast('Re-downloading everything…'); await syncEverything({ full: true }); toast('Done'); } }, 'Re-download everything')),
+    h('p', { class: 'foot' }, 'Time zone: Europe/Warsaw · 24-hour format · week starts on Monday'));
+  const s = sheet({ title: 'Settings', body, tall: true, left: { label: 'Done', onClick: (a) => a.close() } });
+  void db; void emit;
+  return s;
+}

@@ -1,0 +1,295 @@
+// Start aplikacji, nawigacja (widoki, daty, gesty przesunięcia), synchronizacja w tle.
+import * as D from './dates.js';
+import { api } from './api.js';
+import { S, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, calById, flush, ensureRange } from './store.js';
+import { h, $, $$, ICON, bindPointer, lock, toast, rgba, applyTheme } from './ui.js';
+import { createGrid } from './views/grid.js';
+import { createMonth } from './views/month.js';
+import { createAgenda } from './views/agenda.js';
+import { createTasksView } from './views/tasks.js';
+import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js';
+import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js';
+import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js';
+import { openSearch, openCalendars, openSettings } from './panels.js';
+import { initNotify, bodyText } from './notify.js';
+import { newDraft } from './store.js';
+
+const host = $('#view'), strip = $('#strip'), titleText = $('#titleText'), subtitle = $('#subtitle'), statusChip = $('#status');
+const st = { view: 'day', cursor: D.today(), inst: null, busy: false };
+let notify = null;
+
+const ctx = {
+  cursor: () => st.cursor,
+  goDay: (d) => goDay(d), selectDay: (d) => selectDay(d),
+  openEvent: (ev) => (ev.task ? openTaskEditor(ctx, { task: ev.task }) : openDetails(ctx, ev)),
+  openTaskKey(key) { const t = T.tasks.find((x) => x.key === String(key).replace(/^task\u0001/, '')); if (t) { if (t.due != null && st.view !== 'tasks') setCursor(t.due, true); openTaskEditor(ctx, { task: t }); } },
+  createAt(day, min) {
+    if (min == null) return openQuickAdd(ctx, { day });
+    const dr = applyDefaultReminder(newDraft({ day, startMin: min, endMin: Math.min(1440, min + 60) }));
+    return openEditor(ctx, { draft: dr });
+  },
+  async reschedule(ev, ch, kind) {
+    if (ev.task) { // zadanie z godziną: przesunięcie lub zmiana długości = nowy termin/godzina/koniec
+      const t = ev.task;
+      if (kind === 'move') {
+        const day = D.dayOf(ch.startMs), a = D.minOf(ch.startMs), dur = t.end != null ? t.end - t.time : null;
+        updateTask(t, { due: day, time: a, end: dur != null ? Math.min(1440, a + dur) : null });
+        toast('Task moved');
+      } else { updateTask(t, { end: Math.min(1440, Math.round((ch.endMs - D.msAt(t.due, 0)) / 60000)) }); toast('Duration changed'); }
+      return;
+    }
+    let scope = 'this';
+    if (ev.recurringId) { scope = await askScope(kind === 'move' ? 'Move event?' : 'Change duration?'); if (!scope) { st.inst?.paint(); return; } }
+    try { await storeReschedule(ev, ch, scope); toast(kind === 'move' ? 'Moved' : 'Duration changed'); }
+    catch (e) { toast(e.message, { kind: 'error' }); st.inst?.paint(); }
+  },
+  refresh: () => st.inst?.paint(),
+  jumpToEvent(ev) { setCursor(ev.startDay, true); setTimeout(() => openDetails(ctx, ev), 120); },
+  rebuild: () => show(st.view, st.cursor, 0),
+  afterSave(dr) { const d = dr.startDay; if (d !== st.cursor) setCursor(d, true); },
+  showLogin: (msg) => showLogin(msg),
+  notifyChanged: () => notify?.syncNative(),
+};
+window.__kal = { ctx, st, S, T, sync: syncEverything }; // diagnostyka i testy e2e
+
+// ---- widoki ---------------------------------------------------------------------------------------------------
+const makeInst = (kind, anchor) => kind === 'tasks' ? createTasksView(ctx) : kind === 'day' || kind === 'days3' || kind === 'week' ? createGrid(ctx, kind, anchor) : kind === 'month' ? createMonth(ctx, anchor) : createAgenda(ctx, anchor);
+const stepOf = (kind, cursor, dir) => kind === 'day' ? cursor + dir : kind === 'days3' ? cursor + dir : kind === 'week' ? cursor + 7 * dir : D.addMonths(cursor, dir);
+const rangeOf = (kind, c) => kind === 'day' ? [c - 1, c + 1] : kind === 'days3' ? [c - 2, c + 5] : kind === 'week' ? [D.weekStart(c) - 7, D.weekStart(c) + 14] : [D.monthStart(c) - 7, D.addMonths(c, 1) + 7];
+
+function show(kind, cursor, dir = 0) {
+  const old = st.inst;
+  const [a, b] = rangeOf(kind, cursor); ensureRange(a, b);
+  const inst = makeInst(kind, cursor);
+  inst.el.style.visibility = 'hidden';
+  host.append(inst.el);
+  st.view = kind; st.cursor = cursor; st.inst = inst;
+  requestAnimationFrame(() => { inst.paint(); inst.scrollToDefault(); inst.el.style.visibility = ''; });
+  if (old) {
+    if (dir) {
+      old.el.style.zIndex = 1; inst.el.style.transform = `translateX(${dir * 100}%)`; inst.el.classList.add('anim'); old.el.classList.add('anim');
+      requestAnimationFrame(() => requestAnimationFrame(() => { inst.el.style.transform = ''; old.el.style.transform = `translateX(${-dir * 100}%)`; }));
+      setTimeout(() => { old.destroy(); old.el.remove(); inst.el.classList.remove('anim'); }, 300);
+    } else { old.destroy(); old.el.remove(); }
+  }
+  updateChrome();
+}
+let stepping = false;
+function stepStrip(dir) { // po animacji pasa: zamiana instancji bez migotania (ta sama pozycja przewijania)
+  const old = st.inst;
+  st.cursor += dir; const [a, b] = rangeOf('days3', st.cursor); ensureRange(a, b);
+  const next = makeInst('days3', st.cursor); host.append(next.el); next.paint(); next.setScroll(old.getScroll());
+  st.inst = next; old.destroy(); old.el.remove(); updateChrome();
+}
+function slideStep(dir) {
+  if (stepping) return; stepping = true;
+  const [a, b] = rangeOf('days3', st.cursor + dir); ensureRange(a, b);
+  st.inst.settle(dir).then(() => { stepStrip(dir); stepping = false; });
+}
+function setCursor(day, animate = true) {
+  if (day === st.cursor && st.inst) return;
+  const dir = day > st.cursor ? 1 : -1;
+  const kind = st.view;
+  if (kind === 'days3' && animate && Math.abs(day - st.cursor) === 1 && st.inst?.strip) { slideStep(dir); return; }
+  if (kind === 'tasks') { st.cursor = day; return; }
+  if (kind === 'agenda') { st.cursor = day; show('agenda', day, 0); return; }
+  if (kind === 'month' && D.ymd(day).mo === D.ymd(st.cursor).mo && D.ymd(day).y === D.ymd(st.cursor).y) { st.cursor = day; st.inst.paint(); updateChrome(); return; }
+  if (kind === 'week' && D.weekStart(day) === D.weekStart(st.cursor)) { st.cursor = day; show('week', day, 0); return; }
+  show(kind, day, animate ? dir : 0);
+}
+function goDay(d) { if (st.view === 'day') return setCursor(d); const dir = d >= st.cursor ? 1 : -1; show('day', d, dir); } // wejście w dzień nie zmienia widoku zapamiętanego jako domyślny
+function selectDay(d) { setCursor(d); }
+function setView(kind) { if (kind === st.view) return; S.settings.view = kind; saveSettings(); show(kind, st.cursor, 0); if (kind === 'tasks') syncEverything(); }
+function goToday() {
+  const t = D.today();
+  if (st.cursor === t) { st.inst?.scrollToNow?.(); if (st.view === 'agenda' || st.view === 'month') st.inst?.scrollToDefault?.(); return; }
+  setCursor(t);
+}
+
+function updateChrome() {
+  const { y, mo } = D.ymd(st.cursor);
+  if (st.view === 'tasks') titleText.textContent = 'Tasks';
+  else { const yr = document.createElement('span'); yr.className = 'yr'; yr.textContent = ` ${y}`; titleText.replaceChildren(D.MONTHS[mo - 1], yr); }
+  titleText.dataset.full = `${D.MONTHS[mo - 1]} ${y}`;
+  subtitle.textContent = st.view === 'tasks' ? (T.lists.length ? `${T.tasks.filter((t) => !t.done).length} to do` : '') : st.view === 'days3' ? (() => { const a = D.ymd(st.cursor), b = D.ymd(st.cursor + 2); return a.mo === b.mo ? `${a.d}–${b.d} ${D.MONTHS_GEN[b.mo - 1]}` : `${a.d} ${D.MONTHS_GEN[a.mo - 1].slice(0, 3)} – ${b.d} ${D.MONTHS_GEN[b.mo - 1].slice(0, 3)}`; })() : st.view === 'day' ? `${D.fmtDayLong(st.cursor)} · wk ${D.isoWeek(st.cursor)}` : st.view === 'week' ? `Week ${D.isoWeek(st.cursor)} · ${D.ymd(D.weekStart(st.cursor)).d}–${D.ymd(D.weekStart(st.cursor) + 6).d} ${D.MONTHS_GEN[D.ymd(D.weekStart(st.cursor) + 6).mo - 1].slice(0, 3)}` : '';
+  for (const b of $$('#tabs button')) b.setAttribute('aria-selected', String(b.dataset.view === st.view));
+  strip.hidden = st.view !== 'day';
+  document.body.dataset.view = st.view;
+  if (st.view === 'day') paintStrip();
+}
+function paintStrip() {
+  const ws = D.weekStart(st.cursor), today = D.today();
+  strip.replaceChildren(...Array.from({ length: 7 }, (_, i) => {
+    const d = ws + i;
+    const cols = [...new Set([...dayData(d).allDay.map((e) => evColor(e)), ...dayData(d).timed.map((t) => evColor(t.ev))])].slice(0, 3);
+    return h('button', { class: `sd ${d === today ? 'today' : ''} ${d === st.cursor ? 'sel' : ''}`, dataset: { day: d }, 'aria-label': D.fmtDayLong(d), onclick: () => setCursor(d) },
+      h('span', { class: 'l' }, D.WD_SHORT[i].replace('.', '')), h('span', { class: 'n' }, D.ymd(d).d), h('span', { class: 'dots' }, cols.map((c) => h('i', { style: { background: c } }))));
+  }));
+}
+bindPointer(strip, (() => {
+  let s = null;
+  return {
+    down(pt) { s = { x: pt.x, y: pt.y }; }, move() {},
+    up(pt) { if (s && Math.abs(pt.x - s.x) > 50 && Math.abs(pt.x - s.x) > 2 * Math.abs(pt.y - s.y)) setCursor(st.cursor + (pt.x < s.x ? 7 : -7)); s = null; },
+    cancel() { s = null; },
+  };
+})());
+
+// Przesuwanie palcem między dniami / tygodniami / miesiącami (żywy podgląd sąsiedniej strony)
+bindPointer(host, (() => {
+  let sw = null;
+  const W = () => host.clientWidth;
+  function ensureNb(dir) {
+    if (sw.nb && sw.dir === dir) return;
+    if (sw.nb) { sw.nb.destroy(); sw.nb.el.remove(); }
+    sw.dir = dir;
+    const anchor = stepOf(st.view, st.cursor, dir);
+    const [a, b] = rangeOf(st.view, anchor); ensureRange(a, b);
+    sw.nb = makeInst(st.view, anchor); sw.nb.el.classList.add('swiping');
+    host.append(sw.nb.el); sw.nb.paint(); sw.nb.setScroll(st.inst.getScroll());
+  }
+  return {
+    down(pt, e) { if (stepping || lock.drag || st.view === 'agenda' || st.view === 'tasks' || document.querySelector('.sheet-root')) return false; sw = { x0: pt.x, y0: pt.y, t0: pt.t, mode: null, nb: null, dir: 0 }; },
+    move(pt, e) {
+      if (!sw || lock.drag) return;
+      const dx = pt.x - sw.x0, dy = pt.y - sw.y0;
+      if (!sw.mode) {
+        if (Math.abs(dx) > 12 && Math.abs(dx) > 1.6 * Math.abs(dy)) { sw.mode = 'h'; st.inst.el.classList.add('swiping'); }
+        else if (Math.abs(dy) > 12) { sw.mode = 'v'; return; } else return;
+      }
+      if (sw.mode !== 'h') return;
+      if (e.cancelable) e.preventDefault();
+      if (st.inst.strip) { // 3 dni: pas kolumn idzie za palcem, bez sąsiedniej strony
+        const cw = st.inst.colW(), dir = dx < 0 ? 1 : -1;
+        if (sw.dir !== dir) { sw.dir = dir; const [a, b] = rangeOf('days3', st.cursor + dir); ensureRange(a, b); }
+        sw.strip = true; st.inst.slideBy(Math.abs(dx) > cw ? Math.sign(dx) * (cw + (Math.abs(dx) - cw) * 0.2) : dx); return;
+      }
+      ensureNb(dx < 0 ? 1 : -1);
+      st.inst.el.style.transform = `translateX(${dx}px)`;
+      sw.nb.el.style.transform = `translateX(${sw.dir * W() + dx}px)`;
+    },
+    up(pt) {
+      if (sw && sw.mode === 'h' && sw.strip) {
+        const dx = pt.x - sw.x0, v = dx / Math.max(1, pt.t - sw.t0), cw = st.inst.colW(), dir = sw.dir; sw = null;
+        const commit = Math.sign(dx) === -dir && (Math.abs(dx) > cw * 0.3 || (Math.abs(v) > 0.45 && Math.abs(dx) > 30));
+        st.inst.el.classList.remove('swiping');
+        if (commit) { stepping = true; st.inst.settle(dir).then(() => { stepStrip(dir); stepping = false; }); }
+        else st.inst.settle(0);
+        return;
+      }
+      if (!sw || sw.mode !== 'h' || !sw.nb) { sw = null; return; }
+      const dx = pt.x - sw.x0, v = dx / Math.max(1, pt.t - sw.t0);
+      const commit = Math.abs(dx) > W() * 0.28 || (Math.abs(v) > 0.45 && Math.abs(dx) > 30);
+      const cur = st.inst, nb = sw.nb, dir = sw.dir;
+      cur.el.classList.add('anim'); nb.el.classList.add('anim');
+      if (commit && Math.sign(dx) === -dir) {
+        cur.el.style.transform = `translateX(${-dir * W()}px)`; nb.el.style.transform = 'translateX(0)';
+        st.cursor = stepOf(st.view, st.cursor, dir); st.inst = nb;
+        setTimeout(() => { cur.destroy(); cur.el.remove(); nb.el.classList.remove('anim', 'swiping'); nb.el.style.transform = ''; updateChrome(); nb.paint(); }, 260);
+        updateChrome();
+      } else {
+        cur.el.style.transform = 'translateX(0)'; nb.el.style.transform = `translateX(${dir * W()}px)`;
+        setTimeout(() => { nb.destroy(); nb.el.remove(); cur.el.classList.remove('anim', 'swiping'); cur.el.style.transform = ''; }, 260);
+      }
+      sw = null;
+    },
+    cancel() { if (sw?.strip) { st.inst.settle(0); st.inst.el.classList.remove('swiping'); } if (sw?.nb) { sw.nb.destroy(); sw.nb.el.remove(); st.inst.el.style.transform = ''; st.inst.el.classList.remove('swiping'); } sw = null; },
+  };
+})());
+
+// ---- górny pasek, zakładki ------------------------------------------------------------------------------------
+$('#search-btn').addEventListener('click', () => openSearch(ctx));
+$('#cals-btn').addEventListener('click', () => openCalendars(ctx));
+$('#fab').addEventListener('click', () => (st.view === 'tasks' ? openTaskQuickAdd(ctx) : openQuickAdd(ctx, { day: st.cursor })));
+titleText.addEventListener('click', () => { if (st.view !== 'tasks') goToday(); }); // stays in the current view, no pop-up calendar
+for (const b of $$('#tabs button')) b.addEventListener('click', () => setView(b.dataset.view));
+document.addEventListener('keydown', (e) => {
+  if (e.target.closest?.('input,textarea,select') || document.querySelector('.sheet-root')) return;
+  if (e.key === 'ArrowLeft') setCursor(stepOf(st.view, st.cursor, -1)); else if (e.key === 'ArrowRight') setCursor(stepOf(st.view, st.cursor, 1));
+  else if (e.key === 't') goToday(); else if (e.key === 'n') (st.view === 'tasks' ? openTaskQuickAdd(ctx) : openQuickAdd(ctx, { day: st.cursor })); else if (e.key === '/') { e.preventDefault(); openSearch(ctx); }
+});
+
+// ---- status synchronizacji -----------------------------------------------------------------------------------------
+function paintStatus() {
+  const q = S.queue.length + T.queue.length;
+  let txt = '', cls = '';
+  if (!navigator.onLine || !S.online) { txt = q ? `Offline · ${q} ${q === 1 ? 'change' : 'changes'} waiting` : 'Offline'; cls = 'off'; }
+  else if (S.syncing) { txt = 'Syncing…'; cls = 'sync'; }
+  else if (q) { txt = `${q} ${q === 1 ? 'change' : 'changes'} waiting to send`; cls = 'pending'; }
+  else if (S.lastError) { txt = 'Sync error. Tap to retry'; cls = 'err'; }
+  statusChip.textContent = txt; statusChip.className = cls; statusChip.hidden = !txt;
+}
+statusChip.addEventListener('click', () => { toast('Syncing…'); syncEverything(); });
+subscribe((kind) => {
+  paintStatus();
+  if (kind === 'sync' || kind === 'init') return;
+  if (st.inst) st.inst.paint();
+  if (st.view === 'tasks') updateChrome();
+  if (st.view === 'day') paintStrip();
+  if (kind === 'data' || kind === 'calendars') notify?.syncNative();
+});
+bus.addEventListener('toast', (e) => toast(e.detail.msg, { kind: e.detail.kind }));
+window.addEventListener('online', () => { S.online = true; paintStatus(); syncEverything(); });
+window.addEventListener('offline', () => { S.online = false; paintStatus(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - S.lastSync > 20000) syncEverything(); });
+setInterval(() => { if (!document.hidden && navigator.onLine) syncEverything(); }, 60000);
+// po północy przesuń "dziś"
+let lastToday = D.today();
+setInterval(() => { const t = D.today(); if (t !== lastToday) { if (st.cursor === lastToday) setCursor(t); lastToday = t; st.inst?.paint(); updateChrome(); } }, 30000);
+
+// ---- baner przypomnienia -----------------------------------------------------------------------------------------------
+function showBanner(p) {
+  const root = $('#banners');
+  const el = h('div', { class: 'banner', role: 'alert' },
+    h('span', { class: 'bi', html: ICON.bell }),
+    h('div', { class: 'bt' }, h('b', {}, p.title), h('span', {}, bodyText(p))),
+    h('button', { class: 'bb', onclick: () => { el.remove(); if (String(p.evKey).startsWith('task')) { ctx.openTaskKey(p.evKey.replace(/^task\u0001/, '')); return; } const ev = S.events.get(p.evKey); if (ev) ctx.jumpToEvent(ev); } }, 'Show'),
+    h('button', { class: 'bx', 'aria-label': 'Close', onclick: () => el.remove(), html: ICON.close }));
+  root.append(el); setTimeout(() => el.remove(), 45000);
+}
+
+// ---- logowanie ----------------------------------------------------------------------------------------------------------------
+function showLogin(msg, configured = true) {
+  const el = $('#login');
+  el.hidden = false;
+  $('#login-msg').textContent = msg || 'Sign in with Google to sync your calendars. Google may ask you to sign in again about once an hour.';
+  $('#login-btn').hidden = !configured;
+  $('#login-setup').hidden = configured;
+}
+function applyTasksSetting() {
+  const on = tasksEnabled();
+  $('#tabs [data-view="tasks"]').hidden = !on;
+  rebuildEvents();
+  if (!on && st.view === 'tasks') setView('day'); else { st.inst?.paint(); updateChrome(); }
+}
+ctx.tasksSettingChanged = () => { applyTasksSetting(); syncEverything(); };
+async function startApp() {
+  $('#login').hidden = true;
+  st.view = ['day', 'days3', 'week', 'month', 'agenda', 'tasks'].includes(S.settings.view) && (S.settings.view !== 'tasks' || tasksEnabled()) ? S.settings.view : 'day';
+  st.cursor = D.today();
+  show(st.view, st.cursor, 0);
+  paintStatus();
+  notify = initNotify({ showBanner, openEvent: (k) => { if (String(k).startsWith('task')) { ctx.openTaskKey(k); return; } const ev = S.events.get(k); if (ev) ctx.jumpToEvent(ev); } });
+  applyTasksSetting();
+  syncEverything();
+}
+async function boot() {
+  await init();
+  applyTheme(S.settings.theme); ctx.rebuild?.();
+  await initTasks();
+  if ('serviceWorker' in navigator) {
+    /* podgląd: bez service workera */
+  }
+  let cfg = null;
+  try { cfg = await api.config(); } catch { /* offline */ }
+  S.placePhotos = !!(cfg && cfg.placePhotos); S.mapSnapshots = !!(cfg && cfg.mapSnapshots);
+  if (cfg && !cfg.configured) { showLogin('', false); return; }
+  if (cfg && !cfg.loggedIn) { showLogin(); return; }
+  if (cfg && cfg.loggedIn) {
+    try { const me = await api.me(); setUser(me); } catch (e) { if (e.reauth) { showLogin('Session expired. Please sign in again.'); return; } }
+  } else if (!S.user) { showLogin('Cannot reach the server. Connect to the internet to sign in.'); return; }
+  startApp();
+}
+bus.addEventListener('reauth', () => { if (!st.inst) return; toast('Session expired. Sign in again and your offline changes will be sent.', { kind: 'error', ms: 6000 }); showLogin('Session expired. Please sign in again. Your offline changes are kept and will be sent after you sign in.'); });
+boot();
+void calById; void flush; void rgba;
