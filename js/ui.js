@@ -118,6 +118,8 @@ export function bindPointer(el, hd) {
   const pt = (e, t) => ({ x: t.clientX, y: t.clientY, t: Date.now() });
   el.addEventListener('touchstart', (e) => {
     if (e.touches.length !== 1) { if (active) { hd.cancel?.(e); active = null; } return; }
+    // poprzedni dotyk nie dostał touchend (np. element zniknął z ekranu): zamknij go, zamiast zawiesić gesty
+    if (active === 'touch') { hd.cancel?.(e); active = null; }
     active = 'touch'; if (hd.down(pt(e, e.touches[0]), e) === false) active = null;
   }, { passive: true });
   el.addEventListener('touchmove', (e) => { if (active === 'touch') hd.move(pt(e, e.touches[0]), e); }, { passive: false });

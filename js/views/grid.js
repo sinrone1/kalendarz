@@ -1,7 +1,7 @@
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261220205626';
-import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js?v=20261220205626';
-import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261220205626';
+import * as D from '../dates.js?v=20261220210255';
+import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js?v=20261220210255';
+import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261220210255';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -109,7 +109,7 @@ export function createGrid(ctx, mode, anchor) {
   }
 
   function paint() {
-    if (dragging) { dirty = true; return; }
+    if (dragging || (g && g.node && g.mode === 'pending')) { dirty = true; return; }
     dirty = false;
     // całodniowe
     allday.replaceChildren();
@@ -244,6 +244,7 @@ export function createGrid(ctx, mode, anchor) {
     raf = requestAnimationFrame(autoscroll);
   }
   function begin(mode, node, pt) {
+    if (!node.isConnected) { g = null; return; }
     const { ev, seg, day } = findSeg(node);
     const ge = geo();
     g = { ...g, mode, ev, seg, day, node, grab: (pt.y - ge.top) / ppm - seg.a };
@@ -318,11 +319,13 @@ export function createGrid(ctx, mode, anchor) {
     },
     up(pt) {
       if (!g) return;
-      if (g.mode === 'pending' && !g.moved && g.target === 'ev') { const { ev } = findSeg(g.node); clearTimeout(g.timer); g = null; ctx.openEvent(ev); return; }
+      if (g.mode === 'pending' && !g.moved && g.target === 'ev') { const { ev } = findSeg(g.node); clearTimeout(g.timer); g = null; if (dirty) paint(); ctx.openEvent(ev); return; }
+      const wasPending = g.mode === 'pending';
       end(true);
       g = null;
+      if (wasPending && dirty) paint();
     },
-    cancel() { end(false); g = null; },
+    cancel() { const wasPending = g && g.mode === 'pending'; end(false); g = null; if (wasPending && dirty) paint(); },
   });
 
   // --- przeciąganie wydarzeń i zadań całodniowych (przytrzymanie HOLD ms) --------------------------------------------
@@ -408,6 +411,10 @@ export function createGrid(ctx, mode, anchor) {
   allday.addEventListener('click', (e) => { if (adSkipClick) { e.stopPropagation(); e.preventDefault(); } }, true);
   allday.addEventListener('contextmenu', (e) => { if (ad) e.preventDefault(); });
 
+  // zabezpieczenie: nowy pojedynczy dotyk w dowolnym miejscu, gdy poprzednie przeciąganie nie dostało końca, zamyka je
+  const staleGuard = (e) => { if (e.touches.length === 1 && g && (g.mode === 'drag' || g.mode === 'resize') && !scroller.contains(e.target)) { end(false); g = null; } };
+  window.addEventListener('touchstart', staleGuard, { capture: true, passive: true });
+
   function scrollToDefault() {
     let target;
     if (vis.includes(D.today())) target = Math.max(0, D.nowMin() - 90) * ppm;
@@ -429,6 +436,6 @@ export function createGrid(ctx, mode, anchor) {
       return new Promise((res) => setTimeout(res, 235));
     },
     scrollToDefault, scrollToNow: () => scroller.scrollTo({ top: Math.max(0, (D.nowMin() - 90) * ppm - H0 * HH), behavior: 'smooth' }),
-    destroy() { clearInterval(nowTimer); end(false); adEnd(false); },
+    destroy() { clearInterval(nowTimer); end(false); adEnd(false); window.removeEventListener('touchstart', staleGuard, { capture: true }); },
   };
 }
