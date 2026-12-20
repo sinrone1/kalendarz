@@ -24,10 +24,11 @@
   }
   loadGis().catch(() => {});
 
+  // UWAGA: niżej jest lokalna funkcja `google(...)`, więc bibliotekę Google zawsze wołamy przez window.google
   function signIn() {
-    return loadGis().then(() => new Promise((res, rej) => {
+    const run = () => new Promise((res, rej) => {
       const prev = load();
-      const tc = google.accounts.oauth2.initTokenClient({
+      const tc = window.google.accounts.oauth2.initTokenClient({
         client_id: CLIENT_ID, scope: SCOPES, include_granted_scopes: true,
         ...(prev?.email ? { login_hint: prev.email } : {}),
         callback: (r) => {
@@ -38,7 +39,10 @@
         error_callback: (e) => rej(e),
       });
       tc.requestAccessToken({ prompt: prev ? '' : 'consent' });
-    }));
+    });
+    // gdy biblioteka jest już załadowana, otwieramy okno od razu w obsłudze tapnięcia (inaczej Safari blokuje wyskakujące okno)
+    if (window.google?.accounts?.oauth2) return run();
+    return loadGis().then(run);
   }
 
   // przycisk logowania i „Sign in again”
@@ -83,7 +87,7 @@
     const p = url.pathname.slice(url.pathname.indexOf('/api/') >= 0 ? url.pathname.indexOf('/api/') : url.pathname.indexOf('/auth/'));
     const body = init?.body ? JSON.parse(init.body) : {};
     if (p === '/api/config') return send(200, { configured: true, loggedIn: !!valid(), placePhotos: false, mapSnapshots: false });
-    if (p === '/auth/logout') { const t = load(); if (t && window.google?.accounts?.oauth2) try { google.accounts.oauth2.revoke(t.access_token); } catch { /* */ } save(null); return send(200, { ok: true }); }
+    if (p === '/auth/logout') { const t = load(); if (t && window.google?.accounts?.oauth2) try { window.google.accounts.oauth2.revoke(t.access_token); } catch { /* */ } save(null); return send(200, { ok: true }); }
     if (p === '/api/place-photo' || p === '/api/map-snapshot') return send(404, {});
     if (!valid()) return noAuth();
     const cal = encodeURIComponent(q.get('calendarId') || 'primary');
