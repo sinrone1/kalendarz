@@ -467,3 +467,4 @@ textarea.f-title, .row textarea#pl-name { display: block; resize: none; overflow
 .t-row .t-check { margin-top: 0; align-self: center; }
 .t-main { padding-top: 0; }
 .task-editor .row.subtask { align-items: center; } .task-editor .row.subtask .sub-title { text-align: left; }
+.task-editor .row.tl { align-items: center; } .task-editor .row.tl .t-check { align-self: center; margin: 0; }
