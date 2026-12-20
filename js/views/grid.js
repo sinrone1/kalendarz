@@ -1,7 +1,7 @@
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261220173745';
-import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js?v=20261220173745';
-import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261220173745';
+import * as D from '../dates.js?v=20261220174435';
+import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js?v=20261220174435';
+import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261220174435';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -295,6 +295,89 @@ export function createGrid(ctx, mode, anchor) {
     cancel() { end(false); g = null; },
   });
 
+  // --- przeciąganie wydarzeń i zadań całodniowych (przytrzymanie HOLD ms) --------------------------------------------
+  // upuszczenie w pasku całodniowym = inny dzień; upuszczenie na siatce godzin = zaplanowane na tę godzinę (60 min), już nie całodniowe
+  let ad = null, adSkipClick = false;
+  const adPt = (e) => { const t = e.touches ? (e.touches[0] || e.changedTouches[0]) : e; return { x: t.clientX, y: t.clientY }; };
+  function adTarget(pt) {
+    const ge = geo();
+    const idx = nd === 1 ? 0 : clamp(Math.floor((pt.x - ge.left) / ge.w), LO, HI);
+    const sr = scroller.getBoundingClientRect();
+    if (pt.y < sr.top) return { idx, day: days[idx], min: null };
+    return { idx, day: days[idx], min: clamp(snap((pt.y - ge.top) / ppm - 30), 0, 1380) };
+  }
+  function adPlace(pt) {
+    ad.pt = pt;
+    const t = adTarget(pt); ad.t = t;
+    Object.assign(ad.ghost.style, { left: `${pt.x - ad.dx}px`, top: `${pt.y - ad.dy}px` });
+    const ge = geo();
+    if (t.min == null) {
+      ad.box.hidden = true;
+      ad.label.textContent = `${D.WD_SHORT[D.dow(t.day)]} ${D.ymd(t.day).d} · all day`;
+    } else {
+      ad.box.hidden = false;
+      Object.assign(ad.box.style, { top: `${t.min * ppm}px`, left: `${t.idx * ge.w + 2}px`, width: `${ge.w - 5}px`, height: `${60 * ppm - 1}px` });
+      ad.label.textContent = `${nd > 1 ? D.WD_SHORT[D.dow(t.day)] + ' ' : ''}${D.fmtTime(t.min)}–${D.fmtTime(Math.min(1440, t.min + 60))}`;
+    }
+  }
+  function adScroll() {
+    if (!ad || !ad.lifted) return;
+    const r = scroller.getBoundingClientRect(), y = ad.pt.y; let dy = 0;
+    if (y > r.top && y < r.top + 48) dy = -Math.ceil((r.top + 48 - y) / 4);
+    else if (y > r.bottom - 56) dy = Math.ceil((y - (r.bottom - 56)) / 4);
+    if (dy) { scroller.scrollTop += clamp(dy, -16, 16); adPlace(ad.pt); }
+    ad.raf = requestAnimationFrame(adScroll);
+  }
+  function adLift() {
+    const node = ad.node, r = node.getBoundingClientRect();
+    ad.lifted = true; dragging = true; lock.drag = true; document.body.classList.add('no-select');
+    if (navigator.vibrate) navigator.vibrate(8);
+    ad.dx = ad.start.x - r.left; ad.dy = ad.start.y - r.top;
+    ad.ghost = node.cloneNode(true); ad.ghost.classList.add('chip-ghost');
+    Object.assign(ad.ghost.style, { position: 'fixed', width: `${Math.max(90, Math.min(r.width, 200))}px`, height: `${r.height}px`, margin: 0, zIndex: 60, gridColumn: '', gridRow: '' });
+    ad.label = h('div', { class: 'drag-time' }); ad.ghost.append(ad.label);
+    document.body.append(ad.ghost);
+    ad.box = h('div', { class: 'ev ghost ad-drop', hidden: true, style: { '--c': ad.node.style.getPropertyValue('--c'), '--bg': ad.node.style.getPropertyValue('--bg'), '--fg': ad.node.style.getPropertyValue('--fg') } }, h('div', { class: 't' }, ad.ev.title || '(No title)'));
+    cols.append(ad.box);
+    node.classList.add('lifted');
+    adPlace(ad.start); ad.raf = requestAnimationFrame(adScroll);
+  }
+  function adEnd(commit) {
+    if (!ad) return;
+    const a = ad; ad = null;
+    clearTimeout(a.timer); cancelAnimationFrame(a.raf);
+    window.removeEventListener('touchmove', adMove, { passive: false }); window.removeEventListener('touchend', adUp); window.removeEventListener('touchcancel', adCancel);
+    window.removeEventListener('mousemove', adMove); window.removeEventListener('mouseup', adUp);
+    if (!a.lifted) return;
+    adSkipClick = true; setTimeout(() => { adSkipClick = false; }, 400);
+    a.ghost.remove(); a.box.remove(); a.node.classList.remove('lifted');
+    dragging = false; lock.drag = false; document.body.classList.remove('no-select');
+    if (commit && a.t) ctx.dropAllDay(a.ev, a.t.day, a.t.min);
+    if (dirty) paint();
+  }
+  function adMove(e) {
+    if (!ad) return;
+    const pt = adPt(e);
+    if (!ad.lifted) { if (Math.hypot(pt.x - ad.start.x, pt.y - ad.start.y) > 8) adEnd(false); return; }
+    if (e.cancelable) e.preventDefault();
+    adPlace(pt);
+  }
+  const adUp = () => adEnd(true), adCancel = () => adEnd(false);
+  function adDown(e) {
+    if (lock.drag || pinch || ad || (e.touches && e.touches.length > 1)) return;
+    const node = e.target.closest?.('.chip'); if (!node) return;
+    const ev = findChipEv(node); if (!ev || !(ev.task || canEdit(ev))) return;
+    ad = { node, ev, start: adPt(e), lifted: false };
+    ad.timer = setTimeout(() => { if (ad && !ad.lifted) adLift(); }, HOLD);
+    if (e.touches) { window.addEventListener('touchmove', adMove, { passive: false }); window.addEventListener('touchend', adUp); window.addEventListener('touchcancel', adCancel); }
+    else { window.addEventListener('mousemove', adMove); window.addEventListener('mouseup', adUp); }
+  }
+  function findChipEv(node) { const k = node.dataset.key; for (const d of days) for (const ev of dayData(d).allDay) if (ev.key === k) return ev; return null; }
+  allday.addEventListener('touchstart', adDown, { passive: true });
+  allday.addEventListener('mousedown', (e) => { if (!('ontouchstart' in window)) adDown(e); });
+  allday.addEventListener('click', (e) => { if (adSkipClick) { e.stopPropagation(); e.preventDefault(); } }, true);
+  allday.addEventListener('contextmenu', (e) => { if (ad) e.preventDefault(); });
+
   function scrollToDefault() {
     let target;
     if (vis.includes(D.today())) target = Math.max(0, D.nowMin() - 90) * ppm;
@@ -316,6 +399,6 @@ export function createGrid(ctx, mode, anchor) {
       return new Promise((res) => setTimeout(res, 235));
     },
     scrollToDefault, scrollToNow: () => scroller.scrollTo({ top: Math.max(0, D.nowMin() - 90) * ppm, behavior: 'smooth' }),
-    destroy() { clearInterval(nowTimer); end(false); },
+    destroy() { clearInterval(nowTimer); end(false); adEnd(false); },
   };
 }

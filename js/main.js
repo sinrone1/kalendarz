@@ -1,18 +1,18 @@
 // Start aplikacji, nawigacja (widoki, daty, gesty przesunięcia), synchronizacja w tle.
-import * as D from './dates.js?v=20261220173745';
-import { api } from './api.js?v=20261220173745';
-import { S, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, calById, flush, ensureRange } from './store.js?v=20261220173745';
-import { h, $, $$, ICON, bindPointer, lock, toast, rgba, applyTheme } from './ui.js?v=20261220173745';
-import { createGrid } from './views/grid.js?v=20261220173745';
-import { createMonth } from './views/month.js?v=20261220173745';
-import { createAgenda } from './views/agenda.js?v=20261220173745';
-import { createTasksView } from './views/tasks.js?v=20261220173745';
-import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261220173745';
-import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261220173745';
-import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261220173745';
-import { openSearch, openCalendars, openSettings } from './panels.js?v=20261220173745';
-import { initNotify, bodyText } from './notify.js?v=20261220173745';
-import { newDraft } from './store.js?v=20261220173745';
+import * as D from './dates.js?v=20261220174435';
+import { api } from './api.js?v=20261220174435';
+import { S, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, flush, ensureRange } from './store.js?v=20261220174435';
+import { h, $, $$, ICON, bindPointer, lock, toast, rgba, applyTheme } from './ui.js?v=20261220174435';
+import { createGrid } from './views/grid.js?v=20261220174435';
+import { createMonth } from './views/month.js?v=20261220174435';
+import { createAgenda } from './views/agenda.js?v=20261220174435';
+import { createTasksView } from './views/tasks.js?v=20261220174435';
+import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261220174435';
+import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261220174435';
+import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261220174435';
+import { openSearch, openCalendars, openSettings } from './panels.js?v=20261220174435';
+import { initNotify, bodyText } from './notify.js?v=20261220174435';
+import { newDraft } from './store.js?v=20261220174435';
 
 const host = $('#view'), strip = $('#strip'), titleText = $('#titleText'), subtitle = $('#subtitle'), statusChip = $('#status');
 const st = { view: 'day', cursor: D.today(), inst: null, busy: false };
@@ -42,6 +42,28 @@ const ctx = {
     if (ev.recurringId) { scope = await askScope(kind === 'move' ? 'Move event?' : 'Change duration?'); if (!scope) { st.inst?.paint(); return; } }
     try { await storeReschedule(ev, ch, scope); toast(kind === 'move' ? 'Moved' : 'Duration changed'); }
     catch (e) { toast(e.message, { kind: 'error' }); st.inst?.paint(); }
+  },
+  // przeciągnięcie wydarzenia/zadania całodniowego: min == null -> inny dzień (dalej całodniowe), min -> godzina na siatce (60 min)
+  async dropAllDay(ev, day, min) {
+    if (ev.task) {
+      const t = ev.task;
+      if (min == null) { if (t.due === day) return; updateTask(t, { due: day }); toast('Task moved'); }
+      else { updateTask(t, { due: day, time: min, end: Math.min(1440, min + 60) }); toast('Task scheduled'); }
+      return;
+    }
+    let scope = 'this';
+    if (ev.recurringId) { scope = await askScope('Move event?'); if (!scope) { st.inst?.paint(); return; } }
+    try {
+      if (min == null) {
+        if (day === ev.s) return;
+        await storeReschedule(ev, { startDay: day, endDay: day + Math.max(1, ev.e - ev.s) - 1 }, scope);
+      } else {
+        const d = draftFromEvent(ev);
+        d.allDay = false; d.startMs = D.msAt(day, min); d.endMs = d.startMs + 60 * 60000; d.startDay = day; d.endDay = D.dayOf(d.endMs - 1);
+        await updateEvent(ev, d, scope);
+      }
+      toast(min == null ? 'Moved' : 'Scheduled');
+    } catch (e) { toast(e.message, { kind: 'error' }); st.inst?.paint(); }
   },
   refresh: () => st.inst?.paint(),
   jumpToEvent(ev) { setCursor(ev.startDay, true); setTimeout(() => openDetails(ctx, ev), 120); },
