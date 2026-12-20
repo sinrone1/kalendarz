@@ -491,3 +491,8 @@ textarea.f-title, .card textarea.f-title { min-height: 0; }
 #topbar { position: relative; background: var(--bg); }
 body[data-view="agenda"] #topbar, body[data-view="day"]:has(.allday.empty) #topbar { z-index: 6; box-shadow: 0 12px 48px -8px rgba(0, 0, 0, .1); }
 .tasks .t-chips { position: relative; z-index: 6; background: var(--bg); box-shadow: 0 12px 48px -8px rgba(0, 0, 0, .1); }
+
+/* Agenda i Tasks: teksty nadrzędne (tytuły, nagłówki dni i sekcji, godzina startu) 17 pt, podrzędne 16 pt, wszystko grubość 500 */
+.ag-row .tt, .t-title, .ag-day, .t-sechead, .ag-row .when b, .ag-row .when { font-size: 1rem; font-weight: 500; }
+.ag-row .when span, .ag-row .sub, .t-meta { font-size: 0.9412rem; font-weight: 500; }
+.ag-day b { font-weight: 500; }
