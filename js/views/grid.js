@@ -1,6 +1,6 @@
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
 import * as D from '../dates.js';
-import { S, dayData, evColor, canEdit, calById, calName } from '../store.js';
+import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js';
 import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint } from '../ui.js';
 
 const SNAP = 15;
@@ -11,7 +11,12 @@ export function layoutCluster(items) {
     if (!cluster.length) return;
     const ends = [];
     for (const it of cluster) { let c = ends.findIndex((e) => e <= it.a); if (c < 0) { c = ends.length; ends.push(it.b); } else ends[c] = it.b; it.col = c; }
-    for (const it of cluster) it.n = ends.length;
+    const n = ends.length;
+    for (const it of cluster) {
+      it.n = n; let span = 1;
+      while (it.col + span < n && !cluster.some((o) => o !== it && o.col === it.col + span && o.a < it.b && o.b > it.a)) span++;
+      it.span = span;
+    }
     out.push(...cluster); cluster = [];
   };
   for (const it of items) { if (cluster.length && it.a >= end) { flush(); end = -1; } cluster.push(it); end = Math.max(end, it.b); }
@@ -21,8 +26,8 @@ const snap = (m) => Math.round(m / SNAP) * SNAP;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function createGrid(ctx, mode, anchor) {
-  const HH = S.settings.hourH || 96;
-  const ppm = HH / 60;
+  let HH = S.settings.hourH || 96;
+  let ppm = HH / 60;
   const strip = mode === 'days3'; // 3 dni: pas 5 kolumn (po jednej zapasowej z każdej strony), przesuwany o jeden dzień
   const days = mode === 'day' ? [anchor] : strip ? [anchor - 1, anchor, anchor + 1, anchor + 2, anchor + 3] : Array.from({ length: 7 }, (_, i) => D.weekStart(anchor) + i);
   const nd = days.length, LO = strip ? 1 : 0, HI = strip ? nd - 2 : nd - 1;
@@ -104,7 +109,7 @@ export function createGrid(ctx, mode, anchor) {
       for (const seg of segs) {
         const node = evBox(seg, d);
         node.style.left = `calc(${(seg.col / seg.n) * 100}% + 1px)`;
-        node.style.width = `calc(${100 / seg.n}% - 3px)`;
+        node.style.width = `calc(${((seg.span || 1) / seg.n) * 100}% - 3px)`;
         node._seg = seg; node._day = d;
         col.append(node);
       }
@@ -124,6 +129,44 @@ export function createGrid(ctx, mode, anchor) {
     for (const hl of gutter.querySelectorAll('.hl')) hl.classList.toggle('dim', Math.abs(parseFloat(hl.style.top) - min * ppm) < 18);
   }
   let $now = null, $nowLbl = null;
+
+  // --- powiększanie dwoma palcami (w pionie): rozsunięcie = wyższe godziny, ściśnięcie = niższe --------------------
+  const HH_MIN = 36, HH_MAX = 260;
+  function setHH(v) {
+    HH = v; ppm = v / 60;
+    tl.style.height = `${24 * HH}px`;
+    gutter.querySelectorAll('.hl').forEach((x, i) => { x.style.top = `${(i + 1) * HH}px`; });
+    cols.querySelectorAll('.hline').forEach((x, i) => { x.style.top = `${(i + 1) * HH}px`; });
+    paint();
+  }
+  let pinch = null;
+  const pDist = (t) => Math.max(24, Math.abs(t[0].clientY - t[1].clientY));
+  scroller.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 2) return;
+    end(false); g = null; // dwa palce: anuluj ewentualne przenoszenie wydarzenia
+    const r = scroller.getBoundingClientRect(), midY = (e.touches[0].clientY + e.touches[1].clientY) / 2 - r.top;
+    pinch = { d0: pDist(e.touches), hh0: HH, min: (scroller.scrollTop + midY) / ppm, midY, raf: 0 };
+  }, { passive: true });
+  scroller.addEventListener('touchmove', (e) => {
+    if (!pinch || e.touches.length !== 2) return;
+    e.preventDefault();
+    const r = scroller.getBoundingClientRect();
+    pinch.midY = (e.touches[0].clientY + e.touches[1].clientY) / 2 - r.top;
+    pinch.next = clamp(Math.round(pinch.hh0 * pDist(e.touches) / pinch.d0), HH_MIN, HH_MAX);
+    if (pinch.raf) return;
+    pinch.raf = requestAnimationFrame(() => {
+      if (!pinch) return; pinch.raf = 0;
+      if (pinch.next !== HH) setHH(pinch.next);
+      scroller.scrollTop = pinch.min * ppm - pinch.midY; // godzina pod palcami zostaje w miejscu
+    });
+  }, { passive: false });
+  const pinchEnd = (e) => {
+    if (!pinch || (e.touches && e.touches.length >= 2)) return;
+    cancelAnimationFrame(pinch.raf); pinch = null;
+    if (S.settings.hourH !== HH) { S.settings.hourH = HH; saveSettings(); }
+  };
+  scroller.addEventListener('touchend', pinchEnd); scroller.addEventListener('touchcancel', pinchEnd);
+  el.addEventListener('gesturestart', (e) => e.preventDefault()); // Safari: bez powiększania całej strony
   nowTimer = setInterval(updateNow, 30000);
 
   // --- gesty -------------------------------------------------------------------------------------------
@@ -200,7 +243,7 @@ export function createGrid(ctx, mode, anchor) {
   }
   bindPointer(scroller, {
     down(pt, e) {
-      if (lock.drag) return false;
+      if (lock.drag || pinch) return false;
       const node = e.target.closest?.('.ev:not(.ghost)');
       g = { start: pt, mode: 'pending', moved: false, isTouch: e.type === 'touchstart' };
       if (node) {
