@@ -1,8 +1,8 @@
 // Widok agendy: ciągła lista dni z wydarzeniami, doładowywana podczas przewijania.
-import * as D from '../dates.js?v=20261220194158';
-import { S, agendaForDay, ensureRange } from '../store.js?v=20261220194158';
-import { h } from '../ui.js?v=20261220194158';
-import { agendaRow } from './month.js?v=20261220194158';
+import * as D from '../dates.js?v=20261220195800';
+import { S, agendaForDay, ensureRange } from '../store.js?v=20261220195800';
+import { h } from '../ui.js?v=20261220195800';
+import { agendaRow } from './month.js?v=20261220195800';
 
 export function createAgenda(ctx, anchor) {
   const el = h('div', { class: 'page agenda' });

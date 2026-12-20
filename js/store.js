@@ -1,8 +1,8 @@
 // Stan aplikacji, cache, synchronizacja dwukierunkowa z Google Calendar, kolejka zmian offline.
-import * as D from './dates.js?v=20261220194158';
-import { api, ApiError } from './api.js?v=20261220194158';
-import * as db from './db.js?v=20261220194158';
-import { parseRule, buildRule, countBefore, untilString, untilFromMs } from './rrule.js?v=20261220194158';
+import * as D from './dates.js?v=20261220195800';
+import { api, ApiError } from './api.js?v=20261220195800';
+import * as db from './db.js?v=20261220195800';
+import { parseRule, buildRule, countBefore, untilString, untilFromMs } from './rrule.js?v=20261220195800';
 
 export const KEY_SEP = '\u0001';
 export const S = {
@@ -115,13 +115,16 @@ export function agendaForDay(day) { const d = dayData(day); return [...d.allDay.
 async function persistMeta() {
   await db.kv.set('meta', { user: S.user, calendars: S.calendars, colors: S.colors, hidden: [...S.hidden], settings: S.settings, sync: S.sync, window: S.window, lastSync: S.lastSync, masters: S.masters });
 }
-export const saveSettings = () => persistMeta();
+// ustawienia (w tym ostatni widok) zapisujemy też od razu w localStorage: zapis jest natychmiastowy i przetrwa nagłe zamknięcie aplikacji na iOS
+const LS_SETTINGS = 'kal.settings';
+export const saveSettings = () => { try { localStorage.setItem(LS_SETTINGS, JSON.stringify(S.settings)); } catch { /* tryb prywatny */ } return persistMeta(); };
 export async function init() {
   const meta = await db.kv.get('meta');
   if (meta) {
     S.user = meta.user; S.calendars = meta.calendars || []; S.colors = meta.colors || S.colors; S.hidden = new Set(meta.hidden || []);
     Object.assign(S.settings, meta.settings || {}); S.sync = meta.sync || {}; S.window = meta.window || S.window; S.lastSync = meta.lastSync || 0; S.masters = meta.masters || {};
   }
+  try { const ls = JSON.parse(localStorage.getItem(LS_SETTINGS) || 'null'); if (ls) Object.assign(S.settings, ls); } catch { /* */ }
   for (const rec of await db.eventsTable.all()) { const ev = norm(rec.raw, rec.calId); S.events.set(ev.key, ev); }
   S.queue = (await db.queueTable.all()).sort((a, b) => a.qid - b.qid);
   emit('init');
