@@ -453,4 +453,4 @@ input, select, textarea, .qa-input, .search-input, .row input[type=date], .row i
 .p-arch .p-row { opacity: .6; }
 .p-back { background: none; border: 0; color: var(--blue); font-size: 17px; font-weight: 600; padding: 10px 16px 2px; }
 .p-actions { display: flex; gap: 8px; padding: 0 16px 10px; }
-.p-actions .pill-btn { border: 0; color: var(--t1); }
+.p-actions .pill-btn { border: 0; color: var(--t1); background: rgba(120, 120, 128, .16); }

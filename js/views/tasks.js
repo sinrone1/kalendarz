@@ -7,7 +7,7 @@ import {
 } from '../tasks.js?v=20261220160607';
 import { openTaskEditor, openListSheet, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261220160607';
 
-export const SMART = [['today', 'Today'], ['upcoming', 'Upcoming'], ['none', 'No due date'], ['projects', 'Projects'], ['completed', 'Done']];
+export const SMART = [['today', 'Today'], ['upcoming', 'Upcoming'], ['none', 'No date'], ['projects', 'Projects'], ['completed', 'Done']];
 
 export function taskRow(ctx, t, { showList = false, indent = false, parent = null } = {}) {
   const today = D.today();
