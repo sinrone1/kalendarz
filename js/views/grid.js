@@ -1,7 +1,7 @@
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261220214014';
-import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js?v=20261220214014';
-import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261220214014';
+import * as D from '../dates.js?v=20261220214202';
+import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js?v=20261220214202';
+import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261220214202';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -92,7 +92,8 @@ export function createGrid(ctx, mode, anchor) {
     };
     el.addEventListener('touchend', () => done(true)); el.addEventListener('touchcancel', () => done(false));
   }
-  bindHandle(hTop, 'top'); bindHandle(hBot, 'bot');
+  // uchwyty wyłączone: zakres godzin ustawia się w Settings > Day starts / Day ends
+  hTop.remove(); hBot.remove();
   fitRange();
   el.append(...[head, allday, scroller].filter(Boolean));
 
