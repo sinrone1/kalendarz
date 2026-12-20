@@ -1,7 +1,7 @@
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261220213522';
-import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js?v=20261220213522';
-import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261220213522';
+import * as D from '../dates.js?v=20261220213736';
+import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js?v=20261220213736';
+import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261220213736';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -57,7 +57,7 @@ export function createGrid(ctx, mode, anchor) {
   function placeHandles() { hTop.style.top = `${H0 * HH}px`; hBot.style.top = `${H1 * HH}px`; hTop.title = `${H0}:00`; hBot.title = `${H1}:00`; }
   function bindHandle(el, which) {
     let st = null;
-    el.addEventListener('touchstart', (e) => { if (e.touches.length !== 1) return; st = { y: e.touches[0].clientY, h0: H0, h1: H1, sc: scroller.scrollTop }; el.classList.add('on'); lock.drag = true; e.stopPropagation(); }, { passive: true });
+    el.addEventListener('touchstart', (e) => { if (e.touches.length !== 1) return; st = { y: e.touches[0].clientY, h0: H0, h1: H1, sc: scroller.scrollTop }; el.classList.add('on'); lock.drag = true; e.stopPropagation(); e.preventDefault(); }, { passive: false }); // preventDefault: iOS nie pokazuje „Select” ani lupy
     el.addEventListener('touchmove', (e) => {
       if (!st) return; e.preventDefault(); e.stopPropagation();
       const d = Math.round((e.touches[0].clientY - st.y) / HH);

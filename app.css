@@ -609,3 +609,6 @@ a.lnk, .notes a, .notes-view a { color: var(--blue); text-decoration: underline;
   background-image: linear-gradient(#fff, #fff), linear-gradient(#fff, #fff), linear-gradient(#fff, #fff);
   background-size: 14px 2px; background-repeat: no-repeat; background-position: center 6px, center 10px, center 14px; }
 .range-h.on i { width: 38px; transform: scale(1.12); transition: transform .15s ease; }
+
+/* kolumna godzin i uchwyty: bez zaznaczania tekstu, menu „Select” i lupy w iOS */
+.gutter-col, .gutter-col *, .range-h, .range-h * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
