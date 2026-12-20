@@ -1,13 +1,13 @@
 // Stan aplikacji, cache, synchronizacja dwukierunkowa z Google Calendar, kolejka zmian offline.
-import * as D from './dates.js?v=20261220195800';
-import { api, ApiError } from './api.js?v=20261220195800';
-import * as db from './db.js?v=20261220195800';
-import { parseRule, buildRule, countBefore, untilString, untilFromMs } from './rrule.js?v=20261220195800';
+import * as D from './dates.js?v=20261220195941';
+import { api, ApiError } from './api.js?v=20261220195941';
+import * as db from './db.js?v=20261220195941';
+import { parseRule, buildRule, countBefore, untilString, untilFromMs } from './rrule.js?v=20261220195941';
 
 export const KEY_SEP = '\u0001';
 export const S = {
   user: null, calendars: [], colors: { event: {}, calendar: {} }, events: new Map(),
-  hidden: new Set(), settings: { defaultCal: null, defaultReminder: 'cal', notify: false, view: 'day', hourH: 96, theme: 'light', tasksOn: true, showTasks: true, hiddenTaskLists: [], tasksList: 'today' },
+  hidden: new Set(), settings: { defaultCal: null, defaultReminder: 'cal', notify: false, view: 'days3', hourH: 96, theme: 'light', tasksOn: true, showTasks: true, hiddenTaskLists: [], tasksList: 'today' },
   taskEvents: [], taskTimed: [],
   sync: {}, window: { min: 0, max: 0 }, queue: [], online: true, syncing: false, lastSync: 0, rev: 0, lastError: null, authRequired: false, masters: {},
 };
