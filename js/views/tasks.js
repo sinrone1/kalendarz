@@ -1,11 +1,11 @@
 // Widok „Zadania”: Dziś, Nadchodzące, Bez terminu oraz projekty (listy Google Tasks) z podzadaniami.
-import * as D from '../dates.js?v=20261220210704';
-import { S, saveSettings } from '../store.js?v=20261220210704';
-import { h, toast, ICON } from '../ui.js?v=20261220210704';
+import * as D from '../dates.js?v=20261220212857';
+import { S, saveSettings } from '../store.js?v=20261220212857';
+import { h, toast, ICON } from '../ui.js?v=20261220212857';
 import {
   T, listById, childrenOf, topLevel, toggleDone, bucketOf, sortFlat, listColor, openCount, syncTasks, tasksEnabled, isArchived, isPinned, setPinned, setArchived,
-} from '../tasks.js?v=20261220210704';
-import { openTaskEditor, openListSheet, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261220210704';
+} from '../tasks.js?v=20261220212857';
+import { openTaskEditor, openListSheet, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261220212857';
 
 export const SMART = [['today', 'Today'], ['upcoming', 'Upcoming'], ['none', 'No date'], ['projects', 'Projects'], ['completed', 'Done']];
 
@@ -19,7 +19,12 @@ export function taskRow(ctx, t, { showList = false, indent = false, parent = nul
     onclick: (e) => {
       e.stopPropagation();
       const was = t.done;
-      toggleDone(t);
+      // najpierw krótka animacja ptaszka i wiersza, potem zapis (zapis od razu przebudowuje listę)
+      const btn = e.currentTarget, row = btn.closest('.t-row');
+      if (btn.dataset.busy) return; btn.dataset.busy = '1';
+      btn.classList.toggle('on', !was); btn.innerHTML = was ? '' : ICON.check; btn.classList.add('pop');
+      row?.classList.add(was ? 'undoing' : 'completing');
+      setTimeout(() => toggleDone(t), 320);
       toast(was ? 'Task restored' : 'Done', { ms: 2600, action: { label: 'Undo', fn: () => { const x = T.tasks.find((y) => y.listId === t.listId && y.id === t.id); if (x) toggleDone(x); } } });
     },
   });

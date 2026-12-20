@@ -556,3 +556,48 @@ a.lnk, .notes a, .notes-view a { color: var(--blue); text-decoration: underline;
 .emo-list .emo { background: none; font-size: 30px; border-radius: 10px; }
 .emo-list .emo:active { background: var(--s3); }
 .emo-loading { padding: 24px 4px; text-align: center; }
+
+/* ---- animacje ---- */
+/* zmiana widoku z dolnego paska: łagodne pojawienie się */
+@keyframes kal-view-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.page.view-in { animation: kal-view-in .32s cubic-bezier(.2, .8, .2, 1); }
+/* dolny pasek: wciśnięcie i podskok ikony wybranego widoku */
+#tabs button { transition: transform .15s ease, color .2s ease; }
+#tabs button:active { transform: scale(.9); }
+@keyframes kal-tab-pop { 0% { transform: scale(1); } 40% { transform: scale(1.18); } 100% { transform: scale(1); } }
+#tabs button[aria-selected="true"] .i { animation: kal-tab-pop .35s cubic-bezier(.3, 1.6, .5, 1); }
+/* przycisk + i przyciski w nagłówku */
+#fab { transition: transform .18s cubic-bezier(.3, 1.4, .5, 1), box-shadow .2s; }
+#fab:active { transform: scale(.88); }
+.top-actions button { transition: transform .15s ease, background .2s; } .top-actions button:active { transform: scale(.9); }
+/* odznaczanie zadania: wypełnienie ptaszka z podskokiem, przekreślenie i wyszarzenie wiersza */
+@keyframes kal-check-pop { 0% { transform: scale(1); } 45% { transform: scale(1.3); } 100% { transform: scale(1); } }
+.t-check { transition: background .2s ease, border-color .2s ease; }
+.t-check.pop { animation: kal-check-pop .32s cubic-bezier(.3, 1.6, .5, 1); }
+.t-row .t-title { transition: color .3s ease; background-image: linear-gradient(currentColor, currentColor); background-repeat: no-repeat; background-position: 0 55%; background-size: 0 1.5px; }
+.t-row.completing .t-title { color: var(--t3); background-size: 100% 1.5px; transition: background-size .3s ease, color .3s ease; }
+.t-row.completing, .t-row.undoing { transition: opacity .3s ease; } .t-row.completing { opacity: .6; }
+/* wiersze list, filtry, przełączniki i kolory: płynna reakcja na dotyk */
+.ag-row, .t-row, .cal-row, .row-i, .p-row { transition: background-color .18s ease; }
+.t-chip, .seg button, .pill-btn, .btn, .link-btn, .sheet-btn { transition: background-color .2s ease, color .2s ease, transform .15s ease, box-shadow .2s ease; }
+.t-chip:active, .pill-btn:active, .btn:active, .seg button:active { transform: scale(.95); }
+.sheet-btn:active, .link-btn:active { opacity: .5; }
+.sw, .swatch, .emo, .emo-btn { transition: transform .15s ease, box-shadow .2s ease; }
+.sw:active, .swatch:active, .emo:active, .emo-btn:active { transform: scale(.88); }
+.sw.on, .swatch.on { animation: kal-check-pop .3s cubic-bezier(.3, 1.6, .5, 1); }
+/* miesiąc: zaznaczony dzień płynnie */
+.cell { transition: background-color .2s ease; }
+.cell .dn { transition: background-color .2s ease, color .2s ease; }
+/* czerwona kropka linii „teraz” delikatnie pulsuje */
+@keyframes kal-now { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 59, 48, .45); } 50% { box-shadow: 0 0 0 5px rgba(255, 59, 48, 0); } }
+.now i { animation: kal-now 2.4s ease-in-out infinite; }
+/* banery przypomnień wjeżdżają z góry */
+@keyframes kal-drop { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: none; } }
+.banner { animation: kal-drop .35s cubic-bezier(.2, .8, .2, 1); }
+/* pojawienie się podglądu przy szybkim dodawaniu, zdjęcia i mapy */
+@keyframes kal-fade { from { opacity: 0; } to { opacity: 1; } }
+.dt-photo:not([hidden]) img, .dt-map:not([hidden]) img { animation: kal-fade .4s ease; }
+/* osoby z włączonym Reduce Motion w iOS dostają wersję bez ruchu */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

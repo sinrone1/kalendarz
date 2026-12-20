@@ -1,18 +1,18 @@
 // Start aplikacji, nawigacja (widoki, daty, gesty przesunięcia), synchronizacja w tle.
-import * as D from './dates.js?v=20261220210704';
-import { api } from './api.js?v=20261220210704';
-import { S, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, flush, ensureRange } from './store.js?v=20261220210704';
-import { h, $, $$, ICON, bindPointer, lock, toast, rgba, applyTheme } from './ui.js?v=20261220210704';
-import { createGrid } from './views/grid.js?v=20261220210704';
-import { createMonth } from './views/month.js?v=20261220210704';
-import { createAgenda } from './views/agenda.js?v=20261220210704';
-import { createTasksView } from './views/tasks.js?v=20261220210704';
-import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261220210704';
-import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261220210704';
-import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261220210704';
-import { openSearch, openCalendars, openSettings } from './panels.js?v=20261220210704';
-import { initNotify, bodyText } from './notify.js?v=20261220210704';
-import { newDraft } from './store.js?v=20261220210704';
+import * as D from './dates.js?v=20261220212857';
+import { api } from './api.js?v=20261220212857';
+import { S, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, flush, ensureRange } from './store.js?v=20261220212857';
+import { h, $, $$, ICON, bindPointer, lock, toast, rgba, applyTheme } from './ui.js?v=20261220212857';
+import { createGrid } from './views/grid.js?v=20261220212857';
+import { createMonth } from './views/month.js?v=20261220212857';
+import { createAgenda } from './views/agenda.js?v=20261220212857';
+import { createTasksView } from './views/tasks.js?v=20261220212857';
+import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261220212857';
+import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261220212857';
+import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261220212857';
+import { openSearch, openCalendars, openSettings } from './panels.js?v=20261220212857';
+import { initNotify, bodyText } from './notify.js?v=20261220212857';
+import { newDraft } from './store.js?v=20261220212857';
 
 const host = $('#view'), strip = $('#strip'), titleText = $('#titleText'), subtitle = $('#subtitle'), statusChip = $('#status');
 const st = { view: 'day', cursor: D.today(), inst: null, busy: false };
@@ -92,7 +92,7 @@ function show(kind, cursor, dir = 0) {
       old.el.style.zIndex = 1; inst.el.style.transform = `translateX(${dir * 100}%)`; inst.el.classList.add('anim'); old.el.classList.add('anim');
       requestAnimationFrame(() => requestAnimationFrame(() => { inst.el.style.transform = ''; old.el.style.transform = `translateX(${-dir * 100}%)`; }));
       setTimeout(() => { old.destroy(); old.el.remove(); inst.el.classList.remove('anim'); }, 300);
-    } else { old.destroy(); old.el.remove(); }
+    } else { old.destroy(); old.el.remove(); inst.el.classList.add('view-in'); setTimeout(() => inst.el.classList.remove('view-in'), 400); }
   }
   updateChrome();
 }

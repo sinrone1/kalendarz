@@ -1,6 +1,6 @@
 // Własny wybór godziny: dwa koła (godziny i minuty co 5), bez „skaczącego” natywnego pola iOS.
-import * as D from './dates.js?v=20261220210704';
-import { h, sheet, ICON } from './ui.js?v=20261220210704';
+import * as D from './dates.js?v=20261220212857';
+import { h, sheet, ICON } from './ui.js?v=20261220212857';
 
 const ITEM = 40, PAD = 80;
 const minsOf = (ms) => D.minOf(ms);
