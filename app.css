@@ -532,3 +532,14 @@ a.lnk, .notes a, .notes-view a { color: var(--blue); text-decoration: underline;
 .swatch.def.on { color: var(--t1); }
 .sw-name { flex-basis: 100%; font-size: 0.8235rem; color: var(--t2); font-weight: 500; margin-top: 2px; }
 .swatch.def { color: var(--t2); background: var(--s3); } .swatch.def.on { color: var(--t1); }
+
+/* przycisk emoji obok tytułu i okno wyboru emoji */
+.emo-btn { flex: none; width: 44px; height: 44px; border-radius: 12px; border: 0; background: var(--s3); font-size: 26px; line-height: 1; display: grid; place-items: center; padding: 0; color: var(--t3); }
+.emo-btn.empty svg { width: 24px; height: 24px; }
+.card > .row.ev-tl { padding-left: 12px; gap: 6px; justify-content: flex-start; } .row.ev-tl .f-title { flex: 1; min-width: 0; padding-left: 6px; }
+.task-editor .row.tl .emo-btn { margin-left: -4px; } .task-editor .row.tl .f-title { padding-left: 4px; }
+.emo-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 12px; }
+.emo { aspect-ratio: 1; border: 0; border-radius: 12px; background: var(--s2); font-size: 28px; line-height: 1; padding: 0; }
+.emo.on { box-shadow: 0 0 0 2px var(--blue) inset; }
+.emo-input { width: 100%; background: none; border: 0; outline: 0; padding: 14px; font-size: max(16px, 1rem); }
+.emo-btn:not(.empty) { color: var(--t1); background: var(--s2); }

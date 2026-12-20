@@ -1,13 +1,13 @@
 // Arkusze zadań: edytor zadania (z podzadaniami), szybkie dodawanie, edycja projektu.
-import * as D from './dates.js?v=20261220204622';
-import { h, sheet, actionSheet, toast, ICON, growTitle, notesField } from './ui.js?v=20261220204622';
-import { timeBtn } from './timepick.js?v=20261220204622';
-import { S, saveSettings } from './store.js?v=20261220204622';
-import { describeRule } from './rrule.js?v=20261220204622';
+import * as D from './dates.js?v=20261220205626';
+import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton } from './ui.js?v=20261220205626';
+import { timeBtn } from './timepick.js?v=20261220205626';
+import { S, saveSettings } from './store.js?v=20261220205626';
+import { describeRule } from './rrule.js?v=20261220205626';
 import {
   T, listById, taskById, childrenOf, topLevel, createTask, updateTask, deleteTask, toggleDone, changeList, setParent, createList, renameList, deleteList,
   setListInCalendar, setListColor, PALETTE, cleanTag, parseTaskText, listColor, UNDO_MS, openCount, isArchived, activeLists,
-} from './tasks.js?v=20261220204622';
+} from './tasks.js?v=20261220205626';
 
 export function swatches(current, onPick, { allowDefault = true, idp = 'sw' } = {}) {
   const box = h('div', { class: 'swatches', id: idp });
@@ -43,6 +43,7 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
   const err = h('div', { class: 'form-err', role: 'alert' });
   const hasKids = !isNew && childrenOf(task).length > 0;
 
+  const sp0 = splitEmoji(dr.title); dr.title = sp0.rest; const emo = emojiButton(sp0.emoji);
   const title = growTitle({ class: 'f-title', id: 'tf-title', placeholder: 'Task title', autocomplete: 'off', enterkeyhint: 'done', oninput: (e) => { dr.title = e.target.value; } }, dr.title);
   const check = h('button', { type: 'button', class: `t-check big ${dr.done ? 'on' : ''}`, id: 'tf-done', 'aria-label': 'Done', 'aria-pressed': String(dr.done), onclick: () => { dr.done = !dr.done; check.classList.toggle('on', dr.done); check.setAttribute('aria-pressed', String(dr.done)); check.innerHTML = dr.done ? ICON.check : ''; } });
   check.innerHTML = dr.done ? ICON.check : '';
@@ -110,7 +111,7 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
   }
 
   const body = h('div', { class: 'editor task-editor' },
-    h('div', { class: 'card' }, h('div', { class: 'row tl' }, check, title)),
+    h('div', { class: 'card' }, h('div', { class: 'row tl' }, check, emo.el, title)),
     h('div', { class: 'card' }, notes),
     projCard, dueCard,
     h('div', { class: 'card' }, h('div', { class: 'row col-row' }, h('label', {}, 'Priority'), prio), h('div', { class: 'row' }, h('label', { for: 'tf-tags' }, 'Tags'), tags), h('div', { class: 'row col-row' }, h('label', {}, 'Color'), colorPick)),
@@ -119,7 +120,7 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
 
   function save() {
     err.textContent = '';
-    const t = dr.title.trim();
+    const t = withEmoji(emo.get(), dr.title.trim());
     if (!t) { err.textContent = 'Enter a task title.'; title.focus(); return; }
     const tg = parseTags(tags.value);
     const time = dr.due != null ? dr.time : null, end = time != null ? dr.end : null, rep = dr.due != null ? dr.rep : null;

@@ -41,6 +41,7 @@ export const ICON = {
   month: P('<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M3 14h18M3 18h18M9 9v12M15 9v12"/>'),
   tasks: P('<circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5-6"/>'),
   folder: P('<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/>'),
+  smile: P('<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>'),
   flag: P('<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>'),
   agenda: P('<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1" fill="currentColor"/><circle cx="3.5" cy="12" r="1" fill="currentColor"/><circle cx="3.5" cy="18" r="1" fill="currentColor"/>'),
   note: P('<path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"/>'),
@@ -194,4 +195,25 @@ export function growTitle(props, value, onEnter) {
   new ResizeObserver(fit).observe(ta);
   requestAnimationFrame(fit);
   return ta;
+}
+
+// ---- emoji przed tytułem (jak w Fantastical): emoji jest pierwszym znakiem tytułu, więc synchronizuje się z Google ----
+const EMOJI_RE = /^((?:\p{Extended_Pictographic}|\p{Regional_Indicator}{2})(?:\uFE0F|\u20E3|\p{Emoji_Modifier}|\u200D\p{Extended_Pictographic}\uFE0F?)*)\s*/u;
+export function splitEmoji(title) { const t = String(title || ''); const m = EMOJI_RE.exec(t); return m ? { emoji: m[1], rest: t.slice(m[0].length) } : { emoji: '', rest: t }; }
+export const withEmoji = (emoji, rest) => (emoji ? `${emoji} ${rest}`.trim() : rest);
+const EMOJI_SET = ['📅','⏰','✅','⭐️','🔥','❗️','💡','📌','📝','📞','💬','📧','💼','💻','📊','📈','🏠','🛒','🛍️','💳','💰','🧾','🚗','✈️','🚆','🚌','🏥','💊','🦷','💪','🏃','🚶','🧘','🍽️','☕️','🍕','🍷','🎂','🎉','🎁','❤️','👨‍👩‍👦','👶','🐶','🎵','🎧','🎬','📚','🎮','⚽️','🧹','🔧','🌱','☀️','🌙','💤','🎯','🧠','🙏'];
+export function emojiButton(initial, onChange) {
+  let cur = initial || '';
+  const btn = h('button', { type: 'button', class: 'emo-btn', 'aria-label': 'Emoji' });
+  const paint = () => { btn.classList.toggle('empty', !cur); if (cur) btn.textContent = cur; else btn.innerHTML = ICON.smile; };
+  const set = (e) => { cur = e; paint(); onChange?.(e); };
+  btn.addEventListener('click', () => {
+    const own = h('input', { type: 'text', class: 'emo-input', id: 'emo-own', placeholder: 'Or type any emoji', autocomplete: 'off', enterkeyhint: 'done',
+      oninput: (e) => { const m = splitEmoji(e.target.value.trim()); if (m.emoji) { set(m.emoji); s.close(); } } });
+    const grid = h('div', { class: 'emo-grid' }, EMOJI_SET.map((e) => h('button', { type: 'button', class: `emo ${e === cur ? 'on' : ''}`, onclick: () => { set(e); s.close(); } }, e)));
+    const s = sheet({ title: 'Emoji', body: h('div', {}, grid, h('div', { class: 'card' }, own)),
+      left: { label: 'Cancel', onClick: (a) => a.close() }, right: cur ? { label: 'Remove', onClick: (a) => { set(''); a.close(); }, attrs: { id: 'emo-remove' } } : null });
+  });
+  paint();
+  return { el: btn, get: () => cur };
 }
