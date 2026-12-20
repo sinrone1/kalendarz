@@ -1,11 +1,11 @@
 // Arkusze: szczegóły wydarzenia, edytor, szybkie dodawanie (język naturalny + dyktowanie), wybór zakresu serii.
-import * as D from './dates.js?v=20261220171906';
-import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261220171906';
-import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261220171906';
-import { parseQuick } from './parser.js?v=20261220171906';
-import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle } from './ui.js?v=20261220171906';
-import { placePhotoUrl, mapSnapshotUrl } from './api.js?v=20261220171906';
-import { timeBtn } from './timepick.js?v=20261220171906';
+import * as D from './dates.js?v=20261220173745';
+import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261220173745';
+import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261220173745';
+import { parseQuick } from './parser.js?v=20261220173745';
+import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle } from './ui.js?v=20261220173745';
+import { placePhotoUrl, mapSnapshotUrl } from './api.js?v=20261220173745';
+import { timeBtn } from './timepick.js?v=20261220173745';
 
 export const remText = (m) => m === 0 ? 'At time of event' : m < 60 ? `${m} min before` : m < 1440 ? `${m / 60} h before` : m % 10080 === 0 ? `${m / 10080} ${m / 10080 === 1 ? 'week' : 'weeks'} before` : `${m / 1440} ${m / 1440 === 1 ? 'day' : 'days'} before`;
 export const REM_OPTIONS = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
@@ -142,17 +142,28 @@ export function openEditor(ctx, { ev = null, draft = null, duplicateOf = null } 
   const remCard = h('div', { class: 'card' });
   const colorRow = h('div', { class: 'swatches' });
 
+  let multiDay = null;
   function renderTime() {
     timeCard.replaceChildren();
     timeCard.append(h('div', { class: 'row' }, h('label', { for: 'f-allday' }, 'All day'), sw(dr.allDay, (v) => {
       if (v) { dr.startDay = D.dayOf(dr.startMs); dr.endDay = Math.max(dr.startDay, D.dayOf(dr.endMs - 1)); }
       else { dr.startMs = D.msAt(dr.startDay, 9 * 60); dr.endMs = dr.startDay === dr.endDay ? D.msAt(dr.startDay, 10 * 60) : D.msAt(dr.endDay, 10 * 60); }
-      dr.allDay = v; renderTime(); renderRep();
+      dr.allDay = v; multiDay = null; renderTime(); renderRep();
     }, 'f-allday')));
     if (dr.allDay) {
-      const s = h('input', { type: 'date', id: 'f-start', value: D.isoDate(dr.startDay), onchange: (e) => { if (!e.target.value) return; const nd = D.dayFromIso(e.target.value); const len = dr.endDay - dr.startDay; dr.startDay = nd; dr.endDay = nd + len; en.value = D.isoDate(dr.endDay); renderRep(); } });
-      const en = h('input', { type: 'date', id: 'f-end', value: D.isoDate(dr.endDay), onchange: (e) => { if (!e.target.value) return; dr.endDay = D.dayFromIso(e.target.value); } });
-      timeCard.append(h('div', { class: 'row' }, h('label', { for: 'f-start' }, 'Start'), s), h('div', { class: 'row' }, h('label', { for: 'f-end' }, 'End'), en));
+      // jeden dzień: samo pole Date; kilka dni: Start i End (przycisk Multiple days / One day przełącza)
+      if (multiDay == null) multiDay = dr.endDay > dr.startDay;
+      const s = h('input', { type: 'date', id: 'f-start', value: D.isoDate(dr.startDay), onchange: (e) => { if (!e.target.value) return; const nd = D.dayFromIso(e.target.value); const len = multiDay ? dr.endDay - dr.startDay : 0; dr.startDay = nd; dr.endDay = nd + len; if (en) en.value = D.isoDate(dr.endDay); renderRep(); } });
+      let en = null;
+      if (multiDay) {
+        en = h('input', { type: 'date', id: 'f-end', value: D.isoDate(dr.endDay), onchange: (e) => { if (!e.target.value) return; dr.endDay = D.dayFromIso(e.target.value); } });
+        timeCard.append(h('div', { class: 'row' }, h('label', { for: 'f-start' }, 'Start'), s), h('div', { class: 'row' }, h('label', { for: 'f-end' }, 'End'), en),
+          h('div', { class: 'row md' }, h('button', { type: 'button', class: 'link-btn', id: 'f-oneday', onclick: () => { multiDay = false; dr.endDay = dr.startDay; renderTime(); } }, 'One day')));
+      } else {
+        dr.endDay = dr.startDay;
+        timeCard.append(h('div', { class: 'row' }, h('label', { for: 'f-start' }, 'Date'), s),
+          h('div', { class: 'row md' }, h('button', { type: 'button', class: 'link-btn', id: 'f-multiday', onclick: () => { multiDay = true; dr.endDay = dr.startDay + 1; renderTime(); } }, 'Multiple days')));
+      }
     } else {
       const dayIn = (id, ms, on) => h('input', { type: 'date', id, value: D.isoDate(D.dayOf(ms)), onchange: (e) => { if (e.target.value) on(D.dayFromIso(e.target.value)); } });
       const setS = (day, min) => { const dur = dr.endMs - dr.startMs; dr.startMs = D.msAt(day, min); dr.endMs = dr.startMs + dur; dr.startDay = D.dayOf(dr.startMs); sd.value = D.isoDate(D.dayOf(dr.startMs)); ed.value = D.isoDate(D.dayOf(dr.endMs)); st.set(D.minOf(dr.startMs)); et.set(D.minOf(dr.endMs)); renderRep(); };

@@ -468,3 +468,8 @@ textarea.f-title, .row textarea#pl-name { display: block; resize: none; overflow
 .t-main { padding-top: 0; }
 .task-editor .row.subtask { align-items: center; } .task-editor .row.subtask .sub-title { text-align: left; }
 .task-editor .row.tl { align-items: center; } .task-editor .row.tl .t-check { align-self: center; margin: 0; }
+
+/* przycisk Multiple days / One day pod datą wydarzenia całodniowego */
+.row.md { min-height: 40px; justify-content: flex-start; }
+.link-btn { background: none; border: 0; padding: 4px 0; color: var(--blue); font-size: 0.9412rem; font-weight: 600; }
+textarea.f-title, .card textarea.f-title { min-height: 0; }
