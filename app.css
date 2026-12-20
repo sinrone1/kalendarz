@@ -486,3 +486,8 @@ textarea.f-title, .card textarea.f-title { min-height: 0; }
 .grid:has(.allday.empty) .wk-head { z-index: 6; box-shadow: 0 12px 48px -8px rgba(0, 0, 0, .1); }
 .grid .allday:not(.empty), .grid .wk-head { background: var(--bg); }
 #tabs { position: relative; z-index: 20; box-shadow: 0 -12px 48px -8px rgba(0, 0, 0, .1); border-top-color: transparent; }
+
+/* ten sam cień pod górną częścią w Agenda, Tasks i w widoku dnia bez wydarzeń całodniowych */
+#topbar { position: relative; background: var(--bg); }
+body[data-view="agenda"] #topbar, body[data-view="day"]:has(.allday.empty) #topbar { z-index: 6; box-shadow: 0 12px 48px -8px rgba(0, 0, 0, .1); }
+.tasks .t-chips { position: relative; z-index: 6; background: var(--bg); box-shadow: 0 12px 48px -8px rgba(0, 0, 0, .1); }
