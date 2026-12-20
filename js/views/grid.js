@@ -1,7 +1,7 @@
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261220213736';
-import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js?v=20261220213736';
-import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261220213736';
+import * as D from '../dates.js?v=20261220214014';
+import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js?v=20261220214014';
+import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261220214014';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -55,23 +55,42 @@ export function createGrid(ctx, mode, anchor) {
   const hBot = h('div', { class: 'range-h bot', role: 'slider', 'aria-label': 'Day ends' }, h('i'));
   gutter.append(hTop, hBot);
   function placeHandles() { hTop.style.top = `${H0 * HH}px`; hBot.style.top = `${H1 * HH}px`; hTop.title = `${H0}:00`; hBot.title = `${H1}:00`; }
+  // przeciąganie uchwytu: siatka stoi w miejscu, przyciemnienie pokazuje godziny do ukrycia, a dymek nową godzinę;
+  // zmiana zapisuje się dopiero po puszczeniu palca
   function bindHandle(el, which) {
     let st = null;
-    el.addEventListener('touchstart', (e) => { if (e.touches.length !== 1) return; st = { y: e.touches[0].clientY, h0: H0, h1: H1, sc: scroller.scrollTop }; el.classList.add('on'); lock.drag = true; e.stopPropagation(); e.preventDefault(); }, { passive: false }); // preventDefault: iOS nie pokazuje „Select” ani lupy
-    el.addEventListener('touchmove', (e) => {
-      if (!st) return; e.preventDefault(); e.stopPropagation();
-      const d = Math.round((e.touches[0].clientY - st.y) / HH);
-      if (which === 'top') {
-        const n = clamp(st.h0 + d, 0, H1 - 1); if (n === H0) return;
-        H0 = n; fitRange(); scroller.scrollTop = 0; paint();
-      } else {
-        const n = clamp(st.h1 + d, H0 + 1, 24); if (n === H1) return;
-        H1 = n; fitRange(); scroller.scrollTop = scroller.scrollHeight; paint();
-      }
-      if (navigator.vibrate) navigator.vibrate(4);
+    const fmtH = (x) => `${String(x).padStart(2, '0')}:00`;
+    el.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      e.stopPropagation(); e.preventDefault(); // preventDefault: iOS nie pokazuje „Select” ani lupy
+      st = { y: e.touches[0].clientY, n: which === 'top' ? H0 : H1 };
+      st.shade = h('div', { class: 'range-shade' }); cols.append(st.shade);
+      st.tip = h('div', { class: 'range-tip' }); document.body.append(st.tip);
+      el.classList.add('on'); lock.drag = true; update(e.touches[0].clientY);
     }, { passive: false });
-    const done = () => { if (!st) return; st = null; el.classList.remove('on'); lock.drag = false; if (S.settings.dayStart !== H0 || S.settings.dayEnd !== H1) { S.settings.dayStart = H0; S.settings.dayEnd = H1; saveSettings(); } };
-    el.addEventListener('touchend', done); el.addEventListener('touchcancel', done);
+    function update(y) {
+      const d = Math.round((y - st.y) / HH);
+      const n = which === 'top' ? clamp(H0 + d, 0, H1 - 1) : clamp(H1 + d, H0 + 1, 24);
+      if (n !== st.n && navigator.vibrate) navigator.vibrate(4);
+      st.n = n;
+      const a = which === 'top' ? H0 : n, b = which === 'top' ? n : H1; // przyciemniany pas (godziny, które znikną)
+      Object.assign(st.shade.style, { top: `${a * HH}px`, height: `${Math.max(0, b - a) * HH}px` });
+      const more = which === 'top' ? n < H0 : n > H1;
+      st.tip.textContent = `${which === 'top' ? 'Day starts' : 'Day ends'} ${fmtH(n)}${more ? '  ↕ more hours' : ''}`;
+      const gr = gutter.getBoundingClientRect();
+      Object.assign(st.tip.style, { left: `${gr.right + 8}px`, top: `${y}px` });
+    }
+    el.addEventListener('touchmove', (e) => { if (!st) return; e.preventDefault(); e.stopPropagation(); update(e.touches[0].clientY); }, { passive: false });
+    const done = (commit) => {
+      if (!st) return;
+      const n = st.n; st.shade.remove(); st.tip.remove(); st = null;
+      el.classList.remove('on'); lock.drag = false;
+      if (!commit) return;
+      if (which === 'top' && n !== H0) { const keep = scroller.scrollTop + H0 * HH; H0 = n; fitRange(); scroller.scrollTop = Math.max(0, keep - H0 * HH); paint(); }
+      else if (which === 'bot' && n !== H1) { H1 = n; fitRange(); paint(); }
+      if (S.settings.dayStart !== H0 || S.settings.dayEnd !== H1) { S.settings.dayStart = H0; S.settings.dayEnd = H1; saveSettings(); }
+    };
+    el.addEventListener('touchend', () => done(true)); el.addEventListener('touchcancel', () => done(false));
   }
   bindHandle(hTop, 'top'); bindHandle(hBot, 'bot');
   fitRange();
