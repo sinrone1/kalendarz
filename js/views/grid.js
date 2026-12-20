@@ -5,22 +5,23 @@ import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint } from '../ui.js';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
-export function layoutCluster(items) {
-  const out = []; let cluster = [], end = -1;
-  const flush = () => {
-    if (!cluster.length) return;
+// Układ jak w Fantastical/Kalendarzu Apple: wydarzenia nachodzą na siebie (późniejsze leży wyżej, z lekkim wcięciem),
+// a obok siebie stają tylko te, które zaczynają się tak blisko, że ich teksty by się zakryły (różnica startu < textMin).
+export function layoutCluster(items, textMin = 30) {
+  const groups = [];
+  for (const it of items) { // items posortowane po starcie
+    let g = groups.find((gr) => gr.items.some((m) => m.b > it.a && it.a - m.a < textMin));
+    if (!g) { g = { items: [], a: it.a, b: it.b, depth: 0 }; groups.push(g); }
+    g.items.push(it); g.b = Math.max(g.b, it.b);
+  }
+  for (let i = 0; i < groups.length; i++) { // głębokość = ile grup pod spodem w tym miejscu
+    const g = groups[i];
+    for (let j = 0; j < i; j++) { const u = groups[j]; if (u.items.some((m) => m.b > g.a)) g.depth = Math.max(g.depth, u.depth + 1); }
     const ends = [];
-    for (const it of cluster) { let c = ends.findIndex((e) => e <= it.a); if (c < 0) { c = ends.length; ends.push(it.b); } else ends[c] = it.b; it.col = c; }
-    const n = ends.length;
-    for (const it of cluster) {
-      it.n = n; let span = 1;
-      while (it.col + span < n && !cluster.some((o) => o !== it && o.col === it.col + span && o.a < it.b && o.b > it.a)) span++;
-      it.span = span;
-    }
-    out.push(...cluster); cluster = [];
-  };
-  for (const it of items) { if (cluster.length && it.a >= end) { flush(); end = -1; } cluster.push(it); end = Math.max(end, it.b); }
-  flush(); return out;
+    for (const it of g.items) { let c = ends.findIndex((e) => e <= it.a); if (c < 0) { c = ends.length; ends.push(it.b); } else ends[c] = it.b; it.col = c; }
+    for (const it of g.items) { it.n = ends.length; it.depth = g.depth; it.z = i + 1; }
+  }
+  return items;
 }
 const snap = (m) => Math.round(m / SNAP) * SNAP;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -105,11 +106,15 @@ export function createGrid(ctx, mode, anchor) {
     // oś czasu
     days.forEach((d, i) => {
       const col = colEls[i]; col.replaceChildren();
-      const segs = layoutCluster(dayData(d).timed.map((t) => ({ ...t })));
+      const textMin = (mode === 'week' ? 30 : 44) / ppm; // wysokość linii godziny + tytułu w minutach
+      const indent = mode === 'week' ? 4 : 8;
+      const segs = layoutCluster(dayData(d).timed.map((t) => ({ ...t })), textMin);
       for (const seg of segs) {
         const node = evBox(seg, d);
-        node.style.left = `calc(${(seg.col / seg.n) * 100}% + 1px)`;
-        node.style.width = `calc(${((seg.span || 1) / seg.n) * 100}% - 3px)`;
+        const off = seg.depth * indent, w = `(100% - ${off}px) / ${seg.n}`;
+        node.style.left = `calc(${off}px + ${w} * ${seg.col} + 1px)`;
+        node.style.width = `calc(${w} - 3px)`;
+        if (seg.depth) node.classList.add('stacked');
         node._seg = seg; node._day = d;
         col.append(node);
       }
