@@ -618,3 +618,8 @@ a.lnk, .notes a, .notes-view a { color: var(--blue); text-decoration: underline;
 .range-tip { position: fixed; z-index: 80; transform: translateY(-50%); pointer-events: none; background: var(--blue); color: #fff; font-size: 0.8824rem; font-weight: 600; padding: 6px 10px; border-radius: 10px; box-shadow: 0 6px 18px rgba(0, 0, 0, .2); white-space: nowrap; }
 #topbar { padding-right: 4px; } .top-actions button { min-width: 38px; } /* trzy ikony w nagłówku bez łamania tytułu */
 #titleText { font-size: 1.5294rem; letter-spacing: -.02em; } /* tytuł 26 pt zamiast 31, mieści najdłuższe miesiące w jednej linii */
+
+/* pola wyboru (Repeat, Calendar, Project, daty…): tekst wyśrodkowany w przycisku zamiast przy prawej krawędzi */
+.row select, .card select { text-align: center; text-align-last: center; }
+.row input[type=date], .row input[type=datetime-local], .row input[type=time] { text-align: center; }
+.row input[type=date]::-webkit-date-and-time-value, .row input[type=datetime-local]::-webkit-date-and-time-value, .row input[type=time]::-webkit-date-and-time-value { text-align: center; }
