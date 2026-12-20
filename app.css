@@ -519,3 +519,8 @@ body[data-view="agenda"] #topbar, body[data-view="day"]:has(.allday.empty) #topb
 .backdrop { transition: opacity .6s cubic-bezier(.65, 0, .25, 1); }
 .sheet-root.closing .sheet { transform: translateY(100%); transition: transform .44s cubic-bezier(.65, 0, .35, 1); }
 .sheet-root.closing .backdrop { opacity: 0; transition: opacity .44s cubic-bezier(.65, 0, .35, 1); }
+
+/* linki w notatkach: niebieskie, klikalne */
+a.lnk, .notes a, .notes-view a { color: var(--blue); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; font-weight: 500; }
+.notes-view { padding: 12px 14px; min-height: 96px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: max(16px, 0.9412rem); font-weight: 500; line-height: 1.35; cursor: text; }
+.txt.notes { white-space: pre-wrap; overflow-wrap: anywhere; }

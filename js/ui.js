@@ -151,16 +151,35 @@ export const bgTint = (hex, a) => rgba(hex, isLight() ? Math.min(.9, a * 0.62) :
 export const fgTint = (hex, k) => (isLight() ? dk(hex, 0.42) : lighten(hex, k));
 // jasny odcień koloru do tekstu na ciemnym tle
 export function lighten(hex, k = 0.55) { const [r, g, b] = hexToRgb(hex); const f = (x) => Math.round(x + (255 - x) * k); return `rgb(${f(r)},${f(g)},${f(b)})`; }
+// linki w notatkach: http(s)://… i www.… na niebiesko, otwierane w domyślnej przeglądarce (nowa karta / Safari)
+const LINK_RE = /(\bhttps?:\/\/[^\s<>"]+|\bwww\.[^\s<>"]+)/gi;
 export function linkify(text) {
   const frag = document.createDocumentFragment();
-  const re = /(https?:\/\/[^\s<]+)/g; let last = 0, m;
-  while ((m = re.exec(text))) {
+  text = String(text || ''); LINK_RE.lastIndex = 0; let last = 0, m;
+  while ((m = LINK_RE.exec(text))) {
+    let url = m[1]; const trail = (url.match(/[.,;:!?)\]]+$/) || [''])[0]; if (trail) url = url.slice(0, -trail.length);
     if (m.index > last) frag.append(text.slice(last, m.index));
-    frag.append(h('a', { href: m[1], target: '_blank', rel: 'noopener' }, m[1]));
-    last = m.index + m[1].length;
+    frag.append(h('a', { class: 'lnk', href: /^https?:/i.test(url) ? url : 'https://' + url, target: '_blank', rel: 'noopener noreferrer' }, url));
+    last = m.index + url.length; LINK_RE.lastIndex = last;
   }
   if (last < text.length) frag.append(text.slice(last));
   return frag;
+}
+export const hasLink = (t) => { LINK_RE.lastIndex = 0; const r = LINK_RE.test(String(t || '')); LINK_RE.lastIndex = 0; return r; };
+// pole notatek w edytorach: gdy są linki, pokazuje tekst z klikalnymi linkami; tapnięcie obok linku przełącza na edycję
+export function notesField(props, value, onInput) {
+  const ta = h('textarea', { ...props, oninput: (e) => { onInput(e.target.value); } }, value || '');
+  const view = h('div', { class: 'notes-view', role: 'button', tabindex: '0' });
+  const box = h('div', { class: 'notes-box' }, view, ta);
+  const show = (edit) => {
+    const links = !edit && hasLink(ta.value);
+    view.hidden = !links; ta.hidden = links;
+    if (links) view.replaceChildren(linkify(ta.value));
+  };
+  view.addEventListener('click', (e) => { if (e.target.closest('a')) return; show(true); ta.focus(); });
+  ta.addEventListener('blur', () => show(false));
+  show(false);
+  return box;
 }
 
 // Dynamic Type: ile razy tekst systemowy jest większy od domyślnego (1rem = 17 px przy standardowym rozmiarze)

@@ -1,11 +1,11 @@
 // Arkusze: szczegóły wydarzenia, edytor, szybkie dodawanie (język naturalny + dyktowanie), wybór zakresu serii.
-import * as D from './dates.js?v=20261220195941';
-import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261220195941';
-import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261220195941';
-import { parseQuick } from './parser.js?v=20261220195941';
-import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle } from './ui.js?v=20261220195941';
-import { placePhotoUrl, mapSnapshotUrl } from './api.js?v=20261220195941';
-import { timeBtn } from './timepick.js?v=20261220195941';
+import * as D from './dates.js?v=20261220203920';
+import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261220203920';
+import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261220203920';
+import { parseQuick } from './parser.js?v=20261220203920';
+import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField } from './ui.js?v=20261220203920';
+import { placePhotoUrl, mapSnapshotUrl } from './api.js?v=20261220203920';
+import { timeBtn } from './timepick.js?v=20261220203920';
 
 export const remText = (m) => m === 0 ? 'At time of event' : m < 60 ? `${m} min before` : m < 1440 ? `${m / 60} h before` : m % 10080 === 0 ? `${m / 10080} ${m / 10080 === 1 ? 'week' : 'weeks'} before` : `${m / 1440} ${m / 1440 === 1 ? 'day' : 'days'} before`;
 export const REM_OPTIONS = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
@@ -219,7 +219,7 @@ export function openEditor(ctx, { ev = null, draft = null, duplicateOf = null } 
   const calSel = h('select', { id: 'f-cal', disabled: inst, onchange: (e) => { dr.calId = e.target.value; renderColors(); renderRem(); dot.style.background = calById(dr.calId)?.backgroundColor; } }, calOpts.map((c) => h('option', { value: c.id, selected: c.id === dr.calId }, calName(c))));
   const dot = h('i', { class: 'dot sm', style: { background: calById(dr.calId)?.backgroundColor || '#888' } });
   const loc = h('input', { type: 'text', id: 'f-loc', placeholder: 'Location', value: dr.location, autocomplete: 'off', oninput: (e) => { dr.location = e.target.value; } });
-  const notes = h('textarea', { id: 'f-notes', placeholder: 'Notes', rows: 4, oninput: (e) => { dr.notes = e.target.value; } }, dr.notes);
+  const notes = notesField({ id: 'f-notes', placeholder: 'Notes', rows: 4 }, dr.notes, (v) => { dr.notes = v; });
 
   const body = h('div', { class: 'editor' },
     h('div', { class: 'card' }, title),

@@ -1,13 +1,13 @@
 // Arkusze zadań: edytor zadania (z podzadaniami), szybkie dodawanie, edycja projektu.
-import * as D from './dates.js?v=20261220195941';
-import { h, sheet, actionSheet, toast, ICON, growTitle } from './ui.js?v=20261220195941';
-import { timeBtn } from './timepick.js?v=20261220195941';
-import { S, saveSettings } from './store.js?v=20261220195941';
-import { describeRule } from './rrule.js?v=20261220195941';
+import * as D from './dates.js?v=20261220203920';
+import { h, sheet, actionSheet, toast, ICON, growTitle, notesField } from './ui.js?v=20261220203920';
+import { timeBtn } from './timepick.js?v=20261220203920';
+import { S, saveSettings } from './store.js?v=20261220203920';
+import { describeRule } from './rrule.js?v=20261220203920';
 import {
   T, listById, taskById, childrenOf, topLevel, createTask, updateTask, deleteTask, toggleDone, changeList, setParent, createList, renameList, deleteList,
   setListInCalendar, setListColor, PALETTE, cleanTag, parseTaskText, listColor, UNDO_MS, openCount, isArchived, activeLists,
-} from './tasks.js?v=20261220195941';
+} from './tasks.js?v=20261220203920';
 
 export function swatches(current, onPick, { allowDefault = true, idp = 'sw' } = {}) {
   const box = h('div', { class: 'swatches', id: idp });
@@ -46,7 +46,7 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
   const title = growTitle({ class: 'f-title', id: 'tf-title', placeholder: 'Task title', autocomplete: 'off', enterkeyhint: 'done', oninput: (e) => { dr.title = e.target.value; } }, dr.title);
   const check = h('button', { type: 'button', class: `t-check big ${dr.done ? 'on' : ''}`, id: 'tf-done', 'aria-label': 'Done', 'aria-pressed': String(dr.done), onclick: () => { dr.done = !dr.done; check.classList.toggle('on', dr.done); check.setAttribute('aria-pressed', String(dr.done)); check.innerHTML = dr.done ? ICON.check : ''; } });
   check.innerHTML = dr.done ? ICON.check : '';
-  const notes = h('textarea', { id: 'tf-notes', placeholder: 'Notes', rows: 3, oninput: (e) => { dr.notes = e.target.value; } }, dr.notes);
+  const notes = notesField({ id: 'tf-notes', placeholder: 'Notes', rows: 3 }, dr.notes, (v) => { dr.notes = v; });
 
   const projCard = h('div', { class: 'card' });
   function renderProj() {
