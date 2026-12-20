@@ -203,18 +203,50 @@ export function growTitle(props, value, onEnter) {
 const EMOJI_RE = /^((?:\p{Extended_Pictographic}|\p{Regional_Indicator}{2})(?:\uFE0F|\u20E3|\p{Emoji_Modifier}|\u200D\p{Extended_Pictographic}\uFE0F?)*)\s*/u;
 export function splitEmoji(title) { const t = String(title || ''); const m = EMOJI_RE.exec(t); return m ? { emoji: m[1], rest: t.slice(m[0].length) } : { emoji: '', rest: t }; }
 export const withEmoji = (emoji, rest) => (emoji ? `${emoji} ${rest}`.trim() : rest);
-const EMOJI_SET = ['📅','⏰','✅','⭐️','🔥','❗️','💡','📌','📝','📞','💬','📧','💼','💻','📊','📈','🏠','🛒','🛍️','💳','💰','🧾','🚗','✈️','🚆','🚌','🏥','💊','🦷','💪','🏃','🚶','🧘','🍽️','☕️','🍕','🍷','🎂','🎉','🎁','❤️','👨‍👩‍👦','👶','🐶','🎵','🎧','🎬','📚','🎮','⚽️','🧹','🔧','🌱','☀️','🌙','💤','🎯','🧠','🙏'];
+const RECENT_KEY = 'kal.emojiRecent';
+const recentEmoji = () => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); } catch { return []; } };
+const pushRecent = (e) => { try { localStorage.setItem(RECENT_KEY, JSON.stringify([e, ...recentEmoji().filter((x) => x !== e)].slice(0, 24))); } catch { /* */ } };
+const foldTxt = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+// przycisk emoji w edytorach: otwiera wybór ze wszystkimi emoji w kategoriach i wyszukiwaniem po nazwie (angielskiej)
 export function emojiButton(initial, onChange) {
   let cur = initial || '';
   const btn = h('button', { type: 'button', class: 'emo-btn', 'aria-label': 'Emoji' });
   const paint = () => { btn.classList.toggle('empty', !cur); if (cur) btn.textContent = cur; else btn.innerHTML = ICON.smile; };
   const set = (e) => { cur = e; paint(); onChange?.(e); };
-  btn.addEventListener('click', () => {
-    const own = h('input', { type: 'text', class: 'emo-input', id: 'emo-own', placeholder: 'Or type any emoji', autocomplete: 'off', enterkeyhint: 'done',
-      oninput: (e) => { const m = splitEmoji(e.target.value.trim()); if (m.emoji) { set(m.emoji); s.close(); } } });
-    const grid = h('div', { class: 'emo-grid' }, EMOJI_SET.map((e) => h('button', { type: 'button', class: `emo ${e === cur ? 'on' : ''}`, onclick: () => { set(e); s.close(); } }, e)));
-    const s = sheet({ title: 'Emoji', body: h('div', {}, grid, h('div', { class: 'card' }, own)),
+  btn.addEventListener('click', async () => {
+    const pick = (e) => { pushRecent(e); set(e); s.close(); };
+    const search = h('input', { type: 'search', class: 'emo-search', id: 'emo-search', placeholder: 'Search emoji', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'search' });
+    const cats = h('div', { class: 'emo-cats' });
+    const list = h('div', { class: 'emo-list' }, h('div', { class: 'emo-loading muted' }, 'Loading…'));
+    const grid = (items) => h('div', { class: 'emo-grid' }, items.map(([e, n]) => h('button', { type: 'button', class: `emo ${e === cur ? 'on' : ''}`, 'data-e': e, 'aria-label': n || e, title: n || '' }, e)));
+    list.addEventListener('click', (ev) => { const b = ev.target.closest('.emo'); if (b) pick(b.dataset.e); });
+    const s = sheet({ title: 'Emoji', tall: true, cls: 'emoji-sheet', body: h('div', {}, h('div', { class: 'emo-top' }, search, cats), list),
       left: { label: 'Cancel', onClick: (a) => a.close() }, right: cur ? { label: 'Remove', onClick: (a) => { set(''); a.close(); }, attrs: { id: 'emo-remove' } } : null });
+    let groups;
+    try { groups = (await import('./emoji-data.js?v=20261220210704')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
+    catch { list.replaceChildren(h('div', { class: 'muted emo-loading' }, 'Could not load emoji. Check the connection.')); return; }
+    const sections = [];
+    const renderAll = () => {
+      const rec = recentEmoji();
+      const secs = [...(rec.length ? [{ name: 'Recent', icon: '🕘', items: rec.map((e) => [e, '']) }] : []), ...groups];
+      sections.length = 0;
+      list.replaceChildren(...secs.map((g) => { const sec = h('section', { class: 'emo-sec' }, h('h4', {}, g.name), grid(g.items)); sections.push([g, sec]); return sec; }));
+      cats.replaceChildren(...sections.map(([g, sec]) => h('button', { type: 'button', class: 'emo-cat', 'aria-label': g.name, title: g.name, onclick: () => { s.body.scrollTo({ top: sec.offsetTop - list.offsetTop, behavior: 'smooth' }); } }, g.icon)));
+      cats.hidden = false;
+    };
+    const doSearch = () => {
+      const q = foldTxt(search.value.trim());
+      if (!q) { renderAll(); return; }
+      const words = q.split(/\s+/);
+      const typed = splitEmoji(search.value.trim()).emoji;
+      const hits = [];
+      if (typed) hits.push([typed, '']);
+      for (const g of groups) for (const it of g.items) { const hay = foldTxt(it[1]); if (words.every((w) => hay.includes(w))) hits.push(it); }
+      cats.hidden = true;
+      list.replaceChildren(hits.length ? h('section', { class: 'emo-sec' }, h('h4', {}, `${hits.length} found`), grid(hits.slice(0, 400))) : h('div', { class: 'muted emo-loading' }, 'No emoji found'));
+    };
+    search.addEventListener('input', doSearch);
+    renderAll();
   });
   paint();
   return { el: btn, get: () => cur };
