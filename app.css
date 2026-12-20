@@ -459,3 +459,11 @@ textarea.f-title, .row textarea#pl-name { display: block; resize: none; overflow
 .row textarea#pl-name { flex: 1; min-width: 0; background: none; border: 0; outline: 0; font-size: inherit; padding: 4px 0; }
 .t-lhead h2 { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
 .p-row .p-name { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+.m-grid { flex: 1 1 auto; min-height: 0; }
+.m-list { display: none; }
+
+/* ptaszek zawsze na środku wysokości tekstu zadania, bez względu na liczbę linii */
+.t-row { align-items: center; }
+.t-row .t-check { margin-top: 0; align-self: center; }
+.t-main { padding-top: 0; }
+.task-editor .row.subtask { align-items: center; } .task-editor .row.subtask .sub-title { text-align: left; }
