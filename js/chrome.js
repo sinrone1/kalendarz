@@ -1,5 +1,5 @@
 // Wstawia ikony SVG do statycznych przycisków (wykonuje się przed main.js).
-import { ICON } from './ui.js?v=20261220163909';
+import { ICON } from './ui.js?v=20261220164720';
 const put = (sel, svg) => { const el = document.querySelector(sel); if (el) el.innerHTML = svg; };
 put('#search-btn', ICON.search); put('#cals-btn', ICON.cals); put('#fab', ICON.plus);
 for (const [v, k] of [['day', 'day'], ['days3', 'days3'], ['week', 'week'], ['month', 'month'], ['agenda', 'agenda'], ['tasks', 'tasks']]) put(`#tabs [data-view="${v}"] .i`, ICON[k]);
@@ -22,7 +22,20 @@ for (const [v, k] of [['day', 'day'], ['days3', 'days3'], ['week', 'week'], ['mo
       s2.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font:${f}`; s2.textContent = 'MMMMMMMMMM'; document.body.append(s2);
       window.__textInflationAfter = s2.getBoundingClientRect().width / ctx.measureText('MMMMMMMMMM').width; s2.remove();
     }
-    const note = document.getElementById('demo-note');
-    if (note) note.textContent += ` · text ×${ratio.toFixed(2)}${window.__textInflationAfter ? ' → ×' + window.__textInflationAfter.toFixed(2) : ''}`;
+  } catch {}
+})();
+
+// Dynamic Type na żywo: gdy użytkownik zmieni rozmiar tekstu (suwak w Control Center), przebuduj siatkę godzin.
+(function watchTextSize() {
+  try {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;visibility:hidden;width:1rem;height:0;pointer-events:none';
+    document.body.append(probe);
+    let last = probe.getBoundingClientRect().width;
+    new ResizeObserver(() => {
+      const w = probe.getBoundingClientRect().width;
+      if (Math.abs(w - last) < 0.5) return;
+      last = w; window.dispatchEvent(new Event('kal:textsize'));
+    }).observe(probe);
   } catch {}
 })();

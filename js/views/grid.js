@@ -1,7 +1,7 @@
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261220163909';
-import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js?v=20261220163909';
-import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint } from '../ui.js?v=20261220163909';
+import * as D from '../dates.js?v=20261220164720';
+import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js?v=20261220164720';
+import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261220164720';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -27,7 +27,8 @@ const snap = (m) => Math.round(m / SNAP) * SNAP;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function createGrid(ctx, mode, anchor) {
-  let HH = S.settings.hourH || 96;
+  const TS = Math.min(2.4, Math.max(0.8, textScale())); // większy tekst systemowy = wyższe godziny, żeby tytuły się mieściły
+  let HH = Math.round((S.settings.hourH || 96) * TS);
   let ppm = HH / 60;
   const strip = mode === 'days3'; // 3 dni: pas 5 kolumn (po jednej zapasowej z każdej strony), przesuwany o jeden dzień
   const days = mode === 'day' ? [anchor] : strip ? [anchor - 1, anchor, anchor + 1, anchor + 2, anchor + 3] : Array.from({ length: 7 }, (_, i) => D.weekStart(anchor) + i);
@@ -57,15 +58,15 @@ export function createGrid(ctx, mode, anchor) {
     const editable = canEdit(ev); // przenosić można także wydarzenia przechodzące przez północ; długość zmienia się tylko przy wydarzeniu w obrębie jednego dnia
     const resizable = editable && !seg.cont && !seg.contEnd;
     const time = `${D.fmtTime(a)}–${D.fmtTime(b === 1440 ? 1440 : b)}`;
-    const short = height < 34;
+    const short = height < 34 * TS;
     const node = h('div', {
-      class: `ev ${height < 30 ? 's' : ''} ${seg.cont ? 'cont' : ''} ${editable ? 'editable' : ''} ${ev.task ? 'task' : ''} ${ev.done ? 'done' : ''}`, dataset: { key: ev.key },
+      class: `ev ${height < 30 * TS ? 's' : ''} ${seg.cont ? 'cont' : ''} ${editable ? 'editable' : ''} ${ev.task ? 'task' : ''} ${ev.done ? 'done' : ''}`, dataset: { key: ev.key },
       style: { top: `${top}px`, height: `${height}px`, '--c': c, '--bg': bgTint(c, 0.3), '--fg': fgTint(c, 0.62) },
     },
     !short && h('div', { class: 'm tmr' }, ev.allDay ? '' : D.fmtTime(a)),
     h('div', { class: 't' }, (ev.prefix || '') + (ev.title || '(No title)'), short ? h('span', { class: 'tm' }, ' ' + D.fmtTime(a)) : null),
-    height >= 62 && ev.location ? h('div', { class: 'm loc' }, ev.location) : null,
-    resizable && height >= 26 ? h('div', { class: 'grip', 'aria-hidden': 'true' }) : null);
+    height >= 62 * TS && ev.location ? h('div', { class: 'm loc' }, ev.location) : null,
+    resizable && height >= 26 * TS ? h('div', { class: 'grip', 'aria-hidden': 'true' }) : null);
     void time;
     return node;
   }
@@ -106,7 +107,7 @@ export function createGrid(ctx, mode, anchor) {
     // oś czasu
     days.forEach((d, i) => {
       const col = colEls[i]; col.replaceChildren();
-      const textMin = (mode === 'week' ? 30 : 44) / ppm; // wysokość linii godziny + tytułu w minutach
+      const textMin = (mode === 'week' ? 30 : 44) * TS / ppm; // wysokość linii godziny + tytułu w minutach
       const indent = mode === 'week' ? 4 : 8;
       const segs = layoutCluster(dayData(d).timed.map((t) => ({ ...t })), textMin);
       for (const seg of segs) {
@@ -136,7 +137,7 @@ export function createGrid(ctx, mode, anchor) {
   let $now = null, $nowLbl = null;
 
   // --- powiększanie dwoma palcami (w pionie): rozsunięcie = wyższe godziny, ściśnięcie = niższe --------------------
-  const HH_MIN = 36, HH_MAX = 260;
+  const HH_MIN = Math.round(36 * TS), HH_MAX = Math.round(260 * TS);
   function setHH(v) {
     HH = v; ppm = v / 60;
     tl.style.height = `${24 * HH}px`;
@@ -168,7 +169,7 @@ export function createGrid(ctx, mode, anchor) {
   const pinchEnd = (e) => {
     if (!pinch || (e.touches && e.touches.length >= 2)) return;
     cancelAnimationFrame(pinch.raf); pinch = null;
-    if (S.settings.hourH !== HH) { S.settings.hourH = HH; saveSettings(); }
+    const base = Math.round(HH / TS); if (S.settings.hourH !== base) { S.settings.hourH = base; saveSettings(); }
   };
   scroller.addEventListener('touchend', pinchEnd); scroller.addEventListener('touchcancel', pinchEnd);
   el.addEventListener('gesturestart', (e) => e.preventDefault()); // Safari: bez powiększania całej strony

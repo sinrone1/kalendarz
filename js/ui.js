@@ -161,3 +161,6 @@ export function linkify(text) {
   if (last < text.length) frag.append(text.slice(last));
   return frag;
 }
+
+// Dynamic Type: ile razy tekst systemowy jest większy od domyślnego (1rem = 17 px przy standardowym rozmiarze)
+export const textScale = () => (parseFloat(getComputedStyle(document.documentElement).fontSize) || 17) / 17;
