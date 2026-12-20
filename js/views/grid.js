@@ -1,7 +1,7 @@
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261220192310';
-import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js?v=20261220192310';
-import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261220192310';
+import * as D from '../dates.js?v=20261220192953';
+import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js?v=20261220192953';
+import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261220192953';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -30,6 +30,8 @@ export function createGrid(ctx, mode, anchor) {
   const TS = Math.min(2.4, Math.max(0.8, textScale())); // większy tekst systemowy = wyższe godziny, żeby tytuły się mieściły
   let HH = Math.round((S.settings.hourH || 96) * TS);
   let ppm = HH / 60;
+  // widoczny zakres godzin (Settings > Day starts / Day ends); wydarzenia poza nim dalej istnieją, siatka ich po prostu nie pokazuje
+  const H0 = Math.max(0, Math.min(23, S.settings.dayStart ?? 0)), H1 = Math.max(H0 + 1, Math.min(24, S.settings.dayEnd ?? 24));
   const strip = mode === 'days3'; // 3 dni: pas 5 kolumn (po jednej zapasowej z każdej strony), przesuwany o jeden dzień
   const days = mode === 'day' ? [anchor] : strip ? [anchor - 1, anchor, anchor + 1, anchor + 2, anchor + 3] : Array.from({ length: 7 }, (_, i) => D.weekStart(anchor) + i);
   const nd = days.length, LO = strip ? 1 : 0, HI = strip ? nd - 2 : nd - 1;
@@ -46,7 +48,9 @@ export function createGrid(ctx, mode, anchor) {
   const colEls = days.map((d) => h('div', { class: `col ${d === D.today() ? 'today' : ''}`, dataset: { day: d } }));
   for (let i = 1; i < 24; i++) cols.append(h('div', { class: 'hline', style: { top: `${i * HH}px` } }));
   cols.append(...colEls);
-  tl.append(gutter, clipOf(cols)); scroller.append(tl);
+  const colsBox = clipOf(cols); tl.append(gutter, colsBox); scroller.append(tl);
+  function fitRange() { tl.style.height = `${(H1 - H0) * HH}px`; tl.style.overflow = 'hidden'; for (const x of [gutter, colsBox]) { x.style.position = 'relative'; x.style.top = `${-H0 * HH}px`; x.style.height = `${24 * HH}px`; } if (colsBox !== cols) cols.style.height = `${24 * HH}px`; }
+  fitRange();
   el.append(...[head, allday, scroller].filter(Boolean));
 
   let dragging = false, dirty = false, nowTimer = null;
@@ -140,7 +144,7 @@ export function createGrid(ctx, mode, anchor) {
   const HH_MIN = Math.round(36 * TS), HH_MAX = Math.round(260 * TS);
   function setHH(v) {
     HH = v; ppm = v / 60;
-    tl.style.height = `${24 * HH}px`;
+    fitRange();
     gutter.querySelectorAll('.hl').forEach((x, i) => { x.style.top = `${(i + 1) * HH}px`; });
     cols.querySelectorAll('.hline').forEach((x, i) => { x.style.top = `${(i + 1) * HH}px`; });
     paint();
@@ -151,7 +155,7 @@ export function createGrid(ctx, mode, anchor) {
     if (e.touches.length !== 2) return;
     end(false); g = null; // dwa palce: anuluj ewentualne przenoszenie wydarzenia
     const r = scroller.getBoundingClientRect(), midY = (e.touches[0].clientY + e.touches[1].clientY) / 2 - r.top;
-    pinch = { d0: pDist(e.touches), hh0: HH, min: (scroller.scrollTop + midY) / ppm, midY, raf: 0 };
+    pinch = { d0: pDist(e.touches), hh0: HH, min: (scroller.scrollTop + midY) / ppm + H0 * 60, midY, raf: 0 };
   }, { passive: true });
   scroller.addEventListener('touchmove', (e) => {
     if (!pinch || e.touches.length !== 2) return;
@@ -163,7 +167,7 @@ export function createGrid(ctx, mode, anchor) {
     pinch.raf = requestAnimationFrame(() => {
       if (!pinch) return; pinch.raf = 0;
       if (pinch.next !== HH) setHH(pinch.next);
-      scroller.scrollTop = pinch.min * ppm - pinch.midY; // godzina pod palcami zostaje w miejscu
+      scroller.scrollTop = (pinch.min - H0 * 60) * ppm - pinch.midY; // godzina pod palcami zostaje w miejscu
     });
   }, { passive: false });
   const pinchEnd = (e) => {
@@ -387,7 +391,7 @@ export function createGrid(ctx, mode, anchor) {
       const first = Math.min(...vis.map((d) => dayData(d).timed[0]?.a ?? 1440));
       target = (first < 1440 ? Math.max(0, first - 60) : 7 * 60) * ppm;
     }
-    scroller.scrollTop = target;
+    scroller.scrollTop = Math.max(0, target - H0 * HH);
   }
   paint();
   return {
@@ -400,7 +404,7 @@ export function createGrid(ctx, mode, anchor) {
       for (const e of stripEls) { e.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1)'; e.style.transform = `translateX(calc(-20% - ${dir * w}px))`; }
       return new Promise((res) => setTimeout(res, 235));
     },
-    scrollToDefault, scrollToNow: () => scroller.scrollTo({ top: Math.max(0, D.nowMin() - 90) * ppm, behavior: 'smooth' }),
+    scrollToDefault, scrollToNow: () => scroller.scrollTo({ top: Math.max(0, (D.nowMin() - 90) * ppm - H0 * HH), behavior: 'smooth' }),
     destroy() { clearInterval(nowTimer); end(false); adEnd(false); },
   };
 }
