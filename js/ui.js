@@ -40,6 +40,7 @@ export const ICON = {
   week: P('<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M7.5 9v12M12 9v12M16.5 9v12"/>'),
   month: P('<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M3 14h18M3 18h18M9 9v12M15 9v12"/>'),
   tasks: P('<circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5-6"/>'),
+  folder: P('<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/>'),
   flag: P('<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>'),
   agenda: P('<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1" fill="currentColor"/><circle cx="3.5" cy="12" r="1" fill="currentColor"/><circle cx="3.5" cy="18" r="1" fill="currentColor"/>'),
   note: P('<path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"/>'),

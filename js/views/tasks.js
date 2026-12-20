@@ -1,11 +1,11 @@
 // Widok „Zadania”: Dziś, Nadchodzące, Bez terminu oraz projekty (listy Google Tasks) z podzadaniami.
-import * as D from '../dates.js?v=20261220183400';
-import { S, saveSettings } from '../store.js?v=20261220183400';
-import { h, toast, ICON } from '../ui.js?v=20261220183400';
+import * as D from '../dates.js?v=20261220190932';
+import { S, saveSettings } from '../store.js?v=20261220190932';
+import { h, toast, ICON } from '../ui.js?v=20261220190932';
 import {
   T, listById, childrenOf, topLevel, toggleDone, bucketOf, sortFlat, listColor, openCount, syncTasks, tasksEnabled, isArchived, isPinned, setPinned, setArchived,
-} from '../tasks.js?v=20261220183400';
-import { openTaskEditor, openListSheet, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261220183400';
+} from '../tasks.js?v=20261220190932';
+import { openTaskEditor, openListSheet, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261220190932';
 
 export const SMART = [['today', 'Today'], ['upcoming', 'Upcoming'], ['none', 'No date'], ['projects', 'Projects'], ['completed', 'Done']];
 
@@ -63,7 +63,10 @@ export function createTasksView(ctx) {
     const chip = (id, label, n, color) => h('button', { type: 'button', class: `t-chip ${cur === id ? 'on' : ''}`, 'data-list': id, 'aria-pressed': String(cur === id), onclick: () => setSel(id) },
       color ? h('i', { style: { background: color } }) : null, label, n ? h('em', {}, String(n)) : null);
     const inProject = !!listById(cur);
-    chips.replaceChildren(...SMART.map(([k, l]) => { const b = chip(k, l, c[k]); if (k === 'projects' && inProject) { b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); } return b; }));
+    // Projects jako pierwszy, wyróżniony przycisk z ikoną folderu; reszta filtrów za nim
+    const projOn = cur === 'projects' || inProject;
+    const proj = h('button', { type: 'button', class: `t-chip proj ${projOn ? 'on' : ''}`, 'data-list': 'projects', 'aria-pressed': String(projOn), onclick: () => setSel('projects') }, h('span', { class: 'pi', html: ICON.folder }), (SMART.find(([k]) => k === 'projects') || [0, 'Projects'])[1]);
+    chips.replaceChildren(proj, h('span', { class: 't-sep' }), ...SMART.filter(([k]) => k !== 'projects').map(([k, l]) => chip(k, l, c[k])));
     const on = chips.querySelector('.t-chip.on');
     if (on) { const l = on.offsetLeft - 16; if (Math.abs(chips.scrollLeft - l) > chips.clientWidth) chips.scrollLeft = l; }
   }

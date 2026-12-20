@@ -497,3 +497,8 @@ body[data-view="agenda"] #topbar, body[data-view="day"]:has(.allday.empty) #topb
 .ag-row .when span, .ag-row .sub, .t-meta { font-size: 0.9412rem; font-weight: 500; }
 .ag-day b { font-weight: 500; }
 .ag-row .tt, .t-title { font-weight: 600; } /* tytuły wydarzeń i zadań: 17 pt, 600 */
+
+/* Tasks: przycisk Projects jako pierwszy i wyróżniony (niebieska obwódka, ikona folderu) */
+.t-chip.proj { background: transparent; border: 1.5px solid var(--blue); color: var(--blue); font-weight: 600; }
+.t-chip.proj .pi { display: inline-flex; } .t-chip.proj .pi svg { width: 18px; height: 18px; }
+.t-chip.proj.on { background: var(--blue); color: #fff; }
