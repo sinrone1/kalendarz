@@ -502,3 +502,8 @@ body[data-view="agenda"] #topbar, body[data-view="day"]:has(.allday.empty) #topb
 .t-chip.proj { background: transparent; border: 1.5px solid var(--blue); color: var(--blue); font-weight: 600; }
 .t-chip.proj .pi { display: inline-flex; } .t-chip.proj .pi svg { width: 18px; height: 18px; }
 .t-chip.proj.on { background: var(--blue); color: #fff; }
+
+/* nagłówek arkusza: Cancel przy lewej krawędzi, Save przy prawej, z tym samym marginesem */
+.sheet-head { padding-left: 8px; padding-right: 8px; }
+.sheet-head > .sheet-btn:first-of-type { justify-self: start; text-align: left; }
+.sheet-head > .sheet-btn:last-child { justify-self: end; text-align: right; }
