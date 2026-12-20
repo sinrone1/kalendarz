@@ -1,13 +1,13 @@
 // Arkusze zadań: edytor zadania (z podzadaniami), szybkie dodawanie, edycja projektu.
-import * as D from './dates.js';
-import { h, sheet, actionSheet, toast, ICON } from './ui.js';
-import { timeBtn } from './timepick.js';
-import { S, saveSettings } from './store.js';
-import { describeRule } from './rrule.js';
+import * as D from './dates.js?v=20261220163909';
+import { h, sheet, actionSheet, toast, ICON } from './ui.js?v=20261220163909';
+import { timeBtn } from './timepick.js?v=20261220163909';
+import { S, saveSettings } from './store.js?v=20261220163909';
+import { describeRule } from './rrule.js?v=20261220163909';
 import {
   T, listById, taskById, childrenOf, topLevel, createTask, updateTask, deleteTask, toggleDone, changeList, setParent, createList, renameList, deleteList,
   setListInCalendar, setListColor, PALETTE, cleanTag, parseTaskText, listColor, UNDO_MS, openCount,
-} from './tasks.js';
+} from './tasks.js?v=20261220163909';
 
 export function swatches(current, onPick, { allowDefault = true, idp = 'sw' } = {}) {
   const box = h('div', { class: 'swatches', id: idp });
