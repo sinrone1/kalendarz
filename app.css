@@ -513,3 +513,9 @@ body[data-view="agenda"] #topbar, body[data-view="day"]:has(.allday.empty) #topb
 .range-h.top { margin-top: 0; } .range-h.bot { margin-top: -30px; }
 .range-h i { display: block; width: 26px; height: 6px; border-radius: 3px; background: var(--t3); box-shadow: 0 0 0 3px var(--bg); }
 .range-h.on i { background: var(--blue); width: 32px; }
+
+/* arkusze (szczegóły, edycja wydarzeń i zadań): 2× wolniej, z łagodnym startem i hamowaniem (ease-in-out) */
+.sheet { transition: transform .6s cubic-bezier(.65, 0, .25, 1); }
+.backdrop { transition: opacity .6s cubic-bezier(.65, 0, .25, 1); }
+.sheet-root.closing .sheet { transform: translateY(100%); transition: transform .44s cubic-bezier(.65, 0, .35, 1); }
+.sheet-root.closing .backdrop { opacity: 0; transition: opacity .44s cubic-bezier(.65, 0, .35, 1); }

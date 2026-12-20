@@ -67,7 +67,7 @@ export function sheet({ title = '', body, left, right, onClose, tall = false, cl
     close(reason) {
       if (closed) return; closed = true;
       el.style.transform = ''; root.classList.add('closing');
-      setTimeout(() => { root.remove(); onClose?.(reason); }, 220);
+      setTimeout(() => { root.remove(); onClose?.(reason); }, 450); // czas animacji zamykania z app.css
     },
   };
   const openedAt = Date.now(); // ignoruje „ducha kliknięcia”: click po touchend, który otworzył arkusz
