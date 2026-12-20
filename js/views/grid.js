@@ -1,7 +1,7 @@
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261220192953';
-import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js?v=20261220192953';
-import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261220192953';
+import * as D from '../dates.js?v=20261220193227';
+import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js?v=20261220193227';
+import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261220193227';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -31,7 +31,7 @@ export function createGrid(ctx, mode, anchor) {
   let HH = Math.round((S.settings.hourH || 96) * TS);
   let ppm = HH / 60;
   // widoczny zakres godzin (Settings > Day starts / Day ends); wydarzenia poza nim dalej istnieją, siatka ich po prostu nie pokazuje
-  const H0 = Math.max(0, Math.min(23, S.settings.dayStart ?? 0)), H1 = Math.max(H0 + 1, Math.min(24, S.settings.dayEnd ?? 24));
+  let H0 = Math.max(0, Math.min(23, S.settings.dayStart ?? 0)), H1 = Math.max(H0 + 1, Math.min(24, S.settings.dayEnd ?? 24));
   const strip = mode === 'days3'; // 3 dni: pas 5 kolumn (po jednej zapasowej z każdej strony), przesuwany o jeden dzień
   const days = mode === 'day' ? [anchor] : strip ? [anchor - 1, anchor, anchor + 1, anchor + 2, anchor + 3] : Array.from({ length: 7 }, (_, i) => D.weekStart(anchor) + i);
   const nd = days.length, LO = strip ? 1 : 0, HI = strip ? nd - 2 : nd - 1;
@@ -49,7 +49,31 @@ export function createGrid(ctx, mode, anchor) {
   for (let i = 1; i < 24; i++) cols.append(h('div', { class: 'hline', style: { top: `${i * HH}px` } }));
   cols.append(...colEls);
   const colsBox = clipOf(cols); tl.append(gutter, colsBox); scroller.append(tl);
-  function fitRange() { tl.style.height = `${(H1 - H0) * HH}px`; tl.style.overflow = 'hidden'; for (const x of [gutter, colsBox]) { x.style.position = 'relative'; x.style.top = `${-H0 * HH}px`; x.style.height = `${24 * HH}px`; } if (colsBox !== cols) cols.style.height = `${24 * HH}px`; }
+  function fitRange() { tl.style.height = `${(H1 - H0) * HH}px`; tl.style.overflow = 'hidden'; for (const x of [gutter, colsBox]) { x.style.position = 'relative'; x.style.top = `${-H0 * HH}px`; x.style.height = `${24 * HH}px`; } if (colsBox !== cols) cols.style.height = `${24 * HH}px`; placeHandles(); }
+  // uchwyty w kolumnie godzin: górny przeciągasz w dół = mniej godzin rano, w górę = więcej; dolny tak samo dla wieczoru
+  const hTop = h('div', { class: 'range-h top', role: 'slider', 'aria-label': 'Day starts' }, h('i'));
+  const hBot = h('div', { class: 'range-h bot', role: 'slider', 'aria-label': 'Day ends' }, h('i'));
+  gutter.append(hTop, hBot);
+  function placeHandles() { hTop.style.top = `${H0 * HH}px`; hBot.style.top = `${H1 * HH}px`; hTop.title = `${H0}:00`; hBot.title = `${H1}:00`; }
+  function bindHandle(el, which) {
+    let st = null;
+    el.addEventListener('touchstart', (e) => { if (e.touches.length !== 1) return; st = { y: e.touches[0].clientY, h0: H0, h1: H1, sc: scroller.scrollTop }; el.classList.add('on'); lock.drag = true; e.stopPropagation(); }, { passive: true });
+    el.addEventListener('touchmove', (e) => {
+      if (!st) return; e.preventDefault(); e.stopPropagation();
+      const d = Math.round((e.touches[0].clientY - st.y) / HH);
+      if (which === 'top') {
+        const n = clamp(st.h0 + d, 0, H1 - 1); if (n === H0) return;
+        H0 = n; fitRange(); scroller.scrollTop = 0; paint();
+      } else {
+        const n = clamp(st.h1 + d, H0 + 1, 24); if (n === H1) return;
+        H1 = n; fitRange(); scroller.scrollTop = scroller.scrollHeight; paint();
+      }
+      if (navigator.vibrate) navigator.vibrate(4);
+    }, { passive: false });
+    const done = () => { if (!st) return; st = null; el.classList.remove('on'); lock.drag = false; if (S.settings.dayStart !== H0 || S.settings.dayEnd !== H1) { S.settings.dayStart = H0; S.settings.dayEnd = H1; saveSettings(); } };
+    el.addEventListener('touchend', done); el.addEventListener('touchcancel', done);
+  }
+  bindHandle(hTop, 'top'); bindHandle(hBot, 'bot');
   fitRange();
   el.append(...[head, allday, scroller].filter(Boolean));
 

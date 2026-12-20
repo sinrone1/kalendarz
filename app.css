@@ -507,3 +507,9 @@ body[data-view="agenda"] #topbar, body[data-view="day"]:has(.allday.empty) #topb
 .sheet-head { padding-left: 8px; padding-right: 8px; }
 .sheet-head > .sheet-btn:first-of-type { justify-self: start; text-align: left; }
 .sheet-head > .sheet-btn:last-child { justify-self: end; text-align: right; }
+
+/* uchwyty zakresu godzin w kolumnie godzin (góra i dół siatki) */
+.range-h { position: absolute; left: 0; right: 0; height: 30px; margin-top: -15px; z-index: 12; display: grid; place-items: center; touch-action: none; }
+.range-h.top { margin-top: 0; } .range-h.bot { margin-top: -30px; }
+.range-h i { display: block; width: 26px; height: 6px; border-radius: 3px; background: var(--t3); box-shadow: 0 0 0 3px var(--bg); }
+.range-h.on i { background: var(--blue); width: 32px; }
