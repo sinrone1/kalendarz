@@ -601,3 +601,11 @@ a.lnk, .notes a, .notes-view a { color: var(--blue); text-decoration: underline;
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* większe uchwyty zakresu godzin: duży obszar dotyku (48 px) i wyraźny niebieski uchwyt z trzema liniami */
+.range-h { height: 48px; left: 0; right: 0; }
+.range-h.top { margin-top: 0; align-items: start; padding-top: 4px; } .range-h.bot { margin-top: -48px; align-items: end; padding-bottom: 4px; }
+.range-h i { width: 34px; height: 22px; border-radius: 11px; background-color: var(--blue); box-shadow: 0 2px 8px rgba(0, 0, 0, .18), 0 0 0 2px var(--bg);
+  background-image: linear-gradient(#fff, #fff), linear-gradient(#fff, #fff), linear-gradient(#fff, #fff);
+  background-size: 14px 2px; background-repeat: no-repeat; background-position: center 6px, center 10px, center 14px; }
+.range-h.on i { width: 38px; transform: scale(1.12); transition: transform .15s ease; }
