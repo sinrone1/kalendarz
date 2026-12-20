@@ -1,13 +1,13 @@
 // Arkusze zadań: edytor zadania (z podzadaniami), szybkie dodawanie, edycja projektu.
-import * as D from './dates.js?v=20261220160633';
-import { h, sheet, actionSheet, toast, ICON } from './ui.js?v=20261220160633';
-import { timeBtn } from './timepick.js?v=20261220160633';
-import { S, saveSettings } from './store.js?v=20261220160633';
-import { describeRule } from './rrule.js?v=20261220160633';
+import * as D from './dates.js?v=20261220161057';
+import { h, sheet, actionSheet, toast, ICON, growTitle } from './ui.js?v=20261220161057';
+import { timeBtn } from './timepick.js?v=20261220161057';
+import { S, saveSettings } from './store.js?v=20261220161057';
+import { describeRule } from './rrule.js?v=20261220161057';
 import {
   T, listById, taskById, childrenOf, topLevel, createTask, updateTask, deleteTask, toggleDone, changeList, setParent, createList, renameList, deleteList,
   setListInCalendar, setListColor, PALETTE, cleanTag, parseTaskText, listColor, UNDO_MS, openCount, isArchived, activeLists,
-} from './tasks.js?v=20261220160633';
+} from './tasks.js?v=20261220161057';
 
 export function swatches(current, onPick, { allowDefault = true, idp = 'sw' } = {}) {
   const box = h('div', { class: 'swatches', id: idp });
@@ -43,7 +43,7 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
   const err = h('div', { class: 'form-err', role: 'alert' });
   const hasKids = !isNew && childrenOf(task).length > 0;
 
-  const title = h('input', { class: 'f-title', type: 'text', id: 'tf-title', placeholder: 'Task title', value: dr.title, autocomplete: 'off', enterkeyhint: 'done', oninput: (e) => { dr.title = e.target.value; } });
+  const title = growTitle({ class: 'f-title', id: 'tf-title', placeholder: 'Task title', autocomplete: 'off', enterkeyhint: 'done', oninput: (e) => { dr.title = e.target.value; } }, dr.title);
   const check = h('button', { type: 'button', class: `t-check big ${dr.done ? 'on' : ''}`, id: 'tf-done', 'aria-label': 'Done', 'aria-pressed': String(dr.done), onclick: () => { dr.done = !dr.done; check.classList.toggle('on', dr.done); check.setAttribute('aria-pressed', String(dr.done)); check.innerHTML = dr.done ? ICON.check : ''; } });
   check.innerHTML = dr.done ? ICON.check : '';
   const notes = h('textarea', { id: 'tf-notes', placeholder: 'Notes', rows: 3, oninput: (e) => { dr.notes = e.target.value; } }, dr.notes);
@@ -202,7 +202,7 @@ export function openListSheet(ctx, list = null, onDone = null) {
   const isNew = !list;
   let name = list ? list.title : '';
   let color = list ? (S.settings.listColors?.[list.id] || null) : null;
-  const input = h('input', { type: 'text', id: 'pl-name', placeholder: 'Project name', value: name, autocomplete: 'off', enterkeyhint: 'done', oninput: (e) => { name = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } } });
+  const input = growTitle({ id: 'pl-name', placeholder: 'Project name', autocomplete: 'off', enterkeyhint: 'done', oninput: (e) => { name = e.target.value; } }, name, () => save());
   const inCal = !isNew && !(S.settings.hiddenTaskLists || []).includes(list.id);
   const body = h('div', { class: 'editor' },
     h('div', { class: 'card' }, h('div', { class: 'row' }, input)),

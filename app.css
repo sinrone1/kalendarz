@@ -454,3 +454,8 @@ input, select, textarea, .qa-input, .search-input, .row input[type=date], .row i
 .p-back { background: none; border: 0; color: var(--blue); font-size: 17px; font-weight: 600; padding: 10px 16px 2px; }
 .p-actions { display: flex; gap: 8px; padding: 0 16px 10px; }
 .p-actions .pill-btn { border: 0; color: var(--t1); background: rgba(120, 120, 128, .16); }
+/* tytuły wielolinijkowe */
+textarea.f-title, .row textarea#pl-name { display: block; resize: none; overflow: hidden; font-family: inherit; color: inherit; line-height: 1.3; white-space: pre-wrap; overflow-wrap: anywhere; }
+.row textarea#pl-name { flex: 1; min-width: 0; background: none; border: 0; outline: 0; font-size: inherit; padding: 4px 0; }
+.t-lhead h2 { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+.p-row .p-name { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }

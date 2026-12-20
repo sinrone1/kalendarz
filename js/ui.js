@@ -164,3 +164,14 @@ export function linkify(text) {
 
 // Dynamic Type: ile razy tekst systemowy jest większy od domyślnego (1rem = 17 px przy standardowym rozmiarze)
 export const textScale = () => (parseFloat(getComputedStyle(document.documentElement).fontSize) || 17) / 17;
+
+// Pole tytułu, które rośnie w dół, gdy tekst nie mieści się w jednej linii. Enter zamyka klawiaturę zamiast łamać linię.
+export function growTitle(props, value, onEnter) {
+  const ta = h('textarea', { ...props, rows: 1 }, value || '');
+  const fit = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
+  ta.addEventListener('input', () => { if (ta.value.includes('\n')) ta.value = ta.value.replace(/\n+/g, ' '); fit(); });
+  ta.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (onEnter) onEnter(); else ta.blur(); } });
+  new ResizeObserver(fit).observe(ta);
+  requestAnimationFrame(fit);
+  return ta;
+}
