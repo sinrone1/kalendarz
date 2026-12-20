@@ -438,3 +438,7 @@ input, select, textarea, .qa-input, .search-input, .row input[type=date], .row i
 #titleText { white-space: normal; overflow-wrap: anywhere; }
 .top-actions { align-self: flex-start; }
 #tabs button { font-size: 11px; }
+
+/* miesiąc na cały ekran, bez listy dnia pod spodem */
+.m-grid { flex: 1 1 auto; min-height: 0; }
+.m-list { display: none; }

@@ -1,8 +1,8 @@
 // Widok miesiąca: siatka 6×7 (poniedziałek pierwszy) + lista wydarzeń zaznaczonego dnia pod spodem.
-import * as D from '../dates.js?v=20261220164720';
-import { S, dayData, agendaForDay, evColor, calById, calName } from '../store.js?v=20261220164720';
-import { listById } from '../tasks.js?v=20261220164720';
-import { h, bindPointer, rgba, lighten } from '../ui.js?v=20261220164720';
+import * as D from '../dates.js?v=20261220165739';
+import { S, dayData, agendaForDay, evColor, calById, calName } from '../store.js?v=20261220165739';
+import { listById } from '../tasks.js?v=20261220165739';
+import { h, bindPointer, rgba, lighten } from '../ui.js?v=20261220165739';
 
 export function agendaRow(ctx, item, day) {
   const { ev } = item;
@@ -29,7 +29,7 @@ export function createMonth(ctx, anchor) {
   const head = h('div', { class: 'm-head' }, D.WD_SHORT.map((s) => h('span', {}, s.replace('.', ''))));
   const grid = h('div', { class: 'm-grid' });
   const list = h('div', { class: 'm-list' });
-  el.append(head, grid, list);
+  el.append(head, grid); // bez listy dnia pod siatką: miesiąc zajmuje cały ekran, lista jest w zakładce Agenda
   let lpTimer = null;
 
   function paint() {
