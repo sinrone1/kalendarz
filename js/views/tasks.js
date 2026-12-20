@@ -1,13 +1,13 @@
 // Widok „Zadania”: Dziś, Nadchodzące, Bez terminu oraz projekty (listy Google Tasks) z podzadaniami.
-import * as D from '../dates.js?v=20261220165739';
-import { S, saveSettings } from '../store.js?v=20261220165739';
-import { h, toast, ICON } from '../ui.js?v=20261220165739';
+import * as D from '../dates.js?v=20261220160607';
+import { S, saveSettings } from '../store.js?v=20261220160607';
+import { h, toast, ICON } from '../ui.js?v=20261220160607';
 import {
-  T, listById, childrenOf, topLevel, toggleDone, bucketOf, sortFlat, listColor, openCount, syncTasks, tasksEnabled,
-} from '../tasks.js?v=20261220165739';
-import { openTaskEditor, openListSheet, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261220165739';
+  T, listById, childrenOf, topLevel, toggleDone, bucketOf, sortFlat, listColor, openCount, syncTasks, tasksEnabled, isArchived, isPinned, setPinned, setArchived,
+} from '../tasks.js?v=20261220160607';
+import { openTaskEditor, openListSheet, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261220160607';
 
-export const SMART = [['today', 'Today'], ['upcoming', 'Upcoming'], ['none', 'No due date']];
+export const SMART = [['today', 'Today'], ['upcoming', 'Upcoming'], ['none', 'No due date'], ['projects', 'Projects'], ['completed', 'Done']];
 
 export function taskRow(ctx, t, { showList = false, indent = false, parent = null } = {}) {
   const today = D.today();
@@ -47,23 +47,23 @@ export function createTasksView(ctx) {
 
   const sel = () => { const v = S.settings.tasksList || 'today'; return SMART.some(([k]) => k === v) || listById(v) ? v : 'today'; };
   const setSel = (v) => { S.settings.tasksList = v; saveSettings(); showDone = false; paint(); scroller.scrollTop = 0; ctx.chrome?.(); };
-  const open = () => T.tasks.filter((t) => !t.done);
+  const open = () => T.tasks.filter((t) => !t.done && !isArchived(t.listId));
+  const live = () => T.tasks.filter((t) => !isArchived(t.listId));
+  let archOpen = false;
   const today = () => D.today();
   const counts = () => ({
     today: open().filter((t) => t.due != null && t.due <= today()).length,
     upcoming: open().filter((t) => t.due != null && t.due > today()).length,
     none: open().filter((t) => t.due == null).length,
+    projects: 0, completed: 0,
   });
 
   function paintChips() {
     const c = counts(), cur = sel();
     const chip = (id, label, n, color) => h('button', { type: 'button', class: `t-chip ${cur === id ? 'on' : ''}`, 'data-list': id, 'aria-pressed': String(cur === id), onclick: () => setSel(id) },
       color ? h('i', { style: { background: color } }) : null, label, n ? h('em', {}, String(n)) : null);
-    chips.replaceChildren(
-      ...SMART.map(([k, l]) => chip(k, l, c[k])),
-      h('span', { class: 't-sep' }),
-      ...T.lists.map((l) => chip(l.id, l.title, openCount(l.id), listColor(l.id))),
-      h('button', { type: 'button', class: 't-chip add', id: 't-addlist', 'aria-label': 'New project', onclick: () => openListSheet(ctx, null, () => paint()) }, h('span', { html: ICON.plus }), 'Project'));
+    const inProject = !!listById(cur);
+    chips.replaceChildren(...SMART.map(([k, l]) => { const b = chip(k, l, c[k]); if (k === 'projects' && inProject) { b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); } return b; }));
     const on = chips.querySelector('.t-chip.on');
     if (on) { const l = on.offsetLeft - 16; if (Math.abs(chips.scrollLeft - l) > chips.clientWidth) chips.scrollLeft = l; }
   }
@@ -101,7 +101,7 @@ export function createTasksView(ctx) {
     const cur = sel(), t0 = today();
     if (cur === 'today') {
       // zrobione na dziś zostają w planie dnia (przyciemnione, z ptaszkiem)
-      const items = T.tasks.filter((t) => t.due != null && (t.done ? t.due === t0 : t.due <= t0)).sort((a, b) => (a.done - b.done) || sortFlat(a, b));
+      const items = live().filter((t) => t.due != null && (t.done ? t.due === t0 : t.due <= t0)).sort((a, b) => (a.done - b.done) || sortFlat(a, b));
       const parents = new Map(T.tasks.map((t) => [t.listId + t.id, t]));
       const opts = { showList: true };
       const late = items.filter((t) => t.due < t0), td = items.filter((t) => t.due === t0);
@@ -122,13 +122,50 @@ export function createTasksView(ctx) {
       const items = open().filter((t) => t.due == null).sort(sortFlat);
       const g = group('No due date', items, { showList: true });
       if (g) scroller.append(g); else scroller.append(h('div', { class: 'empty big', id: 't-empty' }, 'Everything has a due date.'));
+    } else if (cur === 'projects') {
+      const row = (l) => h('button', { type: 'button', class: 'p-row', 'data-list': l.id, onclick: () => setSel(l.id) },
+        h('i', { style: { background: listColor(l.id) } }), h('span', { class: 'p-name' }, l.title),
+        isPinned(l.id) ? h('span', { class: 'p-pin', 'aria-label': 'Pinned', html: ICON.flag }) : null,
+        h('em', {}, String(openCount(l.id) || '')), h('span', { class: 'p-chev' }, '›'));
+      const act = T.lists.filter((l) => !isArchived(l.id));
+      const pinned = act.filter((l) => isPinned(l.id));
+      const rest = act.filter((l) => !isPinned(l.id)).sort((a, b) => a.title.localeCompare(b.title, 'pl'));
+      const arch = T.lists.filter((l) => isArchived(l.id)).sort((a, b) => a.title.localeCompare(b.title, 'pl'));
+      if (pinned.length) scroller.append(h('section', { class: 't-sec' }, h('div', { class: 'ag-day t-sechead' }, 'Pinned'), pinned.map(row)));
+      scroller.append(h('section', { class: 't-sec' }, h('div', { class: 'ag-day t-sechead' }, 'Projects', h('span', {}, String(rest.length))), rest.map(row),
+        h('button', { type: 'button', class: 'p-row p-add', id: 't-addlist', onclick: () => openListSheet(ctx, null, () => paint()) }, h('span', { class: 'p-plus', html: ICON.plus }), h('span', { class: 'p-name' }, 'New project'))));
+      if (arch.length) {
+        scroller.append(h('button', { class: 'ag-more', id: 't-arch-toggle', onclick: () => { archOpen = !archOpen; paint(); } }, `${archOpen ? 'Hide' : 'Show'} archive (${arch.length})`));
+        if (archOpen) scroller.append(h('section', { class: 't-sec p-arch' }, h('div', { class: 'ag-day t-sechead' }, 'Archive'), arch.map(row)));
+      }
+    } else if (cur === 'completed') {
+      const items = T.tasks.filter((t) => t.done).sort((a, b) => (b.completed || b.updated || 0) - (a.completed || a.updated || 0)).slice(0, 300);
+      const parents = new Map(T.tasks.map((t) => [t.listId + t.id, t]));
+      let last = null, sec = null;
+      for (const t of items) {
+        const ms = t.completed || t.updated || 0;
+        const day = ms ? D.dayOf(ms) : null;
+        if (day !== last) {
+          last = day;
+          const lab = day == null ? 'Earlier' : (D.relDayLabel(day) || D.fmtDayLong(day, D.ymd(day).y !== D.ymd(t0).y));
+          sec = h('section', { class: 't-sec' }, h('div', { class: 'ag-day sticky t-sechead' }, lab)); scroller.append(sec);
+        }
+        sec.append(taskRow(ctx, t, { showList: true, parent: t.parent ? parents.get(t.listId + t.parent) : null }));
+      }
+      if (!items.length) scroller.append(h('div', { class: 'empty big', id: 't-empty' }, 'Nothing completed yet.'));
     } else {
       const l = listById(cur);
-      scroller.append(h('div', { class: 't-lhead' }, h('i', { style: { background: listColor(l.id) } }), h('h2', {}, l.title), h('span', { class: 'muted' }, `${openCount(l.id)} to do`),
+      const arch = isArchived(l.id), pin = isPinned(l.id);
+      scroller.append(h('button', { type: 'button', class: 'p-back', id: 't-back', onclick: () => setSel('projects') }, '‹ Projects'));
+      scroller.append(h('div', { class: 't-lhead' }, h('i', { style: { background: listColor(l.id) } }), h('h2', {}, l.title), h('span', { class: 'muted' }, arch ? 'Archived' : `${openCount(l.id)} to do`)));
+      scroller.append(h('div', { class: 'p-actions' },
+        arch ? null : h('button', { class: 'pill-btn', id: 't-pin', onclick: () => { setPinned(l.id, !pin); toast(pin ? 'Unpinned' : 'Pinned'); paint(); } }, pin ? 'Unpin' : 'Pin'),
+        h('button', { class: 'pill-btn', id: 't-archive', onclick: () => { setArchived(l.id, !arch); toast(arch ? 'Restored from archive' : 'Moved to archive'); if (!arch) setSel('projects'); else paint(); } }, arch ? 'Restore' : 'Archive'),
         h('button', { class: 'pill-btn', id: 't-list-edit', onclick: () => openListSheet(ctx, l, () => paint()) }, 'Edit')));
       const tops = topLevel(l.id);
-      const keepDone = (t) => t.done && t.due === t0; // zrobione na dziś zostają na liście
-      const openTops = tops.filter((t) => !t.done || keepDone(t)), doneTops = tops.filter((t) => t.done && !keepDone(t));
+      const recent = Date.now() - 86400000;
+      const keepDone = (t) => t.done && ((t.completed || 0) > recent || t.due === t0); // zrobione w ostatniej dobie zostają na liście
+      const openTops = tops.filter((t) => !t.done || keepDone(t)).sort((a, b) => a.done - b.done), doneTops = tops.filter((t) => t.done && !keepDone(t));
       const sec = h('section', { class: 't-sec' });
       for (const t of openTops) { sec.append(taskRow(ctx, t)); for (const k of childrenOf(t)) sec.append(taskRow(ctx, k, { indent: true })); }
       if (openTops.length) scroller.append(sec); else scroller.append(h('div', { class: 'empty big', id: 't-empty' }, tops.length ? 'All done.' : 'This project is empty. Tap + to add a task.'));

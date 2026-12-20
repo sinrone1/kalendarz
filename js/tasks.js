@@ -1,12 +1,12 @@
 // Zadania: Google Tasks (listy = projekty, podzadania, termin jako sama data) + pola, których Google nie ma
 // (priorytet, godzina, tagi, powtarzanie), zapisywane w stopce notatki zadania: "[kal: p3 t17:30 #dom r:FREQ=WEEKLY]".
 // Zmiany działają offline: są zapisywane lokalnie od razu i wysyłane w kolejności, gdy wróci łączność.
-import * as D from './dates.js?v=20261220165739';
-import { api, ApiError } from './api.js?v=20261220165739';
-import * as db from './db.js?v=20261220165739';
-import { S, emit, bus, uid, syncAll, saveSettings } from './store.js?v=20261220165739';
-import { parseQuick } from './parser.js?v=20261220165739';
-import { parseRule, expandDays } from './rrule.js?v=20261220165739';
+import * as D from './dates.js?v=20261220160607';
+import { api, ApiError } from './api.js?v=20261220160607';
+import * as db from './db.js?v=20261220160607';
+import { S, emit, bus, uid, syncAll, saveSettings } from './store.js?v=20261220160607';
+import { parseQuick } from './parser.js?v=20261220160607';
+import { parseRule, expandDays } from './rrule.js?v=20261220160607';
 
 export const T = { lists: [], tasks: [], queue: [], status: 'idle', syncing: false, lastSync: 0, loaded: false, message: '' };
 export const SEP = '\u0001';
@@ -75,6 +75,38 @@ export function treeOf(listId) {
 export const tasksEnabled = () => S.settings.tasksOn !== false;
 export const openCount = (listId) => T.tasks.filter((t) => t.listId === listId && !t.done).length;
 
+// ---- przypięte i zarchiwizowane projekty: trzymane w ukrytej liście Google Tasks, żeby były takie same na każdym urządzeniu
+export const META_TITLE = 'Calendar app · settings';
+const metaOf = () => { const m = S.settings.taskMeta; return m && Array.isArray(m.pinned) && Array.isArray(m.archived) ? m : (S.settings.taskMeta = { pinned: [], archived: [] }); };
+export const isArchived = (id) => metaOf().archived.includes(id);
+export const isPinned = (id) => metaOf().pinned.includes(id);
+export const activeLists = () => T.lists.filter((l) => !isArchived(l.id));
+function setMetaFlag(key, id, on) {
+  const m = metaOf(), set = new Set(m[key]);
+  if (on) set.add(id); else set.delete(id);
+  S.settings.taskMeta = { ...m, [key]: [...set] };
+  if (key === 'archived' && on) S.settings.taskMeta.pinned = S.settings.taskMeta.pinned.filter((x) => x !== id);
+  S.settings.taskMetaDirty = true; saveSettings(); changed(); pushMeta();
+}
+export const setPinned = (id, on) => setMetaFlag('pinned', id, on);
+export const setArchived = (id, on) => setMetaFlag('archived', id, on);
+let metaTimer = null;
+function pushMeta(ms = 800) {
+  clearTimeout(metaTimer);
+  metaTimer = setTimeout(async () => {
+    const m = metaOf(), notes = JSON.stringify({ pinned: m.pinned.filter((x) => !isTmp(x)), archived: m.archived.filter((x) => !isTmp(x)) });
+    try {
+      if (!T.metaListId) { const l = await api.tasklistCreate({ title: META_TITLE }); T.metaListId = l.id; T.metaTaskId = null; }
+      if (!T.metaTaskId) { const t = await api.taskCreate(T.metaListId, { title: 'meta', notes }); T.metaTaskId = t.id; }
+      else await api.taskPatch(T.metaListId, T.metaTaskId, { notes });
+      S.settings.taskMetaDirty = false; saveSettings();
+    } catch { /* spróbujemy przy następnej synchronizacji */ }
+  }, ms);
+}
+function readMeta(raw) {
+  try { const j = JSON.parse(raw || '{}'); return { pinned: Array.isArray(j.pinned) ? j.pinned.map(String) : [], archived: Array.isArray(j.archived) ? j.archived.map(String) : [] }; } catch { return { pinned: [], archived: [] }; }
+}
+
 // ---- trwałość -----------------------------------------------------------------------------------------------------------
 let saveT = null;
 function persist() {
@@ -91,7 +123,7 @@ export async function persistNow() {
 }
 export async function initTasks() {
   const d = await db.kv.get('tasks');
-  if (d) { T.lists = d.lists || []; T.tasks = (d.tasks || []).map((x) => normTask(x.raw, x.listId)); T.lastSync = d.lastSync || 0; }
+  if (d) { T.lists = (d.lists || []).filter((l) => l.title !== META_TITLE); T.tasks = (d.tasks || []).map((x) => normTask(x.raw, x.listId)); T.lastSync = d.lastSync || 0; }
   T.queue = (await db.kv.get('tqueue')) || [];
   T.tasks.forEach((t) => { t.seq = ++seqN; });
   T.loaded = true;
@@ -104,7 +136,7 @@ export function rebuildEvents() {
   if (tasksEnabled() && S.settings.showTasks !== false) {
     const hidden = new Set(S.settings.hiddenTaskLists || []);
     for (const t of T.tasks) {
-      if (t.due == null || hidden.has(t.listId) || !listById(t.listId)) continue;
+      if (t.due == null || hidden.has(t.listId) || !listById(t.listId) || isArchived(t.listId)) continue;
       const ev = {
         key: 'task' + SEP + t.key, id: t.id, calId: 'tasks:' + t.listId, raw: {}, allDay: true, title: t.title, location: '', notes: '', colorId: null, recurringId: null,
         status: 'confirmed', meet: null, s: t.due, e: t.due + 1, startDay: t.due, endDay: t.due, declined: false, task: t, done: t.done, color: t.color || listColor(t.listId),
@@ -196,7 +228,14 @@ export function syncTasks({ force = false } = {}) {
       const f = await flushTasks();
       if (f.stalled || T.queue.length) return;
       const ls = await api.tasklists();
-      const lists = ls.items || [];
+      const metaL = (ls.items || []).find((l) => l.title === META_TITLE);
+      const lists = (ls.items || []).filter((l) => l !== metaL);
+      T.metaListId = metaL ? metaL.id : null; T.metaTaskId = null;
+      if (metaL) {
+        const mr = await api.tasks(metaL.id); const mt = (mr.items || []).find((x) => !x.deleted);
+        if (mt) { T.metaTaskId = mt.id; if (!S.settings.taskMetaDirty) { S.settings.taskMeta = readMeta(mt.notes); saveSettings(); } }
+      }
+      if (S.settings.taskMetaDirty) pushMeta(0);
       const all = []; let i = 0;
       const worker = async () => { while (i < lists.length) { const l = lists[i++]; const r = await api.tasks(l.id); for (const raw of r.items || []) all.push({ listId: l.id, raw }); } };
       await Promise.all([worker(), worker(), worker()]);

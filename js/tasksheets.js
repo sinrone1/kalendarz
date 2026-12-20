@@ -1,13 +1,13 @@
 // Arkusze zadań: edytor zadania (z podzadaniami), szybkie dodawanie, edycja projektu.
-import * as D from './dates.js?v=20261220165739';
-import { h, sheet, actionSheet, toast, ICON } from './ui.js?v=20261220165739';
-import { timeBtn } from './timepick.js?v=20261220165739';
-import { S, saveSettings } from './store.js?v=20261220165739';
-import { describeRule } from './rrule.js?v=20261220165739';
+import * as D from './dates.js?v=20261220160607';
+import { h, sheet, actionSheet, toast, ICON } from './ui.js?v=20261220160607';
+import { timeBtn } from './timepick.js?v=20261220160607';
+import { S, saveSettings } from './store.js?v=20261220160607';
+import { describeRule } from './rrule.js?v=20261220160607';
 import {
   T, listById, taskById, childrenOf, topLevel, createTask, updateTask, deleteTask, toggleDone, changeList, setParent, createList, renameList, deleteList,
-  setListInCalendar, setListColor, PALETTE, cleanTag, parseTaskText, listColor, UNDO_MS, openCount,
-} from './tasks.js?v=20261220165739';
+  setListInCalendar, setListColor, PALETTE, cleanTag, parseTaskText, listColor, UNDO_MS, openCount, isArchived, activeLists,
+} from './tasks.js?v=20261220160607';
 
 export function swatches(current, onPick, { allowDefault = true, idp = 'sw' } = {}) {
   const box = h('div', { class: 'swatches', id: idp });
@@ -38,7 +38,7 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
   const sel = S.settings.tasksList;
   const dr = task
     ? { title: task.title, notes: task.notes, listId: task.listId, parentId: task.parent, due: task.due, time: task.time, end: task.end ?? null, color: task.color ?? null, p: task.p, tags: [...task.tags], rep: task.rep, done: task.done }
-    : { title: '', notes: '', listId: listId || (listById(sel) ? sel : T.lists[0].id), parentId, due: sel === 'today' && !preset ? D.today() : null, time: null, end: null, color: null, p: 0, tags: [], rep: null, done: false, ...(preset || {}) };
+    : { title: '', notes: '', listId: listId || (listById(sel) ? sel : (activeLists()[0] || T.lists[0]).id), parentId, due: sel === 'today' && !preset ? D.today() : null, time: null, end: null, color: null, p: 0, tags: [], rep: null, done: false, ...(preset || {}) };
   if (!listById(dr.listId)) dr.listId = T.lists[0].id;
   const err = h('div', { class: 'form-err', role: 'alert' });
   const hasKids = !isNew && childrenOf(task).length > 0;
@@ -53,7 +53,7 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
     projCard.replaceChildren();
     const dot = h('i', { class: 'dot sm', style: { background: listColor(dr.listId) } });
     const listSel = h('select', { id: 'tf-list', onchange: (e) => { dr.listId = e.target.value; dr.parentId = null; renderProj(); } },
-      T.lists.map((l) => h('option', { value: l.id, selected: l.id === dr.listId }, l.title)));
+      T.lists.filter((l) => !isArchived(l.id) || l.id === dr.listId).map((l) => h('option', { value: l.id, selected: l.id === dr.listId }, l.title)));
     projCard.append(h('div', { class: 'row' }, h('label', { for: 'tf-list' }, 'Project'), h('div', { class: 'inl' }, dot, listSel)));
     if (!(task && !task.parent && hasKids) && !(task && dr.listId !== task.listId)) {
       const cands = topLevel(dr.listId).filter((x) => x !== task && !x.done);
@@ -144,12 +144,12 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
 export function openTaskQuickAdd(ctx, { listId = null, text = '' } = {}) {
   if (!T.lists.length) { toast('No projects. Sync tasks or add a project.', { kind: 'error' }); return null; }
   const sel = S.settings.tasksList;
-  let listChoice = listId || (listById(sel) ? sel : T.lists[0].id);
+  let listChoice = listId || (listById(sel) ? sel : (activeLists()[0] || T.lists[0]).id);
   let listening = null, parsed = null, prioChoice = null;
   const now = () => ({ day: D.today(), min: D.nowMin() });
   const input = h('input', { type: 'text', id: 'tq-input', class: 'qa-input', placeholder: 'e.g. Buy milk tomorrow at 6pm !2 #home', value: text, autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done', 'aria-label': 'New task' });
   const preview = h('div', { class: 'qa-preview', id: 'tq-preview' });
-  const listSel = h('select', { id: 'tq-list', 'aria-label': 'Project', onchange: (e) => { listChoice = e.target.value; update(); } }, T.lists.map((l) => h('option', { value: l.id, selected: l.id === listChoice }, l.title)));
+  const listSel = h('select', { id: 'tq-list', 'aria-label': 'Project', onchange: (e) => { listChoice = e.target.value; update(); } }, T.lists.filter((l) => !isArchived(l.id) || l.id === listChoice).map((l) => h('option', { value: l.id, selected: l.id === listChoice }, l.title)));
   function eff() { // przy widoku „Dziś” zadanie bez daty dostaje dzisiejszy termin
     const p = parseTaskText(input.value, now());
     if (p.due == null && sel === 'today') p.due = D.today();
