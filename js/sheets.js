@@ -1,11 +1,11 @@
 // Arkusze: szczegóły wydarzenia, edytor, szybkie dodawanie (język naturalny + dyktowanie), wybór zakresu serii.
-import * as D from './dates.js?v=20261220203920';
-import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261220203920';
-import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261220203920';
-import { parseQuick } from './parser.js?v=20261220203920';
-import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField } from './ui.js?v=20261220203920';
-import { placePhotoUrl, mapSnapshotUrl } from './api.js?v=20261220203920';
-import { timeBtn } from './timepick.js?v=20261220203920';
+import * as D from './dates.js?v=20261220204622';
+import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261220204622';
+import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261220204622';
+import { parseQuick } from './parser.js?v=20261220204622';
+import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField } from './ui.js?v=20261220204622';
+import { placePhotoUrl, mapSnapshotUrl } from './api.js?v=20261220204622';
+import { timeBtn } from './timepick.js?v=20261220204622';
 
 export const remText = (m) => m === 0 ? 'At time of event' : m < 60 ? `${m} min before` : m < 1440 ? `${m / 60} h before` : m % 10080 === 0 ? `${m / 10080} ${m / 10080 === 1 ? 'week' : 'weeks'} before` : `${m / 1440} ${m / 1440 === 1 ? 'day' : 'days'} before`;
 export const REM_OPTIONS = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
@@ -19,6 +19,7 @@ export function fmtWhen(ev) {
   return [`${D.fmtDayShort(ev.startDay)} ${D.fmtMs(ev.s)}`, `until ${D.fmtDayShort(ev.endDay)} ${D.fmtMs(ev.e)}`];
 }
 
+const GCOLOR_NAMES = { 1: 'Lavender', 2: 'Sage', 3: 'Grape', 4: 'Flamingo', 5: 'Banana', 6: 'Tangerine', 7: 'Peacock', 8: 'Graphite', 9: 'Blueberry', 10: 'Basil', 11: 'Tomato' };
 export async function askScope(title, { recChanged = false } = {}) {
   const actions = recChanged ? [] : [{ label: 'This event only', value: 'this' }];
   actions.push({ label: 'This and following events', value: 'following' }, { label: 'All events in the series', value: 'all' });
@@ -212,8 +213,12 @@ export function openEditor(ctx, { ev = null, draft = null, duplicateOf = null } 
   function renderColors() {
     colorRow.replaceChildren();
     const calc = calById(dr.calId)?.backgroundColor || '#4f8cff';
-    colorRow.append(h('button', { type: 'button', class: `sw ${!dr.colorId ? 'on' : ''}`, 'aria-label': 'Calendar color', style: { background: calc }, onclick: () => { dr.colorId = null; renderColors(); } }));
-    for (const [id, c] of Object.entries(S.colors.event || {})) colorRow.append(h('button', { type: 'button', class: `sw ${dr.colorId === id ? 'on' : ''}`, 'aria-label': `Color ${id}`, style: { background: c.background }, onclick: () => { dr.colorId = id; renderColors(); } }));
+    // kolory wydarzeń to stała paleta Google Kalendarza (11 kolorów); pierwszy = kolor kalendarza
+    const name = (id) => GCOLOR_NAMES[id] || `Color ${id}`;
+    const mark = (on) => (on ? { html: ICON.check } : {});
+    colorRow.append(h('button', { type: 'button', class: `sw ${!dr.colorId ? 'on' : ''}`, 'aria-label': 'Calendar color', 'aria-pressed': String(!dr.colorId), style: { background: calc }, onclick: () => { dr.colorId = null; renderColors(); }, ...mark(!dr.colorId) }));
+    for (const [id, c] of Object.entries(S.colors.event || {})) colorRow.append(h('button', { type: 'button', class: `sw ${dr.colorId === id ? 'on' : ''}`, 'aria-label': name(id), 'aria-pressed': String(dr.colorId === id), style: { background: c.background }, onclick: () => { dr.colorId = id; renderColors(); }, ...mark(dr.colorId === id) }));
+    colorRow.append(h('div', { class: 'sw-name' }, dr.colorId ? name(dr.colorId) : `Calendar color (${calName(calById(dr.calId)) || 'default'})`));
   }
   const calOpts = isNew || !inst ? writableCals() : writableCals().filter((c) => c.id === dr.calId);
   const calSel = h('select', { id: 'f-cal', disabled: inst, onchange: (e) => { dr.calId = e.target.value; renderColors(); renderRem(); dot.style.background = calById(dr.calId)?.backgroundColor; } }, calOpts.map((c) => h('option', { value: c.id, selected: c.id === dr.calId }, calName(c))));
