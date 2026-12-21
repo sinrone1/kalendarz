@@ -33,6 +33,9 @@ const SOUNDS = {
   delete: () => { note(659.3, 0, 0.25, 0.38); note(440, 0.08, 0.4, 0.38); },                                   // E–A w dół
   error: () => { note(246.9, 0, 0.16, 0.5, 'triangle'); note(233.1, 0.13, 0.22, 0.5, 'triangle'); },           // dwa niskie
   tick: () => { note(2093, 0, 0.05, 0.12); },                                                                   // cichy klik przy przewijaniu dni
+  // przełączanie widoków: każdy widok ma swoją nutę, coraz wyżej od Day do Tasks (pentatonika C-dur, zawsze współbrzmi)
+  view_day: () => note(523.3, 0, 0.26, 0.32), view_days3: () => note(587.3, 0, 0.26, 0.32), view_week: () => note(659.3, 0, 0.26, 0.32),
+  view_month: () => note(784, 0, 0.26, 0.32), view_agenda: () => note(880, 0, 0.26, 0.32), view_tasks: () => { note(1046.5, 0, 0.26, 0.3); note(1318.5, 0.05, 0.3, 0.22); },
   pick: () => { note(1568, 0, 0.07, 0.22); },                                                                   // podniesienie przy przeciąganiu
 };
 export function sound(name) { if (!on || !SOUNDS[name]) return; try { if (ac()) SOUNDS[name](); } catch { /* brak dźwięku to nie błąd */ } }
