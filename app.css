@@ -692,7 +692,7 @@ a.lnk, .notes a, .notes-view a { color: var(--blue); text-decoration: underline;
 .t-row .t-title { width: fit-content; max-width: 100%; } /* przekreślenie tylko pod tekstem */
 
 
-.confetti { position: fixed; inset: 0; z-index: 90; pointer-events: none; overflow: hidden; }
+.confetti { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; overflow: hidden; }
 .confetti i { position: absolute; left: 0; top: 0; margin: -4px 0 0 -7px; will-change: transform, opacity; } .confetti svg { display: block; }
 /* rok w nagłówku w kolorze akcentu */
 #titleText .yr { color: var(--blue); }

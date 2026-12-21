@@ -1,13 +1,13 @@
 // Arkusze zadań: edytor zadania (z podzadaniami), szybkie dodawanie, edycja projektu.
-import * as D from './dates.js?v=20261221172239';
-import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti } from './ui.js?v=20261221172239';
-import { timeBtn } from './timepick.js?v=20261221172239';
-import { S, saveSettings } from './store.js?v=20261221172239';
-import { describeRule } from './rrule.js?v=20261221172239';
+import * as D from './dates.js?v=20261221172956';
+import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti } from './ui.js?v=20261221172956';
+import { timeBtn } from './timepick.js?v=20261221172956';
+import { S, saveSettings } from './store.js?v=20261221172956';
+import { describeRule } from './rrule.js?v=20261221172956';
 import {
   T, listById, taskById, childrenOf, topLevel, createTask, updateTask, deleteTask, toggleDone, changeList, setParent, createList, renameList, deleteList,
   setListInCalendar, setListColor, PALETTE, cleanTag, parseTaskText, listColor, UNDO_MS, openCount, isArchived, activeLists,
-} from './tasks.js?v=20261221172239';
+} from './tasks.js?v=20261221172956';
 
 export function swatches(current, onPick, { allowDefault = true, idp = 'sw' } = {}) {
   const box = h('div', { class: 'swatches', id: idp });
@@ -138,7 +138,12 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
     s.close();
     toast(typeof msg === 'string' ? msg : isNew ? `Task added: ${t}` : 'Task saved');
   }
-  const s = sheet({ title: isNew ? 'New task' : 'Task', body, tall: true, modal: true, cls: 'editor-sheet', left: { label: 'Cancel', onClick: (a) => a.close(), attrs: { id: 'tf-cancel' } }, right: { label: isNew ? 'Add' : 'Save', onClick: save, attrs: { id: 'tf-save' } } });
+  // istniejące zadanie: bez Save; „Close” zapisuje zmiany sama (jak Przypomnienia w iOS), ptaszek zapisuje i zamyka
+  const snap = () => JSON.stringify([dr, emo.get(), tags.value]);
+  const snap0 = isNew ? '' : snap();
+  const s = isNew
+    ? sheet({ title: 'New task', body, tall: true, modal: true, cls: 'editor-sheet', left: { label: 'Cancel', onClick: (a) => a.close(), attrs: { id: 'tf-cancel' } }, right: { label: 'Add', onClick: save, attrs: { id: 'tf-save' } } })
+    : sheet({ title: 'Task', body, tall: true, modal: true, cls: 'editor-sheet', left: { label: 'Close', onClick: (a) => { if (snap() !== snap0) save(); else a.close(); }, attrs: { id: 'tf-cancel' } } });
   renderProj(); renderDue(); renderSubs();
   if (isNew) setTimeout(() => title.focus(), 320);
   return s;
