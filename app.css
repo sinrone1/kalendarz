@@ -761,8 +761,14 @@ a.lnk, .notes a, .notes-view a { color: var(--blue); text-decoration: underline;
 :root[data-skin="blue"] .col.today { background: rgba(74, 130, 195, .05); }
 /* dzisiejszy dzień: akcent zamiast czerwieni (czerwień w Polsce kojarzy się z niedzielą); numer w pełnym kółku z białą cyfrą */
 .wk-day.today .l, :root .wk-day.today .l { color: var(--blue); }
-.wk-day.today .n, :root .wk-day.today .n { background: var(--blue) !important; color: #fff !important; width: 1.6em; min-width: 0; height: 1.6em; padding: 0; margin: -0.05em 0 0 -0.2em; border-radius: 50%; place-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
+.wk-day.today .n, :root .wk-day.today .n { background: var(--blue) !important; color: #fff !important; }
 .sd.today .n, .sd.today .l { color: var(--blue); } .sd.sel.today .n { background: var(--blue); color: #fff; }
 .cell.today .dn { background: var(--blue); color: #fff; }
 .today > .ag-day b, .today > .ag-day { color: var(--blue); }
 .col.today, :root[data-theme="light"] .col.today, :root[data-skin] .col.today { background: color-mix(in srgb, var(--blue) 5%, transparent); }
+
+/* nagłówki dni: skrót i numer na jednej osi, numer zawsze w polu kółka tej samej wielkości (dzisiaj wypełnione akcentem) */
+.wk-day { --dc: 1.875rem; align-items: flex-start; gap: 2px; padding: 5px 0 6px 6px; min-height: 0; }
+.week .wk-day { --dc: 1.625rem; padding-left: 3px; }
+.wk-day .l { width: var(--dc); text-align: center; line-height: 1.2; }
+.wk-day .n, :root .wk-day .n { width: var(--dc) !important; height: var(--dc) !important; min-width: 0 !important; padding: 0 !important; margin: 0 !important; border-radius: 50% !important; display: grid !important; place-items: center !important; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
