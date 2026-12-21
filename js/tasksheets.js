@@ -1,13 +1,13 @@
 // Arkusze zadań: edytor zadania (z podzadaniami), szybkie dodawanie, edycja projektu.
-import * as D from './dates.js?v=20261221180103';
-import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti } from './ui.js?v=20261221180103';
-import { timeBtn } from './timepick.js?v=20261221180103';
-import { S, saveSettings } from './store.js?v=20261221180103';
-import { describeRule } from './rrule.js?v=20261221180103';
+import * as D from './dates.js?v=20261221173205';
+import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti } from './ui.js?v=20261221173205';
+import { timeBtn } from './timepick.js?v=20261221173205';
+import { S, saveSettings } from './store.js?v=20261221173205';
+import { describeRule } from './rrule.js?v=20261221173205';
 import {
   T, listById, taskById, childrenOf, topLevel, createTask, updateTask, deleteTask, toggleDone, changeList, setParent, createList, renameList, deleteList,
   setListInCalendar, setListColor, PALETTE, cleanTag, parseTaskText, listColor, UNDO_MS, openCount, isArchived, activeLists,
-} from './tasks.js?v=20261221180103';
+} from './tasks.js?v=20261221173205';
 
 export function swatches(current, onPick, { allowDefault = true, idp = 'sw' } = {}) {
   const box = h('div', { class: 'swatches', id: idp });

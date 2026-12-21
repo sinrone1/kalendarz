@@ -1,11 +1,8 @@
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261221180103';
-import { eventImageUrl, imageUrlNow } from '../api.js?v=20261221180103';
-import { S, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261221180103';
-import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261221180103';
-// kolory wydarzeń: „Soft” (przytłumione tło, ciemny tekst) albo „Full” (pełny kolor, biały lub ciemny tekst); zadania zawsze po swojemu
-const lumHex = (c) => { const m = /^#?([0-9a-f]{6})$/i.exec(c || ''); if (!m) return 0.5; const n = parseInt(m[1], 16); const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(n >> 16) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255); };
-const tone = (c, ev, a, b) => (S.settings.evStyle !== 'soft' && !ev.task ? { '--bg': c, '--fg': lumHex(c) > 0.45 ? 'rgba(0, 0, 0, .82)' : '#fff' } : { '--bg': bgTint(c, a), '--fg': fgTint(c, b) });
+import * as D from '../dates.js?v=20261221173205';
+import { eventImageUrl, imageUrlNow } from '../api.js?v=20261221173205';
+import { S, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261221173205';
+import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261221173205';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -114,7 +111,7 @@ export function createGrid(ctx, mode, anchor) {
     const short = height < 34 * TS;
     const node = h('div', {
       class: `ev ${height < 30 * TS ? 's' : ''} ${seg.cont ? 'cont' : ''} ${editable ? 'editable' : ''} ${ev.task ? 'task' : ''} ${ev.done ? 'done' : ''}`, dataset: { key: ev.key },
-      style: { top: `${top}px`, height: `${height}px`, '--c': c, ...tone(c, ev, 0.3, 0.62) },
+      style: { top: `${top}px`, height: `${height}px`, '--c': c, '--bg': bgTint(c, 0.3), '--fg': fgTint(c, 0.62) },
     },
     !short && h('div', { class: 'm tmr' }, ev.allDay ? '' : D.fmtTime(a)),
     h('div', { class: 't' }, (ev.prefix || '') + (ev.title || '(No title)'), short ? h('span', { class: 'tm' }, ' ' + D.fmtTime(a)) : null),
@@ -138,7 +135,7 @@ export function createGrid(ctx, mode, anchor) {
     const idx = day - ev.s + 1;
     void span; void idx; // licznik „n/N” zbędny: wielodniowe wydarzenia są jednym paskiem przez kolumny
     const gr = gradOf(ev);
-    return h('button', { class: `chip ${ev.task ? 'task' : ''} ${ev.done ? 'done' : ''} ${gr ? (ev.task ? 'task-grad' : 'has-grad ' + (gr.light ? 'g-light' : 'g-dark')) : ''}`, style: { '--c': c, ...tone(c, ev, 0.34, 0.7), ...(gr ? (ev.task ? { '--tg': `linear-gradient(180deg, ${gr.a}, ${gr.b})` } : { '--gbar': gr.bar, background: gr.css }) : {}) }, dataset: { key: ev.key }, onclick: () => ctx.openEvent(ev) },
+    return h('button', { class: `chip ${ev.task ? 'task' : ''} ${ev.done ? 'done' : ''} ${gr ? (ev.task ? 'task-grad' : 'has-grad ' + (gr.light ? 'g-light' : 'g-dark')) : ''}`, style: { '--c': c, '--bg': bgTint(c, 0.34), '--fg': fgTint(c, 0.7), ...(gr ? (ev.task ? { '--tg': `linear-gradient(180deg, ${gr.a}, ${gr.b})` } : { '--gbar': gr.bar, background: gr.css }) : {}) }, dataset: { key: ev.key }, onclick: () => ctx.openEvent(ev) },
       h('span', { class: 'ct' }, (ev.prefix || '') + (ev.title || '(No title)')));
   }
 
