@@ -725,3 +725,11 @@ a.lnk, .notes a, .notes-view a { color: var(--blue); text-decoration: underline;
 .allday.ad-open .ad-label { position: sticky; top: 0; }
 .ad-more { border: 0; background: none; color: var(--t2); font: inherit; font-size: 0.8235rem; font-weight: 600; text-align: left; padding: 2px 7px; min-height: 22px; cursor: pointer; }
 .week .ad-more { font-size: 0.6471rem; padding: 1px 3px; }
+/* kreska pod górną belką (nad cieniem) i ciemniejsza siatka */
+:root { --topline: rgba(255, 255, 255, .12); --gridline: rgba(84, 84, 88, .62); }
+:root[data-theme="light"] { --topline: rgba(0, 0, 0, .08); --gridline: rgba(60, 60, 67, .27); }
+.grid .allday:not(.empty), .grid:has(.allday.empty) .wk-head, body[data-view="agenda"] #topbar, body[data-view="day"]:has(.allday.empty) #topbar, .tasks .t-chips { border-bottom: 1px solid var(--topline) !important; }
+.hline, :root[data-theme="light"] .hline { border-top-color: var(--gridline); }
+.col, .wk-day { border-left-color: var(--gridline); }
+.cell { border-right-color: var(--gridline); border-bottom-color: var(--gridline); }
+.m-grid { border-top-color: var(--gridline); }
