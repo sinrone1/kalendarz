@@ -717,7 +717,7 @@ a.lnk, .notes a, .notes-view a { color: var(--blue); text-decoration: underline;
 :root { --appbg: var(--bg); } :root[data-theme="light"] { --appbg: var(--bg); }
 /* pasek całodniowy: zwijanie (ptaszek pod „all day”), licznik „+N”, wysokość tylko na potrzebne wiersze */
 .allday { max-height: none; }
-.allday.ad-open { max-height: 45vh; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.allday.ad-open { max-height: 55vh; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .ad-label { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .ad-tog { border: 0; background: none; color: var(--t2); padding: 2px 0; margin-right: -3px; width: 30px; height: 26px; display: grid; place-items: center; cursor: pointer; }
 .ad-tog svg { display: block; transition: transform .2s ease; }

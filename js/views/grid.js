@@ -1,8 +1,8 @@
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261221144449';
-import { eventImageUrl, imageUrlNow } from '../api.js?v=20261221144449';
-import { S, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261221144449';
-import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261221144449';
+import * as D from '../dates.js?v=20261221144602';
+import { eventImageUrl, imageUrlNow } from '../api.js?v=20261221144602';
+import { S, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261221144602';
+import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261221144602';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -152,8 +152,8 @@ export function createGrid(ctx, mode, anchor) {
     for (const it of list) { let l = lanes.findIndex((r) => r.every((o) => o.to <= it.from || o.from >= it.to)); if (l < 0) { l = lanes.length; lanes.push([]); } lanes[l].push(it); it.lane = l; }
     allday.classList.toggle('empty', list.length === 0);
     if (list.length) {
-      // zwijanie jak w Google: zwinięte pokazuje 3 wiersze, nadmiar jako „+N” w czwartym pod każdym dniem; wysokość tylko tyle, ile trzeba w widocznych dniach (jak w Fantastical)
-      const LIMIT = 3;
+      // zwijanie jak w Google: zwinięte pokazuje 5 wierszy, nadmiar jako „+N” w szóstym pod każdym dniem; wysokość tylko tyle, ile trzeba w widocznych dniach (jak w Fantastical)
+      const LIMIT = 5;
       let open = false; try { open = localStorage.getItem('kal.adOpen') === '1'; } catch { /* brak pamięci */ }
       const inVis = (it) => it.to > LO && it.from <= HI;
       const rows = Math.max(1, ...list.filter(inVis).map((it) => it.lane + 1));
