@@ -2,8 +2,8 @@
 // 1) Przypomnienia są zapisywane w Google Calendar (dostarcza je Kalendarz Google / konto dodane w iOS).
 // 2) Gdy aplikacja jest otwarta: baner w aplikacji + powiadomienie systemowe (jeśli jest zgoda).
 // 3) W opakowaniu Capacitor: natywne lokalne powiadomienia (iOS dopuszcza maks. 64 oczekujące, więc planujemy najbliższe 60).
-import * as D from './dates.js?v=20261221140952';
-import { S, effectiveReminders } from './store.js?v=20261221140952';
+import * as D from './dates.js?v=20261221141331';
+import { S, effectiveReminders } from './store.js?v=20261221141331';
 const taskReminders = () => [0];
 
 export const IOS_PENDING_LIMIT = 64;

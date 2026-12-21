@@ -701,3 +701,13 @@ a.lnk, .notes a, .notes-view a { color: var(--blue); text-decoration: underline;
 #tabs button { gap: 0; min-height: 54px; }
 #tabs .i { display: grid; place-items: center; width: 28px; height: 28px; }
 #tabs .i svg { width: 28px; height: 28px; display: block; }
+/* zadania na siatce: tło strony, cienka obwódka, kolor tylko na belce (gradient też tylko na belce) */
+.ev.task, .chip.task { background: var(--pagebg, #fff) !important; color: var(--t1) !important; border-left: 0;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent), inset 3px 0 0 var(--c) !important; }
+.week .ev.task, .week .chip.task { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent), inset 2px 0 0 var(--c) !important; }
+.ev.task.stacked { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent), inset 3px 0 0 var(--c), 0 1px 5px rgba(0, 0, 0, .2) !important; }
+.ev.task .t, .ev.task .m, .chip.task .ct { color: var(--t1) !important; text-shadow: none !important; }
+.ev.task.task-grad, .chip.task.task-grad { background: var(--tg) 0 0 / 3px 100% no-repeat, var(--pagebg, #fff) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent) !important; }
+.week .ev.task.task-grad, .week .chip.task.task-grad { background: var(--tg) 0 0 / 2px 100% no-repeat, var(--pagebg, #fff) !important; }
+.ev.task.task-grad.stacked { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent), 0 1px 5px rgba(0, 0, 0, .2) !important; }

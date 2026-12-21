@@ -1,8 +1,8 @@
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261221140952';
-import { eventImageUrl, imageUrlNow } from '../api.js?v=20261221140952';
-import { S, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261221140952';
-import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261221140952';
+import * as D from '../dates.js?v=20261221141331';
+import { eventImageUrl, imageUrlNow } from '../api.js?v=20261221141331';
+import { S, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261221141331';
+import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261221141331';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -119,7 +119,8 @@ export function createGrid(ctx, mode, anchor) {
     null); // bez uchwytu do rozciągania: długość zmienia się w edytorze
     void time;
     const gr = gradOf(ev);
-    if (gr) { node.classList.add('has-grad', gr.light ? 'g-light' : 'g-dark'); node.style.background = gr.css; node.style.setProperty('--gbar', gr.bar); }
+    if (gr && ev.task) { node.classList.add('task-grad'); node.style.setProperty('--tg', `linear-gradient(180deg, ${gr.a}, ${gr.b})`); } // zadanie: gradient tylko na belce
+    else if (gr) { node.classList.add('has-grad', gr.light ? 'g-light' : 'g-dark'); node.style.background = gr.css; node.style.setProperty('--gbar', gr.bar); }
     if (ev.bgImage) { // obraz tła: od razu z pamięci, inaczej dociągany w tle
       node.classList.add('has-img');
       const put = (u) => { if (u) node.style.backgroundImage = `linear-gradient(rgba(0,0,0,.28), rgba(0,0,0,.5)), url("${u}")`; };
@@ -134,7 +135,7 @@ export function createGrid(ctx, mode, anchor) {
     const idx = day - ev.s + 1;
     void span; void idx; // licznik „n/N” zbędny: wielodniowe wydarzenia są jednym paskiem przez kolumny
     const gr = gradOf(ev);
-    return h('button', { class: `chip ${ev.task ? 'task' : ''} ${ev.done ? 'done' : ''} ${gr ? 'has-grad ' + (gr.light ? 'g-light' : 'g-dark') : ''}`, style: { '--c': c, '--bg': bgTint(c, 0.34), '--fg': fgTint(c, 0.7), ...(gr ? { '--gbar': gr.bar, background: gr.css } : {}) }, dataset: { key: ev.key }, onclick: () => ctx.openEvent(ev) },
+    return h('button', { class: `chip ${ev.task ? 'task' : ''} ${ev.done ? 'done' : ''} ${gr ? (ev.task ? 'task-grad' : 'has-grad ' + (gr.light ? 'g-light' : 'g-dark')) : ''}`, style: { '--c': c, '--bg': bgTint(c, 0.34), '--fg': fgTint(c, 0.7), ...(gr ? (ev.task ? { '--tg': `linear-gradient(180deg, ${gr.a}, ${gr.b})` } : { '--gbar': gr.bar, background: gr.css }) : {}) }, dataset: { key: ev.key }, onclick: () => ctx.openEvent(ev) },
       h('span', { class: 'ct' }, (ev.prefix || '') + (ev.title || '(No title)')));
   }
 
