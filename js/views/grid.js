@@ -1,8 +1,8 @@
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261221143509';
-import { eventImageUrl, imageUrlNow } from '../api.js?v=20261221143509';
-import { S, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261221143509';
-import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261221143509';
+import * as D from '../dates.js?v=20261221143920';
+import { eventImageUrl, imageUrlNow } from '../api.js?v=20261221143920';
+import { S, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261221143920';
+import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261221143920';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -489,8 +489,8 @@ export function createGrid(ctx, mode, anchor) {
     colW: () => (stripEls[0] ? stripEls[0].parentElement.clientWidth / 3 : 0),
     settle(dir) { // dir: 1 = następny dzień, -1 = poprzedni, 0 = wróć
       const w = stripEls[0] ? stripEls[0].parentElement.clientWidth / 3 : 0;
-      for (const e of stripEls) { e.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1)'; e.style.transform = `translateX(calc(-20% - ${dir * w}px))`; }
-      return new Promise((res) => setTimeout(res, 235));
+      for (const e of stripEls) { e.style.transition = 'transform .33s cubic-bezier(.2,.8,.2,1)'; e.style.transform = `translateX(calc(-20% - ${dir * w}px))`; }
+      return new Promise((res) => setTimeout(res, 345));
     },
     scrollToDefault, scrollToNow: () => scroller.scrollTo({ top: Math.max(0, (D.nowMin() - 90) * ppm - H0 * HH), behavior: 'smooth' }),
     destroy() { clearInterval(nowTimer); end(false); adEnd(false); window.removeEventListener('touchstart', staleGuard, { capture: true }); },
