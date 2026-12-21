@@ -50,7 +50,7 @@ a { color: var(--blue); }
 
 #view { flex: 1; position: relative; overflow: hidden; min-height: 0; }
 .page { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--bg); will-change: transform; }
-.page.anim { transition: transform .27s cubic-bezier(.22, .8, .2, 1); }
+.page.anim { transition: transform .4s cubic-bezier(.22, .8, .2, 1); }
 
 #tabs { display: flex; flex: none; border-top: .5px solid var(--sep); background: rgba(22, 22, 24, .94); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); padding: 4px 4px calc(4px + var(--sab)); z-index: 5; }
 #tabs button { flex: 1; min-height: 52px; background: none; border: 0; color: var(--t2); font-size: 0.6471rem; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
