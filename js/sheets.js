@@ -1,11 +1,11 @@
 // Arkusze: szczegóły wydarzenia, edytor, szybkie dodawanie (język naturalny + dyktowanie), wybór zakresu serii.
-import * as D from './dates.js?v=20261221123928';
-import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261221123928';
-import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261221123928';
-import { parseQuick } from './parser.js?v=20261221123928';
-import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField, splitEmoji, withEmoji, emojiButton } from './ui.js?v=20261221123928';
-import { placePhotoUrl, mapSnapshotUrl, shrinkImage, uploadImage, eventImageUrl, imageUrlNow } from './api.js?v=20261221123928';
-import { timeBtn } from './timepick.js?v=20261221123928';
+import * as D from './dates.js?v=20261221124558';
+import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261221124558';
+import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261221124558';
+import { parseQuick } from './parser.js?v=20261221124558';
+import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField, splitEmoji, withEmoji, emojiButton } from './ui.js?v=20261221124558';
+import { placePhotoUrl, mapSnapshotUrl, shrinkImage, uploadImage, eventImageUrl, imageUrlNow } from './api.js?v=20261221124558';
+import { timeBtn } from './timepick.js?v=20261221124558';
 
 export const remText = (m) => m === 0 ? 'At time of event' : m < 60 ? `${m} min before` : m < 1440 ? `${m / 60} h before` : m % 10080 === 0 ? `${m / 10080} ${m / 10080 === 1 ? 'week' : 'weeks'} before` : `${m / 1440} ${m / 1440 === 1 ? 'day' : 'days'} before`;
 export const REM_OPTIONS = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
@@ -267,17 +267,12 @@ export function openEditor(ctx, { ev = null, draft = null, duplicateOf = null } 
     if (dr.bgImage) { const set = (u) => { if (u) imgPrev.style.backgroundImage = `url("${u}")`; }; const n = imageUrlNow(dr.bgImage); if (n) set(n); else eventImageUrl(dr.bgImage).then(set); }
   }
   imgBtn.addEventListener('click', () => {
-    const gate = window.__kalImages;
-    if (gate && !gate.ready()) { // pierwszy raz: zgoda Google na ukryty folder aplikacji
-      gate.grant().then(() => toast('Image storage allowed. Tap “Choose image” again.')).catch(() => toast('Permission not granted', { kind: 'error' }));
-      return;
-    }
     imgInput.click();
   });
   imgInput.addEventListener('change', async () => {
     const f = imgInput.files?.[0]; imgInput.value = ''; if (!f) return;
     imgBusy = true; paintImg();
-    try { const small = await shrinkImage(f); dr.bgImage = await uploadImage(small); toast(`Image added (${Math.round(small.size / 1024)} KB)`); }
+    try { const small = await shrinkImage(f); dr.bgImage = await uploadImage(small); toast(`Image added (${Math.round(small.size / 1024)} KB, on this phone)`); }
     catch (e) { toast(e?.message || 'Could not add the image', { kind: 'error' }); }
     imgBusy = false; paintImg();
   });

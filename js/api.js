@@ -56,13 +56,14 @@ export async function shrinkImage(file, max = 1280, quality = 0.8) {
   const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, w, hh);
   return await new Promise((res) => cv.toBlob(res, 'image/jpeg', quality));
 }
+// obraz zostaje tylko w tym telefonie (pamięć aplikacji); w wydarzeniu Google zapisuje się wyłącznie jego identyfikator
 export async function uploadImage(blob) {
-  const r = await fetch(BASE + '/api/image', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'image/jpeg', 'X-Requested-With': 'kal' }, body: blob });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new ApiError(r.status, j);
-  imgMem.set(j.id, URL.createObjectURL(blob));
-  try { const c = await caches.open('kal-img'); await c.put(new Request('/kal-img/' + j.id), new Response(blob)); } catch { /* */ }
-  return j.id;
+  const id = 'img' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  try { await navigator.storage?.persist?.(); } catch { /* */ }
+  const c = await caches.open('kal-img');
+  await c.put(new Request('/kal-img/' + id), new Response(blob, { headers: { 'Content-Type': 'image/jpeg' } }));
+  imgMem.set(id, URL.createObjectURL(blob));
+  return id;
 }
 const imgMem = new Map(); // id -> object URL
 const imgWait = new Map();
@@ -74,14 +75,8 @@ export function eventImageUrl(id) {
   const pr = (async () => {
     let blob = null;
     try { const c = await caches.open('kal-img'); const hit = await c.match('/kal-img/' + id); if (hit) blob = await hit.blob(); } catch { /* */ }
-    if (!blob) {
-      try {
-        const r = await fetch(BASE + '/api/image?id=' + encodeURIComponent(id), { credentials: 'include' });
-        if (r.ok) { blob = await r.blob(); try { const c = await caches.open('kal-img'); await c.put(new Request('/kal-img/' + id), new Response(blob.slice())); } catch { /* */ } }
-      } catch { /* offline */ }
-    }
     imgWait.delete(id);
-    if (!blob) return null;
+    if (!blob) return null; // obraz dodany na innym urządzeniu
     const u = URL.createObjectURL(blob); imgMem.set(id, u); return u;
   })();
   imgWait.set(id, pr); return pr;
