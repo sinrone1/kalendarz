@@ -1,8 +1,9 @@
+import { sound } from '../sound.js?v=20261221202450';
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261221190841';
-import { eventImageUrl, imageUrlNow } from '../api.js?v=20261221190841';
-import { S, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261221190841';
-import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261221190841';
+import * as D from '../dates.js?v=20261221202450';
+import { eventImageUrl, imageUrlNow } from '../api.js?v=20261221202450';
+import { S, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261221202450';
+import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261221202450';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -321,7 +322,7 @@ export function createGrid(ctx, mode, anchor) {
     g = { ...g, mode, ev, seg, day, node, grab: (pt.y - ge.top) / ppm - seg.a };
     g.ghost = mkGhost(node, '');
     dragging = true; lock.drag = true;
-    if (navigator.vibrate) navigator.vibrate(8);
+    sound('pick'); if (navigator.vibrate) navigator.vibrate(8);
     document.body.classList.add('no-select');
     place(pt); lastPt = pt; raf = requestAnimationFrame(autoscroll);
   }
@@ -369,7 +370,7 @@ export function createGrid(ctx, mode, anchor) {
           if (g && g.mode === 'pending' && !g.moved) {
             const ge = geo(); const day = days[nd === 1 ? 0 : clamp(Math.floor((g.start.x - ge.left) / ge.w), LO, HI)];
             const min = clamp(snap((g.start.y - ge.top) / ppm - 30), 0, 1380);
-            g.mode = 'created'; if (navigator.vibrate) navigator.vibrate(8);
+            g.mode = 'created'; sound('pick'); if (navigator.vibrate) navigator.vibrate(8);
             ctx.createAt(day, min);
           }
         }, 480);
@@ -435,7 +436,7 @@ export function createGrid(ctx, mode, anchor) {
   function adLift() {
     const node = ad.node, r = node.getBoundingClientRect();
     ad.lifted = true; dragging = true; lock.drag = true; document.body.classList.add('no-select');
-    if (navigator.vibrate) navigator.vibrate(8);
+    sound('pick'); if (navigator.vibrate) navigator.vibrate(8);
     ad.dx = ad.start.x - r.left; ad.dy = ad.start.y - r.top;
     ad.ghost = node.cloneNode(true); ad.ghost.classList.add('chip-ghost');
     Object.assign(ad.ghost.style, { position: 'fixed', width: `${Math.max(90, Math.min(r.width, 200))}px`, height: `${r.height}px`, margin: 0, zIndex: 60, gridColumn: '', gridRow: '' });
@@ -503,6 +504,7 @@ export function createGrid(ctx, mode, anchor) {
     colW: () => (stripEls[0] ? stripEls[0].parentElement.clientWidth / 3 : 0),
     settle(dir) { // dir: 1 = następny dzień, -1 = poprzedni, 0 = wróć
       const w = stripEls[0] ? stripEls[0].parentElement.clientWidth / 3 : 0;
+      if (dir) sound('tick');
       for (const e of stripEls) { e.style.transition = 'transform .5s cubic-bezier(.2,.8,.2,1)'; e.style.transform = `translateX(calc(-20% - ${dir * w}px))`; }
       const t0 = performance.now(); const loop = () => { pinTitles(); if (performance.now() - t0 < 540) requestAnimationFrame(loop); }; requestAnimationFrame(loop);
       return new Promise((res) => setTimeout(res, 515));

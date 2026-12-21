@@ -1,3 +1,4 @@
+import { sound, soundForToast } from './sound.js?v=20261221202450';
 // Drobne narzędzia UI: tworzenie DOM, ikony, arkusze (bottom sheets), toasty, gesty wspólne.
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
@@ -104,6 +105,7 @@ export function actionSheet({ title = '', message = '', actions }) {
 
 // Toasty
 export function toast(msg, { kind = 'info', action, ms = 3200 } = {}) {
+  soundForToast(msg, kind);
   const root = document.getElementById('toasts');
   const el = h('div', { class: `toast ${kind}`, role: 'status' }, h('span', {}, msg), action && h('button', { onclick: () => { action.fn(); remove(); } }, action.label));
   const remove = () => { el.classList.add('out'); setTimeout(() => el.remove(), 200); };
@@ -243,7 +245,7 @@ export function emojiButton(initial, onChange) {
     const s = sheet({ title: 'Emoji', tall: true, cls: 'emoji-sheet', body: h('div', {}, h('div', { class: 'emo-top' }, search, cats), list),
       left: { label: 'Cancel', onClick: (a) => a.close() }, right: cur ? { label: 'Remove', onClick: (a) => { set(''); a.close(); }, attrs: { id: 'emo-remove' } } : null });
     let groups;
-    try { groups = (await import('./emoji-data.js?v=20261221190841')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
+    try { groups = (await import('./emoji-data.js?v=20261221202450')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
     catch { list.replaceChildren(h('div', { class: 'muted emo-loading' }, 'Could not load emoji. Check the connection.')); return; }
     const sections = [];
     const renderAll = () => {
@@ -303,6 +305,7 @@ export function gradientPicker(initial, onChange, idp = 'grad') {
 
 // ---- konfetti przy odznaczeniu: kreski i zygzaki wystrzelone w górę, z grawitacją i powolnym zanikaniem ----
 export function confetti(from) {
+  sound('done');
   try {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const r = from.getBoundingClientRect(), x0 = r.left + r.width / 2, y0 = r.top + r.height / 2;

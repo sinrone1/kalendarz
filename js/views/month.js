@@ -1,8 +1,9 @@
+import { sound } from '../sound.js?v=20261221202450';
 // Widok miesiąca: siatka 6×7 (poniedziałek pierwszy) + lista wydarzeń zaznaczonego dnia pod spodem.
-import * as D from '../dates.js?v=20261221190841';
-import { S, dayData, agendaForDay, evColor, calById, calName } from '../store.js?v=20261221190841';
-import { listById } from '../tasks.js?v=20261221190841';
-import { h, bindPointer, rgba, lighten } from '../ui.js?v=20261221190841';
+import * as D from '../dates.js?v=20261221202450';
+import { S, dayData, agendaForDay, evColor, calById, calName } from '../store.js?v=20261221202450';
+import { listById } from '../tasks.js?v=20261221202450';
+import { h, bindPointer, rgba, lighten } from '../ui.js?v=20261221202450';
 
 export function agendaRow(ctx, item, day) {
   const { ev } = item;
@@ -66,7 +67,7 @@ export function createMonth(ctx, anchor) {
     down(pt, e) {
       const cell = e.target.closest?.('.cell'); if (!cell) return false;
       pending = { day: +cell.dataset.day, pt, done: false };
-      lpTimer = setTimeout(() => { if (pending && !pending.done) { pending.done = true; if (navigator.vibrate) navigator.vibrate(8); ctx.createAt(pending.day, null); } }, 480);
+      lpTimer = setTimeout(() => { if (pending && !pending.done) { pending.done = true; sound('pick'); if (navigator.vibrate) navigator.vibrate(8); ctx.createAt(pending.day, null); } }, 480);
     },
     move(pt) { if (pending && Math.hypot(pt.x - pending.pt.x, pt.y - pending.pt.y) > 8) { clearTimeout(lpTimer); pending.done = true; } },
     up() {

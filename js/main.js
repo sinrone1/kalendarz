@@ -1,18 +1,19 @@
+import { sound, setSoundOn } from './sound.js?v=20261221202450';
 // Start aplikacji, nawigacja (widoki, daty, gesty przesunięcia), synchronizacja w tle.
-import * as D from './dates.js?v=20261221190841';
-import { api } from './api.js?v=20261221190841';
-import { S, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, flush, ensureRange } from './store.js?v=20261221190841';
-import { h, $, $$, ICON, bindPointer, lock, toast, rgba, applyTheme, applyAccent } from './ui.js?v=20261221190841';
-import { createGrid } from './views/grid.js?v=20261221190841';
-import { createMonth } from './views/month.js?v=20261221190841';
-import { createAgenda } from './views/agenda.js?v=20261221190841';
-import { createTasksView } from './views/tasks.js?v=20261221190841';
-import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261221190841';
-import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261221190841';
-import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261221190841';
-import { openSearch, openCalendars, openSettings } from './panels.js?v=20261221190841';
-import { initNotify, bodyText } from './notify.js?v=20261221190841';
-import { newDraft } from './store.js?v=20261221190841';
+import * as D from './dates.js?v=20261221202450';
+import { api } from './api.js?v=20261221202450';
+import { S, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, flush, ensureRange } from './store.js?v=20261221202450';
+import { h, $, $$, ICON, bindPointer, lock, toast, rgba, applyTheme, applyAccent } from './ui.js?v=20261221202450';
+import { createGrid } from './views/grid.js?v=20261221202450';
+import { createMonth } from './views/month.js?v=20261221202450';
+import { createAgenda } from './views/agenda.js?v=20261221202450';
+import { createTasksView } from './views/tasks.js?v=20261221202450';
+import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261221202450';
+import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261221202450';
+import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261221202450';
+import { openSearch, openCalendars, openSettings } from './panels.js?v=20261221202450';
+import { initNotify, bodyText } from './notify.js?v=20261221202450';
+import { newDraft } from './store.js?v=20261221202450';
 
 const host = $('#view'), strip = $('#strip'), titleText = $('#titleText'), subtitle = $('#subtitle'), statusChip = $('#status');
 const st = { view: 'day', cursor: D.today(), inst: null, busy: false };
@@ -207,7 +208,7 @@ bindPointer(host, (() => {
       if (commit && Math.sign(dx) === -dir) {
         cur.el.style.transform = `translateX(${-dir * W()}px)`; nb.el.style.transform = 'translateX(0)';
         st.cursor = stepOf(st.view, st.cursor, dir); st.inst = nb;
-        setTimeout(() => { cur.destroy(); cur.el.remove(); nb.el.classList.remove('anim', 'swiping'); nb.el.style.transform = ''; updateChrome(); nb.paint(); }, 610);
+        setTimeout(() => { cur.destroy(); cur.el.remove(); nb.el.classList.remove('anim', 'swiping'); nb.el.style.transform = ''; updateChrome(); nb.paint(); }, 610); sound('tick');
         updateChrome();
       } else {
         cur.el.style.transform = 'translateX(0)'; nb.el.style.transform = `translateX(${dir * W()}px)`;
@@ -311,7 +312,7 @@ async function startApp() {
 }
 async function boot() {
   await init();
-  applyTheme(S.settings.theme); applyAccent(S.settings.accent); ctx.rebuild?.();
+  applyTheme(S.settings.theme); applyAccent(S.settings.accent); setSoundOn(S.settings.sounds); ctx.rebuild?.();
   if (!window.__kalAutoTheme) { window.__kalAutoTheme = 1; // kal-auto-theme: przełączenie systemu w trybie Auto
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (S.settings.theme === 'auto') { applyTheme('auto'); ctx.rebuild?.(); } }); }
   await initTasks();
