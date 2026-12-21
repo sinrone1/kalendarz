@@ -1,18 +1,18 @@
 // Start aplikacji, nawigacja (widoki, daty, gesty przesunięcia), synchronizacja w tle.
-import * as D from './dates.js?v=20261221173205';
-import { api } from './api.js?v=20261221173205';
-import { S, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, flush, ensureRange } from './store.js?v=20261221173205';
-import { h, $, $$, ICON, bindPointer, lock, toast, rgba, applyTheme, applyAccent } from './ui.js?v=20261221173205';
-import { createGrid } from './views/grid.js?v=20261221173205';
-import { createMonth } from './views/month.js?v=20261221173205';
-import { createAgenda } from './views/agenda.js?v=20261221173205';
-import { createTasksView } from './views/tasks.js?v=20261221173205';
-import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261221173205';
-import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261221173205';
-import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261221173205';
-import { openSearch, openCalendars, openSettings } from './panels.js?v=20261221173205';
-import { initNotify, bodyText } from './notify.js?v=20261221173205';
-import { newDraft } from './store.js?v=20261221173205';
+import * as D from './dates.js?v=20261221180103';
+import { api } from './api.js?v=20261221180103';
+import { S, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, flush, ensureRange } from './store.js?v=20261221180103';
+import { h, $, $$, ICON, bindPointer, lock, toast, rgba, applyTheme, applyAccent } from './ui.js?v=20261221180103';
+import { createGrid } from './views/grid.js?v=20261221180103';
+import { createMonth } from './views/month.js?v=20261221180103';
+import { createAgenda } from './views/agenda.js?v=20261221180103';
+import { createTasksView } from './views/tasks.js?v=20261221180103';
+import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261221180103';
+import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261221180103';
+import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261221180103';
+import { openSearch, openCalendars, openSettings } from './panels.js?v=20261221180103';
+import { initNotify, bodyText } from './notify.js?v=20261221180103';
+import { newDraft } from './store.js?v=20261221180103';
 
 const host = $('#view'), strip = $('#strip'), titleText = $('#titleText'), subtitle = $('#subtitle'), statusChip = $('#status');
 const st = { view: 'day', cursor: D.today(), inst: null, busy: false };
@@ -311,7 +311,7 @@ async function startApp() {
 }
 async function boot() {
   await init();
-  applyTheme(S.settings.theme); applyAccent(S.settings.accent); ctx.rebuild?.();
+  applyTheme(S.settings.theme); applyAccent(S.settings.accent); document.body.classList.toggle('ev-full', S.settings.evStyle !== 'soft'); ctx.rebuild?.();
   if (!window.__kalAutoTheme) { window.__kalAutoTheme = 1; // kal-auto-theme: przełączenie systemu w trybie Auto
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (S.settings.theme === 'auto') { applyTheme('auto'); ctx.rebuild?.(); } }); }
   await initTasks();
