@@ -1,13 +1,13 @@
 // Arkusze zadań: edytor zadania (z podzadaniami), szybkie dodawanie, edycja projektu.
-import * as D from './dates.js?v=20261221152152';
-import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti } from './ui.js?v=20261221152152';
-import { timeBtn } from './timepick.js?v=20261221152152';
-import { S, saveSettings } from './store.js?v=20261221152152';
-import { describeRule } from './rrule.js?v=20261221152152';
+import * as D from './dates.js?v=20261221172239';
+import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti } from './ui.js?v=20261221172239';
+import { timeBtn } from './timepick.js?v=20261221172239';
+import { S, saveSettings } from './store.js?v=20261221172239';
+import { describeRule } from './rrule.js?v=20261221172239';
 import {
   T, listById, taskById, childrenOf, topLevel, createTask, updateTask, deleteTask, toggleDone, changeList, setParent, createList, renameList, deleteList,
   setListInCalendar, setListColor, PALETTE, cleanTag, parseTaskText, listColor, UNDO_MS, openCount, isArchived, activeLists,
-} from './tasks.js?v=20261221152152';
+} from './tasks.js?v=20261221172239';
 
 export function swatches(current, onPick, { allowDefault = true, idp = 'sw' } = {}) {
   const box = h('div', { class: 'swatches', id: idp });
@@ -45,7 +45,9 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
 
   const sp0 = splitEmoji(dr.title); dr.title = sp0.rest; const emo = emojiButton(sp0.emoji);
   const title = growTitle({ class: 'f-title', id: 'tf-title', placeholder: 'Task title', autocomplete: 'off', enterkeyhint: 'done', oninput: (e) => { dr.title = e.target.value; } }, dr.title);
-  const check = h('button', { type: 'button', class: `t-check big ${dr.done ? 'on' : ''}`, id: 'tf-done', 'aria-label': 'Done', 'aria-pressed': String(dr.done), onclick: (e) => { dr.done = !dr.done; if (dr.done) confetti(e.currentTarget); check.classList.toggle('on', dr.done); check.setAttribute('aria-pressed', String(dr.done)); check.innerHTML = dr.done ? ICON.check : ''; } });
+  const check = h('button', { type: 'button', class: `t-check big ${dr.done ? 'on' : ''}`, id: 'tf-done', 'aria-label': 'Done', 'aria-pressed': String(dr.done), onclick: (e) => { dr.done = !dr.done; if (dr.done) confetti(e.currentTarget); check.classList.toggle('on', dr.done); check.setAttribute('aria-pressed', String(dr.done)); check.innerHTML = dr.done ? ICON.check : '';
+    // istniejące zadanie: ptaszek od razu zapisuje (razem z innymi zmianami) i zamyka okno, bez Save
+    if (!isNew) setTimeout(() => save(dr.done ? 'Done' : 'Task restored'), 420); } });
   check.innerHTML = dr.done ? ICON.check : '';
   const notes = notesField({ id: 'tf-notes', placeholder: 'Notes', rows: 3 }, dr.notes, (v) => { dr.notes = v; });
 
@@ -119,7 +121,7 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
     subCard, err,
     !isNew ? h('button', { class: 'btn danger wide', id: 'tf-del', onclick: () => { const undo = deleteTask(task); s.close(); toast('Task deleted', { action: { label: 'Undo', fn: () => undo() }, ms: UNDO_MS }); } }, h('span', { html: ICON.trash }), 'Delete task') : null);
 
-  function save() {
+  function save(msg) {
     err.textContent = '';
     const t = withEmoji(emo.get(), dr.title.trim());
     if (!t) { err.textContent = 'Enter a task title.'; title.focus(); return; }
@@ -134,7 +136,7 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
       }
     } catch (e) { err.textContent = e.message; return; }
     s.close();
-    toast(isNew ? `Task added: ${t}` : 'Task saved');
+    toast(typeof msg === 'string' ? msg : isNew ? `Task added: ${t}` : 'Task saved');
   }
   const s = sheet({ title: isNew ? 'New task' : 'Task', body, tall: true, modal: true, cls: 'editor-sheet', left: { label: 'Cancel', onClick: (a) => a.close(), attrs: { id: 'tf-cancel' } }, right: { label: isNew ? 'Add' : 'Save', onClick: save, attrs: { id: 'tf-save' } } });
   renderProj(); renderDue(); renderSubs();
