@@ -1,18 +1,18 @@
 // Start aplikacji, nawigacja (widoki, daty, gesty przesunięcia), synchronizacja w tle.
-import * as D from './dates.js?v=20261221145157';
-import { api } from './api.js?v=20261221145157';
-import { S, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, flush, ensureRange } from './store.js?v=20261221145157';
-import { h, $, $$, ICON, bindPointer, lock, toast, rgba, applyTheme, applyAccent } from './ui.js?v=20261221145157';
-import { createGrid } from './views/grid.js?v=20261221145157';
-import { createMonth } from './views/month.js?v=20261221145157';
-import { createAgenda } from './views/agenda.js?v=20261221145157';
-import { createTasksView } from './views/tasks.js?v=20261221145157';
-import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261221145157';
-import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261221145157';
-import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261221145157';
-import { openSearch, openCalendars, openSettings } from './panels.js?v=20261221145157';
-import { initNotify, bodyText } from './notify.js?v=20261221145157';
-import { newDraft } from './store.js?v=20261221145157';
+import * as D from './dates.js?v=20261221151056';
+import { api } from './api.js?v=20261221151056';
+import { S, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, flush, ensureRange } from './store.js?v=20261221151056';
+import { h, $, $$, ICON, bindPointer, lock, toast, rgba, applyTheme, applyAccent } from './ui.js?v=20261221151056';
+import { createGrid } from './views/grid.js?v=20261221151056';
+import { createMonth } from './views/month.js?v=20261221151056';
+import { createAgenda } from './views/agenda.js?v=20261221151056';
+import { createTasksView } from './views/tasks.js?v=20261221151056';
+import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261221151056';
+import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261221151056';
+import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261221151056';
+import { openSearch, openCalendars, openSettings } from './panels.js?v=20261221151056';
+import { initNotify, bodyText } from './notify.js?v=20261221151056';
+import { newDraft } from './store.js?v=20261221151056';
 
 const host = $('#view'), strip = $('#strip'), titleText = $('#titleText'), subtitle = $('#subtitle'), statusChip = $('#status');
 const st = { view: 'day', cursor: D.today(), inst: null, busy: false };
@@ -91,7 +91,7 @@ function show(kind, cursor, dir = 0) {
     if (dir) {
       old.el.style.zIndex = 1; inst.el.style.transform = `translateX(${dir * 100}%)`; inst.el.classList.add('anim'); old.el.classList.add('anim');
       requestAnimationFrame(() => requestAnimationFrame(() => { inst.el.style.transform = ''; old.el.style.transform = `translateX(${-dir * 100}%)`; }));
-      setTimeout(() => { old.destroy(); old.el.remove(); inst.el.classList.remove('anim'); }, 430);
+      setTimeout(() => { old.destroy(); old.el.remove(); inst.el.classList.remove('anim'); }, 630);
     } else { old.destroy(); old.el.remove(); inst.el.classList.add('view-in'); setTimeout(() => inst.el.classList.remove('view-in'), 400); }
   }
   updateChrome();
@@ -207,11 +207,11 @@ bindPointer(host, (() => {
       if (commit && Math.sign(dx) === -dir) {
         cur.el.style.transform = `translateX(${-dir * W()}px)`; nb.el.style.transform = 'translateX(0)';
         st.cursor = stepOf(st.view, st.cursor, dir); st.inst = nb;
-        setTimeout(() => { cur.destroy(); cur.el.remove(); nb.el.classList.remove('anim', 'swiping'); nb.el.style.transform = ''; updateChrome(); nb.paint(); }, 410);
+        setTimeout(() => { cur.destroy(); cur.el.remove(); nb.el.classList.remove('anim', 'swiping'); nb.el.style.transform = ''; updateChrome(); nb.paint(); }, 610);
         updateChrome();
       } else {
         cur.el.style.transform = 'translateX(0)'; nb.el.style.transform = `translateX(${dir * W()}px)`;
-        setTimeout(() => { nb.destroy(); nb.el.remove(); cur.el.classList.remove('anim', 'swiping'); cur.el.style.transform = ''; }, 410);
+        setTimeout(() => { nb.destroy(); nb.el.remove(); cur.el.classList.remove('anim', 'swiping'); cur.el.style.transform = ''; }, 610);
       }
       sw = null;
     },
