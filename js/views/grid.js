@@ -1,8 +1,8 @@
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261221184629';
-import { eventImageUrl, imageUrlNow } from '../api.js?v=20261221184629';
-import { S, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261221184629';
-import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261221184629';
+import * as D from '../dates.js?v=20261221190841';
+import { eventImageUrl, imageUrlNow } from '../api.js?v=20261221190841';
+import { S, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261221190841';
+import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261221190841';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -39,6 +39,14 @@ export function createGrid(ctx, mode, anchor) {
   const nd = days.length, LO = strip ? 1 : 0, HI = strip ? nd - 2 : nd - 1;
   const vis = strip ? days.slice(1, 4) : days;
   const stripEls = [];
+  // tytuł paska wielodniowego: zawsze widoczny od lewej krawędzi obszaru dni, także w trakcie przesuwania (płynnie, bez skoku)
+  function pinTitles() {
+    for (const c of allday.querySelectorAll('.chip.span')) {
+      const clip = c.closest('.clip') || allday; const L = clip.getBoundingClientRect().left;
+      const r = c.getBoundingClientRect(); const off = Math.max(0, Math.min(L - r.left, r.width - 48));
+      c.style.paddingLeft = off > 0 ? `${off + 7}px` : '';
+    }
+  }
   const clipOf = (inner) => { if (!strip) return inner; const s = h('div', { class: 'strip-in' }, inner); stripEls.push(s); return h('div', { class: 'clip' }, s); };
   const el = h('div', { class: `page grid ${mode}` });
   const head = mode !== 'day' ? h('div', { class: 'wk-head' }, h('div', { class: 'gutter' }, h('span', { class: 'wk-num' }, 'wk ' + D.isoWeek(vis[0]))), clipOf(days.map((d) => h('button', { class: `wk-day ${d === D.today() ? 'today' : ''} ${mode === 'week' && d === ctx.cursor() ? 'sel' : ''}`, onclick: () => ctx.goDay(d), 'aria-label': D.fmtDayLong(d) }, h('span', { class: 'l' }, D.WD_SHORT[D.dow(d)].replace('.', '')), h('span', { class: 'n' }, D.ymd(d).d))))) : null;
@@ -177,11 +185,11 @@ export function createGrid(ctx, mode, anchor) {
         if (!it.ev.task && days[it.from] > it.ev.s) c.classList.add('cl');
         if (!it.ev.task && days[it.to - 1] < it.ev.e - 1) c.classList.add('cr');
         // tytuł zawsze w pierwszym widocznym dniu: pasek zaczynający się w ukrytej kolumnie (poza ekranem) ma wcięty tekst
-        const vis = Math.max(it.from, LO);
-        if (vis > it.from && vis < it.to) c.style.paddingLeft = `calc(${((vis - it.from) * 100) / (it.to - it.from)}% + 7px)`;
+        if (it.to - it.from > 1) c.classList.add('span'); // tytuł paska wielodniowego trzyma się lewej krawędzi ekranu (pinTitles)
         wrap.append(c);
       }
       allday.append(clipOf(wrap));
+      requestAnimationFrame(pinTitles);
       if (over && !open) { // wysokość dokładnie na 5 wierszy; dalsze wiersze pod palcem
         const r = [...wrap.children].filter((c) => c.style.gridRow === String(LIMIT + 1)).map((c) => c.offsetTop)[0];
         const top = wrap.getBoundingClientRect().top - allday.getBoundingClientRect().top;
@@ -491,11 +499,12 @@ export function createGrid(ctx, mode, anchor) {
   return {
     el, paint, scroller, kind: mode, anchor,
     getScroll: () => scroller.scrollTop, setScroll: (v) => { scroller.scrollTop = v; },
-    strip, slideBy(dx) { for (const e of stripEls) { e.style.transition = 'none'; e.style.transform = `translateX(calc(-20% + ${dx}px))`; } },
+    strip, slideBy(dx) { for (const e of stripEls) { e.style.transition = 'none'; e.style.transform = `translateX(calc(-20% + ${dx}px))`; } pinTitles(); },
     colW: () => (stripEls[0] ? stripEls[0].parentElement.clientWidth / 3 : 0),
     settle(dir) { // dir: 1 = następny dzień, -1 = poprzedni, 0 = wróć
       const w = stripEls[0] ? stripEls[0].parentElement.clientWidth / 3 : 0;
       for (const e of stripEls) { e.style.transition = 'transform .5s cubic-bezier(.2,.8,.2,1)'; e.style.transform = `translateX(calc(-20% - ${dir * w}px))`; }
+      const t0 = performance.now(); const loop = () => { pinTitles(); if (performance.now() - t0 < 540) requestAnimationFrame(loop); }; requestAnimationFrame(loop);
       return new Promise((res) => setTimeout(res, 515));
     },
     scrollToDefault, scrollToNow: () => scroller.scrollTo({ top: Math.max(0, (D.nowMin() - 90) * ppm - H0 * HH), behavior: 'smooth' }),
