@@ -1,7 +1,7 @@
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261221110712';
-import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js?v=20261221110712';
-import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261221110712';
+import * as D from '../dates.js?v=20261221120836';
+import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js?v=20261221120836';
+import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261221120836';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -115,7 +115,7 @@ export function createGrid(ctx, mode, anchor) {
     !short && h('div', { class: 'm tmr' }, ev.allDay ? '' : D.fmtTime(a)),
     h('div', { class: 't' }, (ev.prefix || '') + (ev.title || '(No title)'), short ? h('span', { class: 'tm' }, ' ' + D.fmtTime(a)) : null),
     height >= 62 * TS && ev.location ? h('div', { class: 'm loc' }, ev.location) : null,
-    resizable && height >= 26 * TS ? h('div', { class: 'grip', 'aria-hidden': 'true' }) : null);
+    null); // bez uchwytu do rozciągania: długość zmienia się w edytorze
     void time;
     return node;
   }
@@ -318,7 +318,7 @@ export function createGrid(ctx, mode, anchor) {
         g.node = node; g.target = 'ev';
         // przeniesienie i zmiana długości dopiero po przytrzymaniu (HOLD ms) bez ruchu; zwykłe przesunięcie palcem to przewijanie albo zmiana dnia
         if (node.classList.contains('editable')) {
-          const mode = e.target.closest('.grip') ? 'resize' : 'drag';
+          const mode = 'drag'; // przytrzymanie zawsze przenosi
           g.timer = setTimeout(() => { if (g && g.mode === 'pending' && !g.moved) begin(mode, node, g.start); }, HOLD);
         }
         void ev;
