@@ -1,7 +1,7 @@
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261221094413';
-import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js?v=20261221094413';
-import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261221094413';
+import * as D from '../dates.js?v=20261221100308';
+import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js?v=20261221100308';
+import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261221100308';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -168,6 +168,12 @@ export function createGrid(ctx, mode, anchor) {
         node.style.width = `calc(${w} - 3px)`;
         if (seg.depth) node.classList.add('stacked');
         node._seg = seg; node._day = d;
+        // czas dojazdu: kreskowany blok nad wydarzeniem, w tej samej kolumnie
+        if (seg.ev.travel && !seg.cont && !seg.ev.allDay) {
+          const t0 = Math.max(0, seg.a - seg.ev.travel), th = (seg.a - t0) * ppm;
+          if (th > 2) col.append(h('div', { class: 'travel-blk', style: { top: `${t0 * ppm}px`, height: `${th}px`, left: node.style.left, width: node.style.width, '--c': evColor(seg.ev) } },
+            th >= 16 ? h('span', {}, `🚗 ${seg.ev.travel} min`) : null));
+        }
         col.append(node);
       }
     });

@@ -1,11 +1,11 @@
 // Arkusze: szczegóły wydarzenia, edytor, szybkie dodawanie (język naturalny + dyktowanie), wybór zakresu serii.
-import * as D from './dates.js?v=20261221094413';
-import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261221094413';
-import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261221094413';
-import { parseQuick } from './parser.js?v=20261221094413';
-import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField, splitEmoji, withEmoji, emojiButton } from './ui.js?v=20261221094413';
-import { placePhotoUrl, mapSnapshotUrl } from './api.js?v=20261221094413';
-import { timeBtn } from './timepick.js?v=20261221094413';
+import * as D from './dates.js?v=20261221100308';
+import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261221100308';
+import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261221100308';
+import { parseQuick } from './parser.js?v=20261221100308';
+import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField, splitEmoji, withEmoji, emojiButton } from './ui.js?v=20261221100308';
+import { placePhotoUrl, mapSnapshotUrl } from './api.js?v=20261221100308';
+import { timeBtn } from './timepick.js?v=20261221100308';
 
 export const remText = (m) => m === 0 ? 'At time of event' : m < 60 ? `${m} min before` : m < 1440 ? `${m / 60} h before` : m % 10080 === 0 ? `${m / 10080} ${m / 10080 === 1 ? 'week' : 'weeks'} before` : `${m / 1440} ${m / 1440 === 1 ? 'day' : 'days'} before`;
 export const REM_OPTIONS = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
@@ -57,6 +57,7 @@ export function openDetails(ctx, ev) {
     ev.location ? h('div', { class: 'row-i' }, h('span', { class: 'ic', html: ICON.pin }), h('div', { class: 'txt' }, ev.location), h('a', { class: 'pill-btn', href: `https://maps.apple.com/?q=${encodeURIComponent(ev.location)}`, target: '_blank', rel: 'noopener' }, 'Maps')) : null,
     mapBox,
     ev.meet ? h('div', { class: 'row-i' }, h('span', { class: 'ic', html: ICON.video }), h('div', { class: 'txt' }, 'Online meeting'), h('a', { class: 'pill-btn', href: ev.meet, target: '_blank', rel: 'noopener' }, 'Join')) : null,
+    !ev.allDay && ev.travel ? h('div', { class: 'row-i' }, h('span', { class: 'ic', html: ICON.car }), h('div', { class: 'txt' }, `Travel time ${ev.travel < 60 ? ev.travel + ' min' : (ev.travel / 60).toFixed(ev.travel % 60 ? 1 : 0) + ' h'} · leave at ${D.fmtTime(((D.minOf ? D.minOf(ev.s) : 0) - ev.travel + 1440) % 1440)}`)) : null,
     rem.length ? h('div', { class: 'row-i' }, h('span', { class: 'ic', html: ICON.bell }), h('div', { class: 'txt' }, rem.map((m) => h('div', {}, remText(m))))) : null,
     ev.notes ? h('div', { class: 'row-i' }, h('span', { class: 'ic', html: ICON.note }), h('div', { class: 'txt notes' }, linkify(ev.notes))) : null,
     h('div', { class: 'row-i' }, h('i', { class: 'dot sm', style: { background: calById(ev.calId)?.backgroundColor || c } }), h('div', { class: 'txt' }, calName(cal) || ev.calId)),
@@ -145,7 +146,9 @@ export function openEditor(ctx, { ev = null, draft = null, duplicateOf = null } 
   const colorRow = h('div', { class: 'swatches' });
 
   let multiDay = null;
+  const syncTravelLater = () => queueMicrotask(() => { try { syncTravel(); } catch { /* jeszcze nie utworzone */ } });
   function renderTime() {
+    syncTravelLater();
     timeCard.replaceChildren();
     timeCard.append(h('div', { class: 'row' }, h('label', { for: 'f-allday' }, 'All day'), sw(dr.allDay, (v) => {
       if (v) { dr.startDay = D.dayOf(dr.startMs); dr.endDay = Math.max(dr.startDay, D.dayOf(dr.endMs - 1)); }
@@ -224,13 +227,19 @@ export function openEditor(ctx, { ev = null, draft = null, duplicateOf = null } 
   const calOpts = isNew || !inst ? writableCals() : writableCals().filter((c) => c.id === dr.calId);
   const calSel = h('select', { id: 'f-cal', disabled: inst, onchange: (e) => { dr.calId = e.target.value; renderColors(); renderRem(); dot.style.background = calById(dr.calId)?.backgroundColor; } }, calOpts.map((c) => h('option', { value: c.id, selected: c.id === dr.calId }, calName(c))));
   const dot = h('i', { class: 'dot sm', style: { background: calById(dr.calId)?.backgroundColor || '#888' } });
+  // czas dojazdu: blok przed wydarzeniem na siatce (tylko wydarzenia z godziną)
+  const TRAVEL = [0, 5, 10, 15, 20, 30, 45, 60, 90, 120];
+  const travelSel = h('select', { id: 'f-travel', onchange: (e) => { dr.travel = +e.target.value; } },
+    TRAVEL.map((m) => h('option', { value: m, selected: (dr.travel || 0) === m }, m ? (m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`) : 'None')));
+  const travelRow = h('div', { class: 'row travel-row' }, h('label', { for: 'f-travel' }, 'Travel time'), travelSel);
+  const syncTravel = () => { travelRow.hidden = !!dr.allDay; };
   const loc = h('input', { type: 'text', id: 'f-loc', placeholder: 'Location', value: dr.location, autocomplete: 'off', oninput: (e) => { dr.location = e.target.value; } });
   const notes = notesField({ id: 'f-notes', placeholder: 'Notes', rows: 4 }, dr.notes, (v) => { dr.notes = v; });
 
   const body = h('div', { class: 'editor' },
     h('div', { class: 'card' }, h('div', { class: 'row tl ev-tl' }, emo.el, title)),
     timeCard, repCard,
-    h('div', { class: 'card' }, h('div', { class: 'row' }, h('label', { for: 'f-cal' }, 'Calendar'), h('div', { class: 'inl' }, dot, calSel)), h('div', { class: 'row' }, h('span', { class: 'ic', html: ICON.pin }), loc)),
+    h('div', { class: 'card' }, h('div', { class: 'row' }, h('label', { for: 'f-cal' }, 'Calendar'), h('div', { class: 'inl' }, dot, calSel)), h('div', { class: 'row' }, h('span', { class: 'ic', html: ICON.pin }), loc), travelRow),
     remCard,
     h('div', { class: 'card' }, h('div', { class: 'row col' }, h('label', {}, 'Color'), colorRow)),
     h('div', { class: 'card' }, notes),

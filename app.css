@@ -624,3 +624,8 @@ a.lnk, .notes a, .notes-view a { color: var(--blue); text-decoration: underline;
 .row input[type=date], .row input[type=datetime-local], .row input[type=time] { text-align: center; }
 .row input[type=date]::-webkit-date-and-time-value, .row input[type=datetime-local]::-webkit-date-and-time-value, .row input[type=time]::-webkit-date-and-time-value { text-align: center; }
 .week .chip, .week .chip.task { border-left-width: 0; } /* bez czarnej kreski przy zadaniach w tygodniu */
+
+/* czas dojazdu przed wydarzeniem */
+.travel-blk { position: absolute; z-index: 1; border-radius: 4px; pointer-events: none; overflow: hidden; border-left: 3px dotted var(--c);
+  background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--c) 18%, transparent) 0 5px, transparent 5px 10px); }
+.travel-blk span { position: absolute; left: 6px; bottom: 2px; font-size: 0.7059rem; font-weight: 600; color: var(--t2); white-space: nowrap; }
