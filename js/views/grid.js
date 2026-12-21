@@ -1,8 +1,8 @@
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261221142155';
-import { eventImageUrl, imageUrlNow } from '../api.js?v=20261221142155';
-import { S, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261221142155';
-import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261221142155';
+import * as D from '../dates.js?v=20261221143509';
+import { eventImageUrl, imageUrlNow } from '../api.js?v=20261221143509';
+import { S, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261221143509';
+import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261221143509';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -152,9 +152,26 @@ export function createGrid(ctx, mode, anchor) {
     for (const it of list) { let l = lanes.findIndex((r) => r.every((o) => o.to <= it.from || o.from >= it.to)); if (l < 0) { l = lanes.length; lanes.push([]); } lanes[l].push(it); it.lane = l; }
     allday.classList.toggle('empty', list.length === 0);
     if (list.length) {
-      allday.append(h('div', { class: 'gutter ad-label' }, mode === 'day' ? 'all day' : 'all day'));
+      // zwijanie jak w Google: zwinięte pokazuje 3 wiersze, nadmiar jako „+N” w czwartym pod każdym dniem; wysokość tylko tyle, ile trzeba w widocznych dniach (jak w Fantastical)
+      const LIMIT = 3;
+      let open = false; try { open = localStorage.getItem('kal.adOpen') === '1'; } catch { /* brak pamięci */ }
+      const inVis = (it) => it.to > LO && it.from <= HI;
+      const rows = Math.max(1, ...list.filter(inVis).map((it) => it.lane + 1));
+      const over = rows > LIMIT;
+      const shown = !over || open ? rows : LIMIT;
+      allday.classList.toggle('ad-open', over && open);
+      const tog = over ? h('button', { class: 'ad-tog' + (open ? ' up' : ''), type: 'button', 'aria-label': open ? 'Show fewer' : 'Show all', onclick: (e) => { e.stopPropagation(); try { localStorage.setItem('kal.adOpen', open ? '0' : '1'); } catch { /* brak pamięci */ } paint(); } },
+        h('span', { html: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5l6 6 6-6"/></svg>' })) : null;
+      allday.append(h('div', { class: 'gutter ad-label' }, 'all day', tog));
       const wrap = h('div', { class: 'ad-grid', style: { gridTemplateColumns: `repeat(${nd}, minmax(0, 1fr))` } });
+      if (shown < rows) {
+        for (let i = 0; i < nd; i++) {
+          const hid = list.filter((it) => it.lane >= shown && it.from <= i && it.to > i).length;
+          if (hid) wrap.append(h('button', { class: 'ad-more', type: 'button', style: { gridColumn: `${i + 1} / ${i + 2}`, gridRow: String(shown + 1) }, onclick: (e) => { e.stopPropagation(); try { localStorage.setItem('kal.adOpen', '1'); } catch { /* brak pamięci */ } paint(); } }, `+${hid}`));
+        }
+      }
       for (const it of list) {
+        if (it.lane >= shown) continue;
         const c = chip(it.ev, days[it.from]);
         c.style.gridColumn = `${it.from + 1} / ${it.to + 1}`; c.style.gridRow = String(it.lane + 1);
         if (!it.ev.task && days[it.from] > it.ev.s) c.classList.add('cl');
