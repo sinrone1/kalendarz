@@ -747,3 +747,4 @@ a.lnk, .notes a, .notes-view a { color: var(--blue); text-decoration: underline;
 :root[data-skin="pink"] .seg button.on { background: #fffafc; }
 :root[data-skin="pink"] .cell.sel { background: rgba(224, 96, 154, .08); }
 :root[data-skin="pink"] .col.today { background: rgba(224, 96, 154, .05); }
+.row[hidden] { display: none !important; }
