@@ -1,13 +1,13 @@
 // Arkusze zadań: edytor zadania (z podzadaniami), szybkie dodawanie, edycja projektu.
-import * as D from './dates.js?v=20261221124558';
-import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton } from './ui.js?v=20261221124558';
-import { timeBtn } from './timepick.js?v=20261221124558';
-import { S, saveSettings } from './store.js?v=20261221124558';
-import { describeRule } from './rrule.js?v=20261221124558';
+import * as D from './dates.js?v=20261221125627';
+import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker } from './ui.js?v=20261221125627';
+import { timeBtn } from './timepick.js?v=20261221125627';
+import { S, saveSettings } from './store.js?v=20261221125627';
+import { describeRule } from './rrule.js?v=20261221125627';
 import {
   T, listById, taskById, childrenOf, topLevel, createTask, updateTask, deleteTask, toggleDone, changeList, setParent, createList, renameList, deleteList,
   setListInCalendar, setListColor, PALETTE, cleanTag, parseTaskText, listColor, UNDO_MS, openCount, isArchived, activeLists,
-} from './tasks.js?v=20261221124558';
+} from './tasks.js?v=20261221125627';
 
 export function swatches(current, onPick, { allowDefault = true, idp = 'sw' } = {}) {
   const box = h('div', { class: 'swatches', id: idp });
@@ -37,8 +37,8 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
   const isNew = !task;
   const sel = S.settings.tasksList;
   const dr = task
-    ? { title: task.title, notes: task.notes, listId: task.listId, parentId: task.parent, due: task.due, time: task.time, end: task.end ?? null, color: task.color ?? null, p: task.p, tags: [...task.tags], rep: task.rep, done: task.done }
-    : { title: '', notes: '', listId: listId || (listById(sel) ? sel : (activeLists()[0] || T.lists[0]).id), parentId, due: sel === 'today' && !preset ? D.today() : null, time: null, end: null, color: null, p: 0, tags: [], rep: null, done: false, ...(preset || {}) };
+    ? { title: task.title, notes: task.notes, listId: task.listId, parentId: task.parent, due: task.due, time: task.time, end: task.end ?? null, color: task.color ?? null, grad: task.grad ?? null, p: task.p, tags: [...task.tags], rep: task.rep, done: task.done }
+    : { title: '', notes: '', listId: listId || (listById(sel) ? sel : (activeLists()[0] || T.lists[0]).id), parentId, due: sel === 'today' && !preset ? D.today() : null, time: null, end: null, color: null, grad: null, p: 0, tags: [], rep: null, done: false, ...(preset || {}) };
   if (!listById(dr.listId)) dr.listId = T.lists[0].id;
   const err = h('div', { class: 'form-err', role: 'alert' });
   const hasKids = !isNew && childrenOf(task).length > 0;
@@ -115,6 +115,7 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
     h('div', { class: 'card' }, notes),
     projCard, dueCard,
     h('div', { class: 'card' }, h('div', { class: 'row col-row' }, h('label', {}, 'Priority'), prio), h('div', { class: 'row' }, h('label', { for: 'tf-tags' }, 'Tags'), tags), h('div', { class: 'row col-row' }, h('label', {}, 'Color'), colorPick)),
+    gradientPicker(dr.color && dr.grad ? `${dr.color.slice(1)}-${dr.grad}` : null, (g) => { if (g) { const [a, b, d] = g.split('-'); dr.color = '#' + a; dr.grad = `${b}-${d}`; } else dr.grad = null; }, 'tf-grad'),
     subCard, err,
     !isNew ? h('button', { class: 'btn danger wide', id: 'tf-del', onclick: () => { const undo = deleteTask(task); s.close(); toast('Task deleted', { action: { label: 'Undo', fn: () => undo() }, ms: UNDO_MS }); } }, h('span', { html: ICON.trash }), 'Delete task') : null);
 
@@ -125,9 +126,9 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
     const tg = parseTags(tags.value);
     const time = dr.due != null ? dr.time : null, end = time != null ? dr.end : null, rep = dr.due != null ? dr.rep : null;
     try {
-      if (isNew) createTask({ listId: dr.listId, title: t, notes: dr.notes, due: dr.due, time, end, color: dr.color, p: dr.p, tags: tg, rep, parent: dr.parentId, done: dr.done });
+      if (isNew) createTask({ listId: dr.listId, title: t, notes: dr.notes, due: dr.due, time, end, color: dr.color, grad: dr.grad, p: dr.p, tags: tg, rep, parent: dr.parentId, done: dr.done });
       else {
-        updateTask(task, { title: t, notes: dr.notes, due: dr.due, time, end, color: dr.color, p: dr.p, tags: tg, rep, done: dr.done });
+        updateTask(task, { title: t, notes: dr.notes, due: dr.due, time, end, color: dr.color, grad: dr.grad, p: dr.p, tags: tg, rep, done: dr.done });
         if (dr.listId !== task.listId) { if (!task.parent) { const nt = changeList(task, dr.listId); if (S.settings.tasksList === task.listId) void nt; } }
         else if ((dr.parentId || null) !== (task.parent || null)) setParent(task, dr.parentId);
       }

@@ -1,8 +1,8 @@
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261221124558';
-import { eventImageUrl, imageUrlNow } from '../api.js?v=20261221124558';
-import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js?v=20261221124558';
-import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261221124558';
+import * as D from '../dates.js?v=20261221125627';
+import { eventImageUrl, imageUrlNow } from '../api.js?v=20261221125627';
+import { S, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261221125627';
+import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261221125627';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -118,6 +118,8 @@ export function createGrid(ctx, mode, anchor) {
     height >= 62 * TS && ev.location ? h('div', { class: 'm loc' }, ev.location) : null,
     null); // bez uchwytu do rozciągania: długość zmienia się w edytorze
     void time;
+    const gr = gradOf(ev);
+    if (gr) { node.classList.add('has-grad', gr.light ? 'g-light' : 'g-dark'); node.style.background = gr.css; }
     if (ev.bgImage) { // obraz tła: od razu z pamięci, inaczej dociągany w tle
       node.classList.add('has-img');
       const put = (u) => { if (u) node.style.backgroundImage = `linear-gradient(rgba(0,0,0,.28), rgba(0,0,0,.5)), url("${u}")`; };
@@ -131,7 +133,8 @@ export function createGrid(ctx, mode, anchor) {
     const span = ev.e - ev.s;
     const idx = day - ev.s + 1;
     void span; void idx; // licznik „n/N” zbędny: wielodniowe wydarzenia są jednym paskiem przez kolumny
-    return h('button', { class: `chip ${ev.task ? 'task' : ''} ${ev.done ? 'done' : ''}`, style: { '--c': c, '--bg': bgTint(c, 0.34), '--fg': fgTint(c, 0.7) }, dataset: { key: ev.key }, onclick: () => ctx.openEvent(ev) },
+    const gr = gradOf(ev);
+    return h('button', { class: `chip ${ev.task ? 'task' : ''} ${ev.done ? 'done' : ''} ${gr ? 'has-grad ' + (gr.light ? 'g-light' : 'g-dark') : ''}`, style: { '--c': c, '--bg': bgTint(c, 0.34), '--fg': fgTint(c, 0.7), ...(gr ? { background: gr.css } : {}) }, dataset: { key: ev.key }, onclick: () => ctx.openEvent(ev) },
       h('span', { class: 'ct' }, (ev.prefix || '') + (ev.title || '(No title)')));
   }
 

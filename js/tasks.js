@@ -1,12 +1,12 @@
 // Zadania: Google Tasks (listy = projekty, podzadania, termin jako sama data) + pola, których Google nie ma
 // (priorytet, godzina, tagi, powtarzanie), zapisywane w stopce notatki zadania: "[kal: p3 t17:30 #dom r:FREQ=WEEKLY]".
 // Zmiany działają offline: są zapisywane lokalnie od razu i wysyłane w kolejności, gdy wróci łączność.
-import * as D from './dates.js?v=20261221124558';
-import { api, ApiError } from './api.js?v=20261221124558';
-import * as db from './db.js?v=20261221124558';
-import { S, emit, bus, uid, syncAll, saveSettings } from './store.js?v=20261221124558';
-import { parseQuick } from './parser.js?v=20261221124558';
-import { parseRule, expandDays } from './rrule.js?v=20261221124558';
+import * as D from './dates.js?v=20261221125627';
+import { api, ApiError } from './api.js?v=20261221125627';
+import * as db from './db.js?v=20261221125627';
+import { S, emit, bus, uid, syncAll, saveSettings } from './store.js?v=20261221125627';
+import { parseQuick } from './parser.js?v=20261221125627';
+import { parseRule, expandDays } from './rrule.js?v=20261221125627';
 
 export const T = { lists: [], tasks: [], queue: [], status: 'idle', syncing: false, lastSync: 0, loaded: false, message: '' };
 export const SEP = '\u0001';
@@ -19,7 +19,7 @@ const FOOT = /(?:\n{1,2}|^)\[kal:([^\]]*)\]\s*$/;
 export function parseNotes(raw) {
   const text = String(raw || '');
   const m = FOOT.exec(text);
-  const ex = { p: 0, time: null, end: null, color: null, tags: [], rep: null };
+  const ex = { p: 0, time: null, end: null, color: null, grad: null, tags: [], rep: null };
   if (!m) return { notes: text, ...ex };
   for (const tok of m[1].trim().split(/\s+/)) {
     if (/^p[1-3]$/.test(tok)) ex.p = +tok[1];
@@ -28,6 +28,7 @@ export function parseNotes(raw) {
       ex.time = mins(a); if (b) ex.end = mins(b);
     }
     else if (/^c:[0-9a-fA-F]{6}$/.test(tok)) ex.color = '#' + tok.slice(2).toLowerCase();
+    else if (/^g:[0-9a-fA-F]{6}-\d{1,3}$/.test(tok)) ex.grad = tok.slice(2).toLowerCase();
     else if (tok.startsWith('#') && tok.length > 1) ex.tags.push(tok.slice(1));
     else if (tok.startsWith('r:') && tok.length > 2) ex.rep = 'RRULE:' + tok.slice(2);
   }
@@ -39,6 +40,7 @@ export function composeNotes(notes, ex) {
   if (ex.p) parts.push('p' + ex.p);
   if (ex.time != null) parts.push('t' + D.fmtTime(ex.time) + (ex.end != null && ex.end > ex.time ? '-' + D.fmtTime(ex.end) : ''));
   if (ex.color) parts.push('c:' + String(ex.color).replace('#', '').toLowerCase());
+  if (ex.color && ex.grad) parts.push('g:' + ex.grad);
   for (const t of ex.tags || []) parts.push('#' + t);
   if (ex.rep) parts.push('r:' + ex.rep.replace(/^RRULE:/i, ''));
   const base = String(notes || '').replace(/\s+$/, '');
@@ -53,7 +55,7 @@ export function normTask(raw, listId) {
   const due = raw.due ? D.dayFromIso(raw.due) : null;
   return {
     key: listId + SEP + raw.id, id: raw.id, listId, raw, title: raw.title || '', notes: x.notes, done: raw.status === 'completed',
-    due, parent: raw.parent || null, position: raw.position || '', p: x.p, time: x.time, end: x.end, color: x.color, tags: x.tags, rep: x.rep,
+    due, parent: raw.parent || null, position: raw.position || '', p: x.p, time: x.time, end: x.end, color: x.color, grad: x.grad, tags: x.tags, rep: x.rep,
     completed: raw.completed ? Date.parse(raw.completed) : null, updated: raw.updated ? Date.parse(raw.updated) : 0,
   };
 }
@@ -139,7 +141,7 @@ export function rebuildEvents() {
       if (t.due == null || hidden.has(t.listId) || !listById(t.listId) || isArchived(t.listId)) continue;
       const ev = {
         key: 'task' + SEP + t.key, id: t.id, calId: 'tasks:' + t.listId, raw: {}, allDay: true, title: t.title, location: '', notes: '', colorId: null, recurringId: null,
-        status: 'confirmed', meet: null, s: t.due, e: t.due + 1, startDay: t.due, endDay: t.due, declined: false, task: t, done: t.done, color: t.color || listColor(t.listId),
+        status: 'confirmed', meet: null, s: t.due, e: t.due + 1, startDay: t.due, endDay: t.due, declined: false, task: t, done: t.done, color: t.color || listColor(t.listId), grad: t.color && t.grad ? `${t.color.slice(1)}-${t.grad}` : null,
         prefix: t.done ? '✓ ' : '○ ',
       };
       if (t.time == null) { evs.push(ev); continue; }
@@ -257,7 +259,7 @@ export function syncTasks({ force = false } = {}) {
 
 // ---- operacje na zadaniach (od razu lokalnie, potem w kolejce) -----------------------------------------------------------------------------
 function rawFrom(t, ex) { // surowy obiekt zadania w formacie Google, z uwzględnieniem stopki
-  const raw = { ...t.raw, id: t.id, title: t.title, status: t.done ? 'completed' : 'needsAction', notes: composeNotes(t.notes, ex || { p: t.p, time: t.time, end: t.end, color: t.color, tags: t.tags, rep: t.rep }) };
+  const raw = { ...t.raw, id: t.id, title: t.title, status: t.done ? 'completed' : 'needsAction', notes: composeNotes(t.notes, ex || { p: t.p, time: t.time, end: t.end, color: t.color, grad: t.grad, tags: t.tags, rep: t.rep }) };
   if (!raw.notes) delete raw.notes;
   if (t.due != null) raw.due = dueIso(t.due); else delete raw.due;
   if (t.parent) raw.parent = t.parent; else delete raw.parent;
@@ -267,12 +269,12 @@ function lastSiblingId(listId, parent) {
   const sib = T.tasks.filter((x) => x.listId === listId && (x.parent || null) === (parent || null)).sort(bySibling);
   return sib.length ? sib[sib.length - 1].id : null;
 }
-export function createTask({ listId, title, notes = '', due = null, time = null, end = null, color = null, p = 0, tags = [], rep = null, parent = null, done = false }) {
+export function createTask({ listId, title, notes = '', due = null, time = null, end = null, color = null, grad = null, p = 0, tags = [], rep = null, parent = null, done = false }) {
   const list = listById(listId) || T.lists[0];
   if (!list) throw new Error('Add a project (task list) first.');
   const par = parent ? taskById(list.id, parent) : null;
   if (par && par.parent) throw new Error('A subtask cannot have its own subtasks.');
-  const ex = { p, time, end, color, tags, rep };
+  const ex = { p, time, end, color, grad, tags, rep };
   const tmp = 'tmp_' + uid().slice(0, 12);
   const prev = lastSiblingId(list.id, par?.id);
   const raw = { id: tmp, title: title || '', status: done ? 'completed' : 'needsAction', updated: new Date().toISOString(), position: '99999999999999999999' };
@@ -288,14 +290,14 @@ export function createTask({ listId, title, notes = '', due = null, time = null,
 }
 // changes: title, notes, due (dzień|null), time, p, tags, rep, done
 export function updateTask(t, ch) {
-  const ex = { p: 'p' in ch ? ch.p : t.p, time: 'time' in ch ? ch.time : t.time, end: 'end' in ch ? ch.end : t.end, color: 'color' in ch ? ch.color : t.color, tags: 'tags' in ch ? ch.tags : t.tags, rep: 'rep' in ch ? ch.rep : t.rep };
+  const ex = { p: 'p' in ch ? ch.p : t.p, time: 'time' in ch ? ch.time : t.time, end: 'end' in ch ? ch.end : t.end, color: 'color' in ch ? ch.color : t.color, grad: 'grad' in ch ? ch.grad : t.grad, tags: 'tags' in ch ? ch.tags : t.tags, rep: 'rep' in ch ? ch.rep : t.rep };
   const was = { done: t.done, due: t.due, time: t.time, rep: t.rep };
   if ('title' in ch) t.title = ch.title;
   if ('notes' in ch) t.notes = ch.notes;
   if ('due' in ch) t.due = ch.due;
   if ('done' in ch) t.done = !!ch.done;
   if (ex.time == null || ex.end == null || ex.end <= ex.time) ex.end = null;
-  Object.assign(t, { p: ex.p, time: ex.time, end: ex.end, color: ex.color, tags: ex.tags, rep: ex.rep });
+  Object.assign(t, { p: ex.p, time: ex.time, end: ex.end, color: ex.color, grad: ex.grad, tags: ex.tags, rep: ex.rep });
   const raw = rawFrom(t, ex);
   if (t.done) raw.completed = t.raw.completed || new Date().toISOString(); else delete raw.completed;
   t.raw = raw; t.completed = raw.completed ? Date.parse(raw.completed) : null;

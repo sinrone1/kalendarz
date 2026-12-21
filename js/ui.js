@@ -225,7 +225,7 @@ export function emojiButton(initial, onChange) {
     const s = sheet({ title: 'Emoji', tall: true, cls: 'emoji-sheet', body: h('div', {}, h('div', { class: 'emo-top' }, search, cats), list),
       left: { label: 'Cancel', onClick: (a) => a.close() }, right: cur ? { label: 'Remove', onClick: (a) => { set(''); a.close(); }, attrs: { id: 'emo-remove' } } : null });
     let groups;
-    try { groups = (await import('./emoji-data.js?v=20261221124558')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
+    try { groups = (await import('./emoji-data.js?v=20261221125627')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
     catch { list.replaceChildren(h('div', { class: 'muted emo-loading' }, 'Could not load emoji. Check the connection.')); return; }
     const sections = [];
     const renderAll = () => {
@@ -252,4 +252,33 @@ export function emojiButton(initial, onChange) {
   });
   paint();
   return { el: btn, get: () => cur };
+}
+
+// ---- gradient dwukolorowy: przełącznik, kolor początkowy i końcowy, kierunek, podgląd ----
+export const GRAD_COLORS = ['#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#00c7be', '#30b0c7', '#007aff', '#5856d6', '#af52de', '#ff2d55', '#a2845e', '#1c1c1e', '#8e8e93', '#ffffff'];
+export function gradientPicker(initial, onChange, idp = 'grad') {
+  const [ia, ib, id] = initial ? initial.split('-') : ['007aff', 'af52de', '135'];
+  let on = !!initial, A = '#' + ia, B = '#' + ib, deg = +id || 135;
+  const emit = () => onChange(on ? `${A.slice(1)}-${B.slice(1)}-${deg}` : null);
+  const prev = h('div', { class: 'grad-prev' });
+  const rowOf = (label, get, set, key) => {
+    const box = h('div', { class: 'grad-sw', id: `${idp}-${key}` });
+    const own = h('input', { type: 'color', class: 'grad-own', 'aria-label': `${label}: custom color`, oninput: (e) => { set(e.target.value.toLowerCase()); paint(); emit(); } });
+    const draw = () => { own.value = get(); box.replaceChildren(...GRAD_COLORS.map((c) => h('button', { type: 'button', class: `swatch ${get() === c ? 'on' : ''}`, 'data-color': c, 'aria-label': c, style: { background: c }, onclick: () => { set(c); paint(); emit(); }, ...(get() === c ? { html: ICON.check } : {}) })),
+      h('label', { class: `swatch own ${GRAD_COLORS.includes(get()) ? '' : 'on'}`, style: GRAD_COLORS.includes(get()) ? {} : { background: get() }, 'aria-label': 'Custom color' }, own, GRAD_COLORS.includes(get()) ? '+' : '')); };
+    return { el: h('div', { class: 'row col grad-row' }, h('label', {}, label), box), draw };
+  };
+  const ra = rowOf('From', () => A, (c) => { A = c; }, 'a'), rb = rowOf('To', () => B, (c) => { B = c; }, 'b');
+  const DIRS = [[180, '↓'], [135, '↘'], [90, '→'], [45, '↗']];
+  const dirs = h('div', { class: 'seg grad-dir' });
+  const toggle = h('label', { class: 'switch' }, h('input', { type: 'checkbox', id: `${idp}-on`, checked: on, onchange: (e) => { on = e.target.checked; paint(); emit(); } }), h('i'));
+  const body = h('div', { class: 'grad-body' }, prev, ra.el, rb.el, h('div', { class: 'row' }, h('label', {}, 'Direction'), dirs));
+  function paint() {
+    body.hidden = !on;
+    prev.style.background = `linear-gradient(${deg}deg, ${A}, ${B})`;
+    ra.draw(); rb.draw();
+    dirs.replaceChildren(...DIRS.map(([d, l]) => h('button', { type: 'button', class: deg === d ? 'on' : '', 'aria-label': `Direction ${d}`, onclick: () => { deg = d; paint(); emit(); } }, l)));
+  }
+  paint();
+  return h('div', { class: 'card grad-card' }, h('div', { class: 'row' }, h('label', { for: `${idp}-on` }, 'Gradient'), toggle), body);
 }

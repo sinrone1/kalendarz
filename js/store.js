@@ -1,8 +1,8 @@
 // Stan aplikacji, cache, synchronizacja dwukierunkowa z Google Calendar, kolejka zmian offline.
-import * as D from './dates.js?v=20261221124558';
-import { api, ApiError } from './api.js?v=20261221124558';
-import * as db from './db.js?v=20261221124558';
-import { parseRule, buildRule, countBefore, untilString, untilFromMs } from './rrule.js?v=20261221124558';
+import * as D from './dates.js?v=20261221125627';
+import { api, ApiError } from './api.js?v=20261221125627';
+import * as db from './db.js?v=20261221125627';
+import { parseRule, buildRule, countBefore, untilString, untilFromMs } from './rrule.js?v=20261221125627';
 
 export const KEY_SEP = '\u0001';
 export const S = {
@@ -51,6 +51,7 @@ export function norm(raw, calId) {
     key: keyOf(calId, raw.id), id: raw.id, calId, raw, allDay,
     title: raw.summary || '', location: raw.location || '', notes: raw.description || '',
     travel: Math.max(0, parseInt(raw.extendedProperties?.private?.travelMin || '0', 10) || 0), // czas dojazdu (min), zapisany w prywatnych właściwościach wydarzenia
+    grad: /^[0-9a-f]{6}-[0-9a-f]{6}-\d{1,3}$/.test(raw.extendedProperties?.private?.grad || '') ? raw.extendedProperties.private.grad : null, // gradient dwukolorowy
     bgImage: raw.extendedProperties?.private?.bgImage || null, // obraz tła (plik w ukrytym folderze aplikacji na Dysku)
     colorId: raw.colorId || null, recurringId: raw.recurringEventId || null, status: raw.status || 'confirmed',
     meet: raw.hangoutLink || raw.conferenceData?.entryPoints?.find((e) => e.entryPointType === 'video')?.uri || null,
@@ -66,7 +67,15 @@ export const calName = (c) => (c ? c.summaryOverride || c.summary : '');
 export const isWritable = (c) => !!c && (c.accessRole === 'owner' || c.accessRole === 'writer');
 export const writableCals = () => S.calendars.filter(isWritable);
 export const canEdit = (ev) => !!ev.task || isWritable(calById(ev.calId)) && !ev.raw.locked;
+// gradient: "aaaaaa-bbbbbb-kąt" -> { a, b, deg, css, light }
+export function gradOf(ev) {
+  const g = ev?.grad; if (!g) return null;
+  const [a, b, d] = g.split('-'); const A = '#' + a, B = '#' + b, deg = +d || 135;
+  const lum = (hx) => { const n = parseInt(hx, 16); const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  return { a: A, b: B, deg, css: `linear-gradient(${deg}deg, ${A}, ${B})`, light: (lum(a) + lum(b)) / 2 > 0.45 };
+}
 export function evColor(ev) {
+  if (ev.grad) return '#' + ev.grad.slice(0, 6);
   if (ev.task) return ev.color;
   if (ev.colorId && S.colors.event[ev.colorId]) return S.colors.event[ev.colorId].background;
   return calById(ev.calId)?.backgroundColor || '#4f8cff';
@@ -300,7 +309,7 @@ export function draftFromEvent(ev) {
   const r = ev.raw.reminders;
   const rem = !r || r.useDefault ? { mode: 'default', list: [] } : { mode: (r.overrides || []).length ? 'custom' : 'none', list: (r.overrides || []).map((x) => x.minutes) };
   return {
-    id: ev.id, calId: ev.calId, title: ev.title, allDay: ev.allDay, location: ev.location, notes: ev.notes, colorId: ev.colorId, travel: ev.travel || 0, bgImage: ev.bgImage || null,
+    id: ev.id, calId: ev.calId, title: ev.title, allDay: ev.allDay, location: ev.location, notes: ev.notes, colorId: ev.colorId, travel: ev.travel || 0, bgImage: ev.bgImage || null, grad: ev.grad || null,
     startMs: ev.allDay ? D.msAt(ev.s, 9 * 60) : ev.s, endMs: ev.allDay ? D.msAt(ev.s, 10 * 60) : ev.e,
     startDay: ev.startDay, endDay: ev.allDay ? ev.endDay : ev.startDay, reminders: rem, rrule: null, rruleChanged: false,
   };
@@ -310,7 +319,7 @@ export function newDraft({ day, startMin, endMin, allDay = false, calId } = {}) 
   const d = day ?? D.today();
   const sm = startMin ?? 9 * 60;
   return {
-    id: null, calId: cal?.id || null, title: '', allDay, location: '', notes: '', colorId: null, travel: 0, bgImage: null,
+    id: null, calId: cal?.id || null, title: '', allDay, location: '', notes: '', colorId: null, travel: 0, bgImage: null, grad: null,
     startMs: D.msAt(d, sm), endMs: D.msAt(d, endMin ?? sm + 60), startDay: d, endDay: d,
     reminders: { mode: 'default', list: [] }, rrule: null, rruleChanged: false,
   };
@@ -318,7 +327,7 @@ export function newDraft({ day, startMin, endMin, allDay = false, calId } = {}) 
 export function toBody(dr, { instance = false } = {}) {
   const b = {
     summary: dr.title || null, location: dr.location || null, description: dr.notes || null, colorId: dr.colorId || null,
-    extendedProperties: { private: { travelMin: String(dr.allDay ? 0 : (dr.travel || 0)), bgImage: dr.bgImage || '' } },
+    extendedProperties: { private: { travelMin: String(dr.allDay ? 0 : (dr.travel || 0)), bgImage: dr.bgImage || '', grad: dr.grad || '' } },
   };
   if (dr.allDay) {
     b.start = { date: D.isoDate(dr.startDay), dateTime: null, timeZone: null };

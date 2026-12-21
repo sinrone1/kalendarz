@@ -648,3 +648,16 @@ a.lnk, .notes a, .notes-view a { color: var(--blue); text-decoration: underline;
 .img-card .pill-btn { border: 0; background: var(--s3); color: var(--blue); font-weight: 600; min-height: 44px; border-radius: 12px; }
 .img-card .pill-btn.danger { color: var(--red); }
 .ev.has-img, .ev.has-img .t, .ev.has-img .m, .ev.has-img .tm, .ev.has-img .tmr { color: #fff !important; }
+
+/* gradient dwukolorowy na wydarzeniach i zadaniach */
+.ev.has-grad, .chip.has-grad { box-shadow: none !important; border-left: 0; }
+.ev.has-grad.g-dark, .ev.has-grad.g-dark *, .chip.has-grad.g-dark, .chip.has-grad.g-dark * { color: #fff !important; }
+.ev.has-grad.g-dark .t, .chip.has-grad.g-dark .ct { text-shadow: 0 1px 2px rgba(0, 0, 0, .3); }
+.ev.has-grad.g-light, .ev.has-grad.g-light *, .chip.has-grad.g-light, .chip.has-grad.g-light * { color: #1c1c1e !important; }
+.grad-card .grad-prev { height: 56px; border-radius: 12px; margin: 4px 16px 6px; }
+.grad-card .grad-sw { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.grad-card .swatch.own { position: relative; overflow: hidden; display: grid; place-items: center; font-size: 1.1rem; color: var(--t2); background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); }
+.grad-card .swatch.own input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; }
+.grad-card .swatch[data-color="#ffffff"] { box-shadow: inset 0 0 0 1px var(--sep); }
+.grad-card .grad-dir { display: flex; gap: 6px; } .grad-card .grad-dir button { min-width: 44px; height: 36px; border-radius: 10px; border: 0; background: var(--s3); font-size: 1.1rem; color: var(--t1); }
+.grad-card .grad-dir button.on { background: var(--blue); color: #fff; }
