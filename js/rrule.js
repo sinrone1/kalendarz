@@ -1,5 +1,5 @@
 // Minimalny RRULE: parsowanie, składanie, opis po polsku, rozwijanie (do testów mocka i liczenia COUNT).
-import { dow, dayOf, dayFromYmd, ymd, MONTHS_GEN, RR_DAYS, WD_ACC, msAt } from './dates.js?v=20261221125627';
+import { dow, dayOf, dayFromYmd, ymd, MONTHS_GEN, RR_DAYS, WD_ACC, msAt } from './dates.js?v=20261221130125';
 
 export function parseRule(str) {
   const s = String(str || '').replace(/^RRULE:/i, '');

@@ -1,18 +1,18 @@
 // Start aplikacji, nawigacja (widoki, daty, gesty przesunięcia), synchronizacja w tle.
-import * as D from './dates.js?v=20261221125627';
-import { api } from './api.js?v=20261221125627';
-import { S, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, flush, ensureRange } from './store.js?v=20261221125627';
-import { h, $, $$, ICON, bindPointer, lock, toast, rgba, applyTheme } from './ui.js?v=20261221125627';
-import { createGrid } from './views/grid.js?v=20261221125627';
-import { createMonth } from './views/month.js?v=20261221125627';
-import { createAgenda } from './views/agenda.js?v=20261221125627';
-import { createTasksView } from './views/tasks.js?v=20261221125627';
-import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261221125627';
-import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261221125627';
-import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261221125627';
-import { openSearch, openCalendars, openSettings } from './panels.js?v=20261221125627';
-import { initNotify, bodyText } from './notify.js?v=20261221125627';
-import { newDraft } from './store.js?v=20261221125627';
+import * as D from './dates.js?v=20261221130125';
+import { api } from './api.js?v=20261221130125';
+import { S, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, flush, ensureRange } from './store.js?v=20261221130125';
+import { h, $, $$, ICON, bindPointer, lock, toast, rgba, applyTheme } from './ui.js?v=20261221130125';
+import { createGrid } from './views/grid.js?v=20261221130125';
+import { createMonth } from './views/month.js?v=20261221130125';
+import { createAgenda } from './views/agenda.js?v=20261221130125';
+import { createTasksView } from './views/tasks.js?v=20261221130125';
+import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261221130125';
+import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261221130125';
+import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261221130125';
+import { openSearch, openCalendars, openSettings } from './panels.js?v=20261221130125';
+import { initNotify, bodyText } from './notify.js?v=20261221130125';
+import { newDraft } from './store.js?v=20261221130125';
 
 const host = $('#view'), strip = $('#strip'), titleText = $('#titleText'), subtitle = $('#subtitle'), statusChip = $('#status');
 const st = { view: 'day', cursor: D.today(), inst: null, busy: false };
@@ -223,7 +223,19 @@ bindPointer(host, (() => {
 $('#search-btn').addEventListener('click', () => openSearch(ctx));
 $('#cals-btn').addEventListener('click', () => openCalendars(ctx));
 $('#settings-btn').addEventListener('click', () => openSettings(ctx));
-$('#fab').addEventListener('click', () => (st.view === 'tasks' ? openTaskQuickAdd(ctx) : openQuickAdd(ctx, { day: st.cursor })));
+// przycisk +: menu z dwiema akcjami (New event / New task); bez zadań od razu nowe wydarzenie
+const fab = $('#fab');
+let fabMenu = null;
+function closeFab() { if (!fabMenu) return; const m = fabMenu; fabMenu = null; fab.classList.remove('open'); m.classList.add('out'); setTimeout(() => m.remove(), 200); }
+function fabAction(kind) { closeFab(); if (kind === 'task') openTaskQuickAdd(ctx); else openQuickAdd(ctx, { day: st.view === 'tasks' ? D.today() : st.cursor }); }
+fab.addEventListener('click', () => {
+  if (fabMenu) { closeFab(); return; }
+  if (!tasksEnabled()) { fabAction('event'); return; }
+  const item = (kind, label, icon) => h('button', { type: 'button', class: 'fab-item', id: `fab-${kind}`, onclick: (e) => { e.stopPropagation(); fabAction(kind); } }, h('span', {}, label), h('i', { html: icon }));
+  const first = st.view === 'tasks' ? [item('task', 'New task', ICON.check), item('event', 'New event', ICON.cals)] : [item('event', 'New event', ICON.cals), item('task', 'New task', ICON.check)];
+  fabMenu = h('div', { class: 'fab-menu' }, h('div', { class: 'fab-scrim', onclick: closeFab }), h('div', { class: 'fab-items' }, ...first.reverse()));
+  document.body.append(fabMenu); fab.classList.add('open');
+});
 titleText.addEventListener('click', () => { if (st.view !== 'tasks') goToday(); }); // stays in the current view, no pop-up calendar
 for (const b of $$('#tabs button')) b.addEventListener('click', () => setView(b.dataset.view));
 window.addEventListener('kal:textsize', () => { if (['day', 'days3', 'week'].includes(st.view)) ctx.rebuild(); });

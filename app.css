@@ -661,3 +661,16 @@ a.lnk, .notes a, .notes-view a { color: var(--blue); text-decoration: underline;
 .grad-card .swatch[data-color="#ffffff"] { box-shadow: inset 0 0 0 1px var(--sep); }
 .grad-card .grad-dir { display: flex; gap: 6px; } .grad-card .grad-dir button { min-width: 44px; height: 36px; border-radius: 10px; border: 0; background: var(--s3); font-size: 1.1rem; color: var(--t1); }
 .grad-card .grad-dir button.on { background: var(--blue); color: #fff; }
+
+/* menu przycisku +: New event / New task nad przyciskiem */
+#fab { z-index: 41; } #fab svg { transition: transform .25s cubic-bezier(.3, 1.4, .5, 1); } #fab.open svg { transform: rotate(45deg); }
+.fab-menu { position: fixed; inset: 0; z-index: 40; }
+.fab-scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, .18); animation: kal-fade .2s ease; }
+.fab-items { position: absolute; right: 16px; bottom: calc(68px + var(--sab) + 68px); display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.fab-item { display: flex; align-items: center; gap: 10px; border: 0; background: var(--s1, #fff); color: var(--t1); font-size: 1rem; font-weight: 600; padding: 0 8px 0 18px; height: 52px; border-radius: 26px; box-shadow: 0 6px 20px rgba(0, 0, 0, .18); animation: kal-fab-in .28s cubic-bezier(.2, 1.3, .4, 1) both; }
+.fab-item:nth-child(2) { animation-delay: .04s; }
+.fab-item i { width: 38px; height: 38px; border-radius: 50%; background: var(--blue); color: #fff; display: grid; place-items: center; } .fab-item i svg { width: 20px; height: 20px; }
+.fab-item:active { transform: scale(.96); }
+.fab-menu.out .fab-item, .fab-menu.out .fab-scrim { animation: kal-fade .2s ease reverse forwards; }
+@keyframes kal-fab-in { from { opacity: 0; transform: translateY(14px) scale(.9); } to { opacity: 1; transform: none; } }
+.fab-item { background: var(--bg); }
