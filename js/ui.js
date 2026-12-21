@@ -225,7 +225,7 @@ export function emojiButton(initial, onChange) {
     const s = sheet({ title: 'Emoji', tall: true, cls: 'emoji-sheet', body: h('div', {}, h('div', { class: 'emo-top' }, search, cats), list),
       left: { label: 'Cancel', onClick: (a) => a.close() }, right: cur ? { label: 'Remove', onClick: (a) => { set(''); a.close(); }, attrs: { id: 'emo-remove' } } : null });
     let groups;
-    try { groups = (await import('./emoji-data.js?v=20261221134400')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
+    try { groups = (await import('./emoji-data.js?v=20261221134812')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
     catch { list.replaceChildren(h('div', { class: 'muted emo-loading' }, 'Could not load emoji. Check the connection.')); return; }
     const sections = [];
     const renderAll = () => {
@@ -283,26 +283,36 @@ export function gradientPicker(initial, onChange, idp = 'grad') {
   return h('div', { class: 'card grad-card' }, h('div', { class: 'row' }, h('label', { for: `${idp}-on` }, 'Gradient'), toggle), body);
 }
 
-// ---- mały wybuch konfetti z punktu (odznaczenie zadania) ----
+// ---- konfetti przy odznaczeniu: kreski i zygzaki wystrzelone w górę, z grawitacją i powolnym zanikaniem ----
 export function confetti(from) {
   try {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const r = from.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const r = from.getBoundingClientRect(), x0 = r.left + r.width / 2, y0 = r.top + r.height / 2;
     const cols = ['#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#00c7be', '#007aff', '#af52de', '#ff2d55'];
-    const box = h('div', { class: 'confetti', style: { left: `${x}px`, top: `${y}px` } });
-    document.body.append(box);
-    const n = 18;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + Math.random() * 0.5, d = 26 + Math.random() * 30;
-      const p = h('i', { style: { background: cols[i % cols.length], borderRadius: i % 3 ? '2px' : '50%' } });
-      box.append(p);
-      p.animate([
-        { transform: 'translate(-50%, -50%) scale(.6) rotate(0deg)', opacity: 1 },
-        { transform: `translate(calc(-50% + ${Math.cos(a) * d}px), calc(-50% + ${Math.sin(a) * d - 6}px)) scale(1) rotate(${(Math.random() * 2 - 1) * 240}deg)`, opacity: 1, offset: 0.55 },
-        { transform: `translate(calc(-50% + ${Math.cos(a) * d * 1.15}px), calc(-50% + ${Math.sin(a) * d + 18}px)) scale(.8) rotate(${(Math.random() * 2 - 1) * 360}deg)`, opacity: 0 },
-      ], { duration: 700 + Math.random() * 250, easing: 'cubic-bezier(.2, .7, .3, 1)', fill: 'forwards' });
-    }
-    setTimeout(() => box.remove(), 1100);
+    const shape = (i, c) => {
+      const k = i % 3;
+      if (k === 0) return `<svg width="4" height="14" viewBox="0 0 4 14"><rect width="3" height="14" rx="1.5" fill="${c}"/></svg>`; // kreska
+      if (k === 1) return `<svg width="16" height="8" viewBox="0 0 16 8"><polyline points="1,6 4,2 7,6 10,2 13,6 15,3" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`; // zygzak
+      return `<svg width="14" height="8" viewBox="0 0 14 8"><path d="M1 5 Q4 0 7 4 T13 3" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round"/></svg>`; // falka
+    };
+    const box = h('div', { class: 'confetti' }); document.body.append(box);
+    const parts = Array.from({ length: 22 }, (_, i) => {
+      const ang = -Math.PI / 2 + (Math.random() - 0.5) * 1.1, sp = 300 + Math.random() * 260;
+      const el = h('i', { html: shape(i, cols[i % cols.length]) }); box.append(el);
+      return { el, x: x0, y: y0, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, rot: Math.random() * 360, vr: (Math.random() - 0.5) * 720, sway: Math.random() * Math.PI * 2 };
+    });
+    const T = 1.9, G = 720, t0 = performance.now(); let last = t0;
+    const step = (now) => {
+      const dt = Math.min(0.05, (now - last) / 1000), t = (now - t0) / 1000; last = now;
+      for (const p of parts) {
+        p.vy += G * dt; p.vx *= 1 - 1.6 * dt; p.vy *= 1 - 0.9 * dt;
+        p.x += (p.vx + Math.sin(t * 6 + p.sway) * 18) * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+        const op = t < T * 0.45 ? 1 : Math.max(0, 1 - (t - T * 0.45) / (T * 0.55)); // łagodne zanikanie
+        p.el.style.transform = `translate(${p.x}px, ${p.y}px) rotate(${p.rot}deg)`; p.el.style.opacity = op.toFixed(3);
+      }
+      if (t < T) requestAnimationFrame(step); else box.remove();
+    };
+    requestAnimationFrame(step);
     if (navigator.vibrate) navigator.vibrate(12);
   } catch { /* */ }
 }

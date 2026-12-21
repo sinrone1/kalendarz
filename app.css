@@ -685,7 +685,9 @@ a.lnk, .notes a, .notes-view a { color: var(--blue); text-decoration: underline;
 .ev, .chip, .week .ev, .week .chip, .travel-blk, .ag-day ~ .pill, .cell .pill { border-radius: 5px; }
 .err-line { color: var(--red); font-size: 0.8235rem; font-weight: 500; overflow-wrap: anywhere; }
 /* konfetti przy odznaczeniu zadania */
-.confetti { position: fixed; z-index: 90; width: 0; height: 0; pointer-events: none; }
-.confetti i { position: absolute; left: 0; top: 0; width: 7px; height: 7px; }
+
 .t-row .t-title { width: fit-content; max-width: 100%; } /* przekreślenie tylko pod tekstem */
-.confetti i { width: 8px; height: 8px; }
+
+
+.confetti { position: fixed; inset: 0; z-index: 90; pointer-events: none; overflow: hidden; }
+.confetti i { position: absolute; left: 0; top: 0; margin: -4px 0 0 -7px; will-change: transform, opacity; } .confetti svg { display: block; }
