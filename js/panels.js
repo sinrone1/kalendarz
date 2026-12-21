@@ -1,11 +1,11 @@
 // Panele: wyszukiwarka, kalendarze, ustawienia.
-import * as D from './dates.js?v=20261221134812';
-import { S, calById, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261221134812';
-import { h, sheet, toast, ICON, $, applyTheme } from './ui.js?v=20261221134812';
-import { support, requestPermission } from './notify.js?v=20261221134812';
-import * as db from './db.js?v=20261221134812';
-import { searchTasks, syncEverything, tasksEnabled, T, listById } from './tasks.js?v=20261221134812';
-import { dueLabel } from './tasksheets.js?v=20261221134812';
+import * as D from './dates.js?v=20261221135735';
+import { S, calById, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261221135735';
+import { h, sheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent } from './ui.js?v=20261221135735';
+import { support, requestPermission } from './notify.js?v=20261221135735';
+import * as db from './db.js?v=20261221135735';
+import { searchTasks, syncEverything, tasksEnabled, T, listById } from './tasks.js?v=20261221135735';
+import { dueLabel } from './tasksheets.js?v=20261221135735';
 
 // ---- wyszukiwarka ---------------------------------------------------------------------------------------
 export function openSearch(ctx) {
@@ -115,6 +115,7 @@ export function openSettings(ctx) {
     h('div', { class: 'card' },
       h('div', { class: 'row' }, h('label', { for: 'set-cal' }, 'Default calendar'), sel('set-cal', writableCals().map((c) => [c.id, calName(c)]), S.settings.defaultCal, async (v) => { S.settings.defaultCal = v; await saveSettings(); })),
       h('div', { class: 'row' }, h('label', { for: 'set-rem' }, 'Default reminder'), sel('set-rem', [['cal', 'From calendar'], ['none', 'None'], [5, '5 min'], [10, '10 min'], [15, '15 min'], [30, '30 min'], [60, '1 hour'], [1440, '1 day']], rem, async (v) => { S.settings.defaultReminder = v === 'cal' || v === 'none' ? v : +v; await saveSettings(); })),
+      h('div', { class: 'row col' }, h('label', {}, 'Accent color'), h('div', { class: 'swatches accents', id: 'set-accent' }, ACCENTS.map(([c, n]) => h('button', { type: 'button', class: `sw ${(S.settings.accent || '#007aff') === c ? 'on' : ''}`, 'aria-label': n, 'aria-pressed': String((S.settings.accent || '#007aff') === c), style: { background: c }, ...((S.settings.accent || '#007aff') === c ? { html: ICON.check } : {}), onclick: (e) => { const me = e.currentTarget; S.settings.accent = c; applyAccent(c); saveSettings(); const box = me.parentNode; for (const b of box.children) { const on = b === me; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.innerHTML = on ? ICON.check : ''; } } })))),
       h('div', { class: 'row' }, h('label', { for: 'set-theme' }, 'Theme'), sel('set-theme', [['light', 'Light'], ['dark', 'Dark']], S.settings.theme || 'light', async (v) => { S.settings.theme = v; applyTheme(v); await saveSettings(); ctx.rebuild(); })),
       h('div', { class: 'row' }, h('label', { for: 'set-daystart' }, 'Day starts'), sel('set-daystart', [[0,'00:00'],[1,'01:00'],[2,'02:00'],[3,'03:00'],[4,'04:00'],[5,'05:00'],[6,'06:00'],[7,'07:00'],[8,'08:00'],[9,'09:00'],[10,'10:00'],[11,'11:00'],[12,'12:00']], S.settings.dayStart ?? 0, async (v) => { S.settings.dayStart = +v; await saveSettings(); ctx.rebuild(); })),
       h('div', { class: 'row' }, h('label', { for: 'set-dayend' }, 'Day ends'), sel('set-dayend', [[13,'13:00'],[14,'14:00'],[15,'15:00'],[16,'16:00'],[17,'17:00'],[18,'18:00'],[19,'19:00'],[20,'20:00'],[21,'21:00'],[22,'22:00'],[23,'23:00'],[24,'00:00']], S.settings.dayEnd ?? 24, async (v) => { S.settings.dayEnd = +v; await saveSettings(); ctx.rebuild(); })),
