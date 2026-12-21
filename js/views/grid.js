@@ -1,12 +1,13 @@
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261221110405';
-import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js?v=20261221110405';
-import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261221110405';
+import * as D from '../dates.js?v=20261221110712';
+import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js?v=20261221110712';
+import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261221110712';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
 // Układ jak w Fantastical/Kalendarzu Apple: wydarzenia nachodzą na siebie (późniejsze leży wyżej, z lekkim wcięciem),
 // a obok siebie stają tylko te, które zaczynają się tak blisko, że ich teksty by się zakryły (różnica startu < textMin).
+export const travelLbl = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`);
 export function layoutCluster(items, textMin = 30) {
   const groups = [];
   for (const it of items) { // items posortowane po starcie
@@ -172,7 +173,7 @@ export function createGrid(ctx, mode, anchor) {
         if (seg.ev.travel && !seg.cont && !seg.ev.allDay) {
           const t0 = Math.max(0, seg.a - seg.ev.travel), th = (seg.a - t0) * ppm;
           if (th > 2) col.append(h('div', { class: 'travel-blk', style: { top: `${t0 * ppm}px`, height: `${th}px`, left: node.style.left, width: node.style.width, '--c': evColor(seg.ev) } },
-            th >= 16 ? h('span', {}, `🚗 Leave ${D.fmtTime(((seg.a - seg.ev.travel) % 1440 + 1440) % 1440)}`) : null));
+            th >= 16 ? h('span', {}, `🚗 ${travelLbl(seg.ev.travel)} · Leave ${D.fmtTime(((seg.a - seg.ev.travel) % 1440 + 1440) % 1440)}`) : null));
         }
         col.append(node);
       }
