@@ -681,3 +681,5 @@ a.lnk, .notes a, .notes-view a { color: var(--blue); text-decoration: underline;
 /* przycisk + i jego menu 10 px wyżej */
 #fab { bottom: calc(78px + var(--sab)); }
 .fab-items { bottom: calc(78px + var(--sab) + 68px); }
+/* zaokrąglenie pudełek wydarzeń i zadań: 5 px */
+.ev, .chip, .week .ev, .week .chip, .travel-blk, .ag-day ~ .pill, .cell .pill { border-radius: 5px; }

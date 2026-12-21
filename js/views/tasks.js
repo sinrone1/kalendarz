@@ -1,11 +1,11 @@
 // Widok „Zadania”: Dziś, Nadchodzące, Bez terminu oraz projekty (listy Google Tasks) z podzadaniami.
-import * as D from '../dates.js?v=20261221131307';
-import { S, saveSettings } from '../store.js?v=20261221131307';
-import { h, toast, ICON } from '../ui.js?v=20261221131307';
+import * as D from '../dates.js?v=20261221132213';
+import { S, saveSettings } from '../store.js?v=20261221132213';
+import { h, toast, ICON } from '../ui.js?v=20261221132213';
 import {
   T, listById, childrenOf, topLevel, toggleDone, bucketOf, sortFlat, listColor, openCount, syncTasks, tasksEnabled, isArchived, isPinned, setPinned, setArchived,
-} from '../tasks.js?v=20261221131307';
-import { openTaskEditor, openListSheet, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261221131307';
+} from '../tasks.js?v=20261221132213';
+import { openTaskEditor, openListSheet, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261221132213';
 
 export const SMART = [['today', 'Today'], ['upcoming', 'Upcoming'], ['none', 'No date'], ['projects', 'Projects'], ['completed', 'Done']];
 
