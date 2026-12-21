@@ -650,10 +650,10 @@ a.lnk, .notes a, .notes-view a { color: var(--blue); text-decoration: underline;
 .ev.has-img, .ev.has-img .t, .ev.has-img .m, .ev.has-img .tm, .ev.has-img .tmr { color: #fff !important; }
 
 /* gradient dwukolorowy na wydarzeniach i zadaniach */
-.ev.has-grad, .chip.has-grad { box-shadow: inset 3px 0 0 rgba(0, 0, 0, .2) !important; }
-.week .ev.has-grad, .week .chip.has-grad { box-shadow: inset 2px 0 0 rgba(0, 0, 0, .2) !important; }
-.ev.has-grad.stacked { box-shadow: inset 3px 0 0 rgba(0, 0, 0, .2), 0 1px 5px rgba(0, 0, 0, .2) !important; }
-.week .ev.has-grad.stacked { box-shadow: inset 2px 0 0 rgba(0, 0, 0, .2), 0 1px 4px rgba(0, 0, 0, .2) !important; }
+.ev.has-grad, .chip.has-grad { box-shadow: inset 3px 0 0 var(--gbar, rgba(0, 0, 0, .2)) !important; }
+.week .ev.has-grad, .week .chip.has-grad { box-shadow: inset 2px 0 0 var(--gbar, rgba(0, 0, 0, .2)) !important; }
+.ev.has-grad.stacked { box-shadow: inset 3px 0 0 var(--gbar, rgba(0, 0, 0, .2)), 0 1px 5px rgba(0, 0, 0, .2) !important; }
+.week .ev.has-grad.stacked { box-shadow: inset 2px 0 0 var(--gbar, rgba(0, 0, 0, .2)), 0 1px 4px rgba(0, 0, 0, .2) !important; }
 .ev.has-grad.g-dark, .ev.has-grad.g-dark *, .chip.has-grad.g-dark, .chip.has-grad.g-dark * { color: #fff !important; }
 .ev.has-grad.g-dark .t, .chip.has-grad.g-dark .ct { text-shadow: 0 1px 2px rgba(0, 0, 0, .3); }
 .ev.has-grad.g-light, .ev.has-grad.g-light *, .chip.has-grad.g-light, .chip.has-grad.g-light * { color: #1c1c1e !important; }

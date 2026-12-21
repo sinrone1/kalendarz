@@ -1,8 +1,8 @@
 // Stan aplikacji, cache, synchronizacja dwukierunkowa z Google Calendar, kolejka zmian offline.
-import * as D from './dates.js?v=20261221140746';
-import { api, ApiError } from './api.js?v=20261221140746';
-import * as db from './db.js?v=20261221140746';
-import { parseRule, buildRule, countBefore, untilString, untilFromMs } from './rrule.js?v=20261221140746';
+import * as D from './dates.js?v=20261221140952';
+import { api, ApiError } from './api.js?v=20261221140952';
+import * as db from './db.js?v=20261221140952';
+import { parseRule, buildRule, countBefore, untilString, untilFromMs } from './rrule.js?v=20261221140952';
 
 export const KEY_SEP = '\u0001';
 export const S = {
@@ -72,7 +72,9 @@ export function gradOf(ev) {
   const g = ev?.grad; if (!g) return null;
   const [a, b, d] = g.split('-'); const A = '#' + a, B = '#' + b, deg = +d || 135;
   const lum = (hx) => { const n = parseInt(hx, 16); const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
-  return { a: A, b: B, deg, css: `linear-gradient(${deg}deg, ${A}, ${B})`, light: (lum(a) + lum(b)) / 2 > 0.45 };
+  return { a: A, b: B, deg, css: `linear-gradient(${deg}deg, ${A}, ${B})`, light: (lum(a) + lum(b)) / 2 > 0.45,
+    // belka po lewej leży na pierwszym kolorze: na ciemnym biała, na jasnym czarna, zawsze 20%
+    bar: lum(a) < 0.18 ? 'rgba(255, 255, 255, .2)' : 'rgba(0, 0, 0, .2)' };
 }
 export function evColor(ev) {
   if (ev.grad) return '#' + ev.grad.slice(0, 6);
