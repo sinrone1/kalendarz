@@ -678,3 +678,6 @@ a.lnk, .notes a, .notes-view a { color: var(--blue); text-decoration: underline;
 /* przycisk +: zawsze nad paskami i siatką, z miękkim cieniem jak nachodzące wydarzenia */
 #fab { z-index: 45; box-shadow: 0 4px 14px rgba(0, 0, 0, .22), 0 1px 4px rgba(0, 0, 0, .12); touch-action: manipulation; }
 #fab::after { content: ''; position: absolute; inset: -10px; border-radius: 50%; } /* większy obszar dotyku */
+/* przycisk + i jego menu 10 px wyżej */
+#fab { bottom: calc(78px + var(--sab)); }
+.fab-items { bottom: calc(78px + var(--sab) + 68px); }
