@@ -145,16 +145,22 @@ export function hexToRgb(hex) {
 export const rgba = (hex, a) => { const [r, g, b] = hexToRgb(hex); return `rgba(${r},${g},${b},${a})`; };
 export const isLight = () => document.documentElement.dataset.theme === 'light';
 export function applyTheme(t) {
-  // auto: jak ustawienie systemu (Light/Dark w iOS)
+  // auto: jak ustawienie systemu (Light/Dark w iOS); pink: jasny motyw w pastelowym różu
   const th = t === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t === 'dark' ? 'dark' : 'light';
-  document.documentElement.dataset.theme = th;
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', th === 'light' ? '#ffffff' : '#000000');
+  const root = document.documentElement;
+  root.dataset.theme = th;
+  if (t === 'pink') root.dataset.skin = 'pink'; else delete root.dataset.skin;
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'pink' ? '#fff4f8' : th === 'light' ? '#ffffff' : '#000000');
   document.querySelector('meta[name=color-scheme]')?.setAttribute('content', th);
+  applyAccent(accentNow);
 }
 // kolor akcentu aplikacji (domyślnie niebieski iOS)
-export const ACCENTS = [['#007aff', 'Blue'], ['#5856d6', 'Indigo'], ['#af52de', 'Purple'], ['#ff2d55', 'Pink'], ['#ff3b30', 'Red'], ['#ff9500', 'Orange'], ['#34c759', 'Green'], ['#00c7be', 'Teal'], ['#8e8e93', 'Graphite']];
+export const ACCENTS = [['#007aff', 'Blue'], ['#5856d6', 'Indigo'], ['#af52de', 'Purple'], ['#e0609a', 'Rose'], ['#ff2d55', 'Pink'], ['#ff3b30', 'Red'], ['#ff9500', 'Orange'], ['#34c759', 'Green'], ['#00c7be', 'Teal'], ['#8e8e93', 'Graphite']];
+let accentNow = null;
 export function applyAccent(c) {
-  const v = /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#007aff';
+  accentNow = c;
+  // bez własnego wyboru: niebieski, a w motywie różowym różowy akcent
+  const v = /^#[0-9a-f]{6}$/i.test(c || '') ? c : document.documentElement.dataset.skin === 'pink' ? '#e0609a' : '#007aff';
   document.documentElement.style.setProperty('--blue', v);
   document.documentElement.style.setProperty('--accent', v);
 }
@@ -233,7 +239,7 @@ export function emojiButton(initial, onChange) {
     const s = sheet({ title: 'Emoji', tall: true, cls: 'emoji-sheet', body: h('div', {}, h('div', { class: 'emo-top' }, search, cats), list),
       left: { label: 'Cancel', onClick: (a) => a.close() }, right: cur ? { label: 'Remove', onClick: (a) => { set(''); a.close(); }, attrs: { id: 'emo-remove' } } : null });
     let groups;
-    try { groups = (await import('./emoji-data.js?v=20261221151056')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
+    try { groups = (await import('./emoji-data.js?v=20261221151447')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
     catch { list.replaceChildren(h('div', { class: 'muted emo-loading' }, 'Could not load emoji. Check the connection.')); return; }
     const sections = [];
     const renderAll = () => {

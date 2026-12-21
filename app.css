@@ -736,3 +736,14 @@ a.lnk, .notes a, .notes-view a { color: var(--blue); text-decoration: underline;
 /* zwinięty pasek całodniowy przewija się palcem */
 .allday { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .allday .ad-label { position: sticky; top: 0; }
+/* motyw Pastel Pink: jasny, tła i linie w pastelowym różu */
+:root[data-skin="pink"] {
+  --bg: #fff4f8; --s1: #ffe6ef; --s2: #fffafc; --s3: #fbd0e0;
+  --sep: rgba(176, 72, 118, .28); --sep2: rgba(176, 72, 118, .15);
+  --t1: #3b1d2a; --t2: rgba(110, 50, 78, .66); --t3: rgba(110, 50, 78, .36);
+  --gridline: rgba(190, 90, 135, .26); --topline: rgba(170, 60, 110, .24);
+}
+:root[data-skin="pink"] #tabs { background: rgba(255, 238, 245, .94); }
+:root[data-skin="pink"] .seg button.on { background: #fffafc; }
+:root[data-skin="pink"] .cell.sel { background: rgba(224, 96, 154, .08); }
+:root[data-skin="pink"] .col.today { background: rgba(224, 96, 154, .05); }
