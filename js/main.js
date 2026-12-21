@@ -1,19 +1,19 @@
-import { sound, setSoundOn } from './sound.js?v=20261221202450';
+import { sound, setSoundOn } from './sound.js?v=20261221202801';
 // Start aplikacji, nawigacja (widoki, daty, gesty przesunięcia), synchronizacja w tle.
-import * as D from './dates.js?v=20261221202450';
-import { api } from './api.js?v=20261221202450';
-import { S, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, flush, ensureRange } from './store.js?v=20261221202450';
-import { h, $, $$, ICON, bindPointer, lock, toast, rgba, applyTheme, applyAccent } from './ui.js?v=20261221202450';
-import { createGrid } from './views/grid.js?v=20261221202450';
-import { createMonth } from './views/month.js?v=20261221202450';
-import { createAgenda } from './views/agenda.js?v=20261221202450';
-import { createTasksView } from './views/tasks.js?v=20261221202450';
-import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261221202450';
-import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261221202450';
-import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261221202450';
-import { openSearch, openCalendars, openSettings } from './panels.js?v=20261221202450';
-import { initNotify, bodyText } from './notify.js?v=20261221202450';
-import { newDraft } from './store.js?v=20261221202450';
+import * as D from './dates.js?v=20261221202801';
+import { api } from './api.js?v=20261221202801';
+import { S, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, flush, ensureRange } from './store.js?v=20261221202801';
+import { h, $, $$, ICON, bindPointer, lock, toast, rgba, applyTheme, applyAccent } from './ui.js?v=20261221202801';
+import { createGrid } from './views/grid.js?v=20261221202801';
+import { createMonth } from './views/month.js?v=20261221202801';
+import { createAgenda } from './views/agenda.js?v=20261221202801';
+import { createTasksView } from './views/tasks.js?v=20261221202801';
+import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261221202801';
+import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261221202801';
+import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261221202801';
+import { openSearch, openCalendars, openSettings } from './panels.js?v=20261221202801';
+import { initNotify, bodyText } from './notify.js?v=20261221202801';
+import { newDraft } from './store.js?v=20261221202801';
 
 const host = $('#view'), strip = $('#strip'), titleText = $('#titleText'), subtitle = $('#subtitle'), statusChip = $('#status');
 const st = { view: 'day', cursor: D.today(), inst: null, busy: false };
@@ -208,7 +208,7 @@ bindPointer(host, (() => {
       if (commit && Math.sign(dx) === -dir) {
         cur.el.style.transform = `translateX(${-dir * W()}px)`; nb.el.style.transform = 'translateX(0)';
         st.cursor = stepOf(st.view, st.cursor, dir); st.inst = nb;
-        setTimeout(() => { cur.destroy(); cur.el.remove(); nb.el.classList.remove('anim', 'swiping'); nb.el.style.transform = ''; updateChrome(); nb.paint(); }, 610); sound('tick');
+        setTimeout(() => { cur.destroy(); cur.el.remove(); nb.el.classList.remove('anim', 'swiping'); nb.el.style.transform = ''; updateChrome(); nb.paint(); }, 610);
         updateChrome();
       } else {
         cur.el.style.transform = 'translateX(0)'; nb.el.style.transform = `translateX(${dir * W()}px)`;

@@ -1,9 +1,9 @@
-import { sound } from '../sound.js?v=20261221202450';
+import { sound } from '../sound.js?v=20261221202801';
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261221202450';
-import { eventImageUrl, imageUrlNow } from '../api.js?v=20261221202450';
-import { S, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261221202450';
-import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261221202450';
+import * as D from '../dates.js?v=20261221202801';
+import { eventImageUrl, imageUrlNow } from '../api.js?v=20261221202801';
+import { S, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261221202801';
+import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261221202801';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -504,7 +504,6 @@ export function createGrid(ctx, mode, anchor) {
     colW: () => (stripEls[0] ? stripEls[0].parentElement.clientWidth / 3 : 0),
     settle(dir) { // dir: 1 = następny dzień, -1 = poprzedni, 0 = wróć
       const w = stripEls[0] ? stripEls[0].parentElement.clientWidth / 3 : 0;
-      if (dir) sound('tick');
       for (const e of stripEls) { e.style.transition = 'transform .5s cubic-bezier(.2,.8,.2,1)'; e.style.transform = `translateX(calc(-20% - ${dir * w}px))`; }
       const t0 = performance.now(); const loop = () => { pinTitles(); if (performance.now() - t0 < 540) requestAnimationFrame(loop); }; requestAnimationFrame(loop);
       return new Promise((res) => setTimeout(res, 515));
