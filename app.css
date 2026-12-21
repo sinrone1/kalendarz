@@ -629,3 +629,7 @@ a.lnk, .notes a, .notes-view a { color: var(--blue); text-decoration: underline;
 .travel-blk { position: absolute; z-index: 1; border-radius: 4px; pointer-events: none; overflow: hidden; border-left: 3px dotted var(--c);
   background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--c) 18%, transparent) 0 5px, transparent 5px 10px); }
 .travel-blk span { position: absolute; left: 6px; bottom: 2px; font-size: 0.7059rem; font-weight: 600; color: var(--t2); white-space: nowrap; }
+
+/* edytory wydarzeń i zadań na pełnym ekranie: zamykane tylko przez Cancel / Save */
+.sheet.full { top: 0; height: 100%; max-height: none; border-radius: 0; padding-top: env(safe-area-inset-top); }
+.sheet.full .grab { display: none; }

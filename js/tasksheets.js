@@ -1,13 +1,13 @@
 // Arkusze zadań: edytor zadania (z podzadaniami), szybkie dodawanie, edycja projektu.
-import * as D from './dates.js?v=20261221100308';
-import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton } from './ui.js?v=20261221100308';
-import { timeBtn } from './timepick.js?v=20261221100308';
-import { S, saveSettings } from './store.js?v=20261221100308';
-import { describeRule } from './rrule.js?v=20261221100308';
+import * as D from './dates.js?v=20261221101709';
+import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton } from './ui.js?v=20261221101709';
+import { timeBtn } from './timepick.js?v=20261221101709';
+import { S, saveSettings } from './store.js?v=20261221101709';
+import { describeRule } from './rrule.js?v=20261221101709';
 import {
   T, listById, taskById, childrenOf, topLevel, createTask, updateTask, deleteTask, toggleDone, changeList, setParent, createList, renameList, deleteList,
   setListInCalendar, setListColor, PALETTE, cleanTag, parseTaskText, listColor, UNDO_MS, openCount, isArchived, activeLists,
-} from './tasks.js?v=20261221100308';
+} from './tasks.js?v=20261221101709';
 
 export function swatches(current, onPick, { allowDefault = true, idp = 'sw' } = {}) {
   const box = h('div', { class: 'swatches', id: idp });
@@ -135,7 +135,7 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
     s.close();
     toast(isNew ? `Task added: ${t}` : 'Task saved');
   }
-  const s = sheet({ title: isNew ? 'New task' : 'Task', body, tall: true, cls: 'editor-sheet', left: { label: 'Cancel', onClick: (a) => a.close(), attrs: { id: 'tf-cancel' } }, right: { label: isNew ? 'Add' : 'Save', onClick: save, attrs: { id: 'tf-save' } } });
+  const s = sheet({ title: isNew ? 'New task' : 'Task', body, tall: true, modal: true, cls: 'editor-sheet', left: { label: 'Cancel', onClick: (a) => a.close(), attrs: { id: 'tf-cancel' } }, right: { label: isNew ? 'Add' : 'Save', onClick: save, attrs: { id: 'tf-save' } } });
   renderProj(); renderDue(); renderSubs();
   if (isNew) setTimeout(() => title.focus(), 320);
   return s;

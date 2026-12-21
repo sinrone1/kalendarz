@@ -54,14 +54,15 @@ export const ICON = {
 
 let zTop = 100;
 const overlays = () => document.getElementById('overlays');
-export function sheet({ title = '', body, left, right, onClose, tall = false, cls = '' }) {
+export function sheet({ title = '', body, left, right, onClose, tall = false, cls = '', modal = false }) {
+  // modal: pełny ekran, zamyka się tylko przyciskami w nagłówku (bez tapnięcia obok i bez przeciągania w dół)
   const root = h('div', { class: 'sheet-root', style: `z-index:${++zTop}` });
   const backdrop = h('div', { class: 'backdrop' });
   const leftEl = left ? h('button', { class: 'sheet-btn', onclick: () => left.onClick(api), ...(left.attrs || {}) }, left.label) : h('span', { class: 'sheet-btn ghost' });
   const rightEl = right ? h('button', { class: 'sheet-btn strong', onclick: () => right.onClick(api), ...(right.attrs || {}) }, right.label) : h('span', { class: 'sheet-btn ghost' });
   const head = h('div', { class: 'sheet-head' }, h('div', { class: 'grab' }), leftEl, h('h3', {}, title), rightEl);
   const bodyEl = h('div', { class: 'sheet-body' }, body);
-  const el = h('div', { class: `sheet ${tall ? 'tall' : ''} ${cls}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, head, bodyEl);
+  const el = h('div', { class: `sheet ${tall ? 'tall' : ''} ${modal ? 'full' : ''} ${cls}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, head, bodyEl);
   root.append(backdrop, el);
   let closed = false;
   const api = {
@@ -73,10 +74,10 @@ export function sheet({ title = '', body, left, right, onClose, tall = false, cl
     },
   };
   const openedAt = Date.now(); // ignoruje „ducha kliknięcia”: click po touchend, który otworzył arkusz
-  backdrop.addEventListener('click', () => { if (Date.now() - openedAt > 450) api.close('backdrop'); });
+  backdrop.addEventListener('click', () => { if (!modal && Date.now() - openedAt > 450) api.close('backdrop'); });
   // przeciągnięcie w dół zamyka arkusz
   let sy = null, dy = 0, st = 0;
-  head.addEventListener('touchstart', (e) => { sy = e.touches[0].clientY; dy = 0; st = Date.now(); el.style.transition = 'none'; }, { passive: true });
+  head.addEventListener('touchstart', (e) => { if (modal) return; sy = e.touches[0].clientY; dy = 0; st = Date.now(); el.style.transition = 'none'; }, { passive: true });
   head.addEventListener('touchmove', (e) => { if (sy == null) return; dy = Math.max(0, e.touches[0].clientY - sy); el.style.transform = `translateY(${dy}px)`; }, { passive: true });
   head.addEventListener('touchend', () => {
     if (sy == null) return; el.style.transition = '';
@@ -224,7 +225,7 @@ export function emojiButton(initial, onChange) {
     const s = sheet({ title: 'Emoji', tall: true, cls: 'emoji-sheet', body: h('div', {}, h('div', { class: 'emo-top' }, search, cats), list),
       left: { label: 'Cancel', onClick: (a) => a.close() }, right: cur ? { label: 'Remove', onClick: (a) => { set(''); a.close(); }, attrs: { id: 'emo-remove' } } : null });
     let groups;
-    try { groups = (await import('./emoji-data.js?v=20261221100308')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
+    try { groups = (await import('./emoji-data.js?v=20261221101709')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
     catch { list.replaceChildren(h('div', { class: 'muted emo-loading' }, 'Could not load emoji. Check the connection.')); return; }
     const sections = [];
     const renderAll = () => {
