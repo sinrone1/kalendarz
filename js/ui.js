@@ -225,7 +225,7 @@ export function emojiButton(initial, onChange) {
     const s = sheet({ title: 'Emoji', tall: true, cls: 'emoji-sheet', body: h('div', {}, h('div', { class: 'emo-top' }, search, cats), list),
       left: { label: 'Cancel', onClick: (a) => a.close() }, right: cur ? { label: 'Remove', onClick: (a) => { set(''); a.close(); }, attrs: { id: 'emo-remove' } } : null });
     let groups;
-    try { groups = (await import('./emoji-data.js?v=20261221133452')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
+    try { groups = (await import('./emoji-data.js?v=20261221134400')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
     catch { list.replaceChildren(h('div', { class: 'muted emo-loading' }, 'Could not load emoji. Check the connection.')); return; }
     const sections = [];
     const renderAll = () => {
@@ -281,4 +281,28 @@ export function gradientPicker(initial, onChange, idp = 'grad') {
   }
   paint();
   return h('div', { class: 'card grad-card' }, h('div', { class: 'row' }, h('label', { for: `${idp}-on` }, 'Gradient'), toggle), body);
+}
+
+// ---- mały wybuch konfetti z punktu (odznaczenie zadania) ----
+export function confetti(from) {
+  try {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const r = from.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const cols = ['#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#00c7be', '#007aff', '#af52de', '#ff2d55'];
+    const box = h('div', { class: 'confetti', style: { left: `${x}px`, top: `${y}px` } });
+    document.body.append(box);
+    const n = 18;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.5, d = 26 + Math.random() * 30;
+      const p = h('i', { style: { background: cols[i % cols.length], borderRadius: i % 3 ? '2px' : '50%' } });
+      box.append(p);
+      p.animate([
+        { transform: 'translate(-50%, -50%) scale(.6) rotate(0deg)', opacity: 1 },
+        { transform: `translate(calc(-50% + ${Math.cos(a) * d}px), calc(-50% + ${Math.sin(a) * d - 6}px)) scale(1) rotate(${(Math.random() * 2 - 1) * 240}deg)`, opacity: 1, offset: 0.55 },
+        { transform: `translate(calc(-50% + ${Math.cos(a) * d * 1.15}px), calc(-50% + ${Math.sin(a) * d + 18}px)) scale(.8) rotate(${(Math.random() * 2 - 1) * 360}deg)`, opacity: 0 },
+      ], { duration: 700 + Math.random() * 250, easing: 'cubic-bezier(.2, .7, .3, 1)', fill: 'forwards' });
+    }
+    setTimeout(() => box.remove(), 1100);
+    if (navigator.vibrate) navigator.vibrate(12);
+  } catch { /* */ }
 }

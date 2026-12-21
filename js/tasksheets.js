@@ -1,13 +1,13 @@
 // Arkusze zadań: edytor zadania (z podzadaniami), szybkie dodawanie, edycja projektu.
-import * as D from './dates.js?v=20261221133452';
-import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker } from './ui.js?v=20261221133452';
-import { timeBtn } from './timepick.js?v=20261221133452';
-import { S, saveSettings } from './store.js?v=20261221133452';
-import { describeRule } from './rrule.js?v=20261221133452';
+import * as D from './dates.js?v=20261221134400';
+import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti } from './ui.js?v=20261221134400';
+import { timeBtn } from './timepick.js?v=20261221134400';
+import { S, saveSettings } from './store.js?v=20261221134400';
+import { describeRule } from './rrule.js?v=20261221134400';
 import {
   T, listById, taskById, childrenOf, topLevel, createTask, updateTask, deleteTask, toggleDone, changeList, setParent, createList, renameList, deleteList,
   setListInCalendar, setListColor, PALETTE, cleanTag, parseTaskText, listColor, UNDO_MS, openCount, isArchived, activeLists,
-} from './tasks.js?v=20261221133452';
+} from './tasks.js?v=20261221134400';
 
 export function swatches(current, onPick, { allowDefault = true, idp = 'sw' } = {}) {
   const box = h('div', { class: 'swatches', id: idp });
@@ -45,7 +45,7 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
 
   const sp0 = splitEmoji(dr.title); dr.title = sp0.rest; const emo = emojiButton(sp0.emoji);
   const title = growTitle({ class: 'f-title', id: 'tf-title', placeholder: 'Task title', autocomplete: 'off', enterkeyhint: 'done', oninput: (e) => { dr.title = e.target.value; } }, dr.title);
-  const check = h('button', { type: 'button', class: `t-check big ${dr.done ? 'on' : ''}`, id: 'tf-done', 'aria-label': 'Done', 'aria-pressed': String(dr.done), onclick: () => { dr.done = !dr.done; check.classList.toggle('on', dr.done); check.setAttribute('aria-pressed', String(dr.done)); check.innerHTML = dr.done ? ICON.check : ''; } });
+  const check = h('button', { type: 'button', class: `t-check big ${dr.done ? 'on' : ''}`, id: 'tf-done', 'aria-label': 'Done', 'aria-pressed': String(dr.done), onclick: (e) => { dr.done = !dr.done; if (dr.done) confetti(e.currentTarget); check.classList.toggle('on', dr.done); check.setAttribute('aria-pressed', String(dr.done)); check.innerHTML = dr.done ? ICON.check : ''; } });
   check.innerHTML = dr.done ? ICON.check : '';
   const notes = notesField({ id: 'tf-notes', placeholder: 'Notes', rows: 3 }, dr.notes, (v) => { dr.notes = v; });
 
@@ -98,7 +98,7 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
     subCard.append(h('div', { class: 'row sub-h' }, h('label', {}, 'Subtasks')));
     for (const k of childrenOf(task)) {
       subCard.append(h('div', { class: `row subtask ${k.done ? 'done' : ''}`, dataset: { key: k.key } },
-        h('button', { type: 'button', class: `t-check ${k.done ? 'on' : ''}`, 'aria-label': 'Done', onclick: () => { toggleDone(k); renderSubs(); }, html: k.done ? ICON.check : '' }),
+        h('button', { type: 'button', class: `t-check ${k.done ? 'on' : ''}`, 'aria-label': 'Done', onclick: (e) => { if (!k.done) confetti(e.currentTarget); toggleDone(k); renderSubs(); }, html: k.done ? ICON.check : '' }),
         h('button', { type: 'button', class: 'sub-title', onclick: () => openTaskEditor(ctx, { task: k }) }, k.title || '(No title)')));
     }
     const add = h('input', { type: 'text', id: 'tf-newsub', placeholder: 'Add subtask', autocomplete: 'off', enterkeyhint: 'done', onkeydown: (e) => {
