@@ -144,13 +144,15 @@ export function hexToRgb(hex) {
 }
 export const rgba = (hex, a) => { const [r, g, b] = hexToRgb(hex); return `rgba(${r},${g},${b},${a})`; };
 export const isLight = () => document.documentElement.dataset.theme === 'light';
+// motywy-szablony: własne tło (CSS [data-skin]) i własny akcent
+export const SKINS = { pink: { accent: '#d4618f', bar: '#fff4f8' }, blue: { accent: '#4a82c3', bar: '#f3f8ff' } };
 export function applyTheme(t) {
   // auto: jak ustawienie systemu (Light/Dark w iOS); pink: jasny motyw w pastelowym różu
   const th = t === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t === 'dark' ? 'dark' : 'light';
   const root = document.documentElement;
   root.dataset.theme = th;
-  if (t === 'pink') root.dataset.skin = 'pink'; else delete root.dataset.skin;
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'pink' ? '#fff4f8' : th === 'light' ? '#ffffff' : '#000000');
+  if (SKINS[t]) root.dataset.skin = t; else delete root.dataset.skin;
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', SKINS[t] ? SKINS[t].bar : th === 'light' ? '#ffffff' : '#000000');
   document.querySelector('meta[name=color-scheme]')?.setAttribute('content', th);
   applyAccent(accentNow);
 }
@@ -161,7 +163,8 @@ export function applyAccent(c) {
   accentNow = c;
   // bez własnego wyboru: niebieski, a w motywie różowym różowy akcent
   // motyw-szablon (np. Pastel Pink) ma własny akcent i ignoruje wybór użytkownika
-  const v = document.documentElement.dataset.skin === 'pink' ? '#d4618f' : /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#007aff';
+  const sk = SKINS[document.documentElement.dataset.skin];
+  const v = sk ? sk.accent : /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#007aff';
   document.documentElement.style.setProperty('--blue', v);
   document.documentElement.style.setProperty('--accent', v);
 }
@@ -240,7 +243,7 @@ export function emojiButton(initial, onChange) {
     const s = sheet({ title: 'Emoji', tall: true, cls: 'emoji-sheet', body: h('div', {}, h('div', { class: 'emo-top' }, search, cats), list),
       left: { label: 'Cancel', onClick: (a) => a.close() }, right: cur ? { label: 'Remove', onClick: (a) => { set(''); a.close(); }, attrs: { id: 'emo-remove' } } : null });
     let groups;
-    try { groups = (await import('./emoji-data.js?v=20261221151914')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
+    try { groups = (await import('./emoji-data.js?v=20261221152152')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
     catch { list.replaceChildren(h('div', { class: 'muted emo-loading' }, 'Could not load emoji. Check the connection.')); return; }
     const sections = [];
     const renderAll = () => {
