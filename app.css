@@ -674,3 +674,7 @@ a.lnk, .notes a, .notes-view a { color: var(--blue); text-decoration: underline;
 .fab-menu.out .fab-item, .fab-menu.out .fab-scrim { animation: kal-fade .2s ease reverse forwards; }
 @keyframes kal-fab-in { from { opacity: 0; transform: translateY(14px) scale(.9); } to { opacity: 1; transform: none; } }
 .fab-item { background: var(--bg); }
+
+/* przycisk +: zawsze nad paskami i siatką, z miękkim cieniem jak nachodzące wydarzenia */
+#fab { z-index: 45; box-shadow: 0 4px 14px rgba(0, 0, 0, .22), 0 1px 4px rgba(0, 0, 0, .12); touch-action: manipulation; }
+#fab::after { content: ''; position: absolute; inset: -10px; border-radius: 50%; } /* większy obszar dotyku */

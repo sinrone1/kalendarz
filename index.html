@@ -10,10 +10,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Calendar">
 <meta name="format-detection" content="telephone=no">
-<link rel="manifest" href="manifest.json?v=20261221130125">
+<link rel="manifest" href="manifest.json?v=20261221131038">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="app.css?v=20261221130125">
+<link rel="stylesheet" href="app.css?v=20261221131038">
 <title>Calendar</title>
 </head>
 <body>
@@ -53,9 +53,27 @@
     <p id="login-setup" hidden class="setup">Google sign-in is not configured.</p>
   </div>
 </div>
-<script>window.KAL_BUILD = '20261221130125';</script>
-<script src="js/google-shim.js?v=20261221130125"></script>
-<script type="module" src="js/chrome.js?v=20261221130125"></script>
-<script type="module" src="js/main.js?v=20261221130125"></script>
+<script>window.KAL_BUILD = '20261221131038';</script>
+<script>
+// samoczynna aktualizacja: przy starcie i po każdym powrocie do aplikacji sprawdza, czy na serwerze jest nowsza wersja
+(function () {
+  let busy = false;
+  async function check() {
+    if (busy || !navigator.onLine) return; busy = true;
+    try {
+      const r = await fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' });
+      const m = (await r.text()).match(/window\.KAL_BUILD = '(\d+)'/);
+      if (m && m[1] !== window.KAL_BUILD && !document.querySelector('.sheet-root')) location.reload();
+    } catch (e) { /* offline */ }
+    busy = false;
+  }
+  addEventListener('load', () => setTimeout(check, 1500));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  setInterval(check, 5 * 60 * 1000);
+})();
+</script>
+<script src="js/google-shim.js?v=20261221131038"></script>
+<script type="module" src="js/chrome.js?v=20261221131038"></script>
+<script type="module" src="js/main.js?v=20261221131038"></script>
 </body>
 </html>

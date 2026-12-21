@@ -1,8 +1,8 @@
 // Widok miesiąca: siatka 6×7 (poniedziałek pierwszy) + lista wydarzeń zaznaczonego dnia pod spodem.
-import * as D from '../dates.js?v=20261221130125';
-import { S, dayData, agendaForDay, evColor, calById, calName } from '../store.js?v=20261221130125';
-import { listById } from '../tasks.js?v=20261221130125';
-import { h, bindPointer, rgba, lighten } from '../ui.js?v=20261221130125';
+import * as D from '../dates.js?v=20261221131038';
+import { S, dayData, agendaForDay, evColor, calById, calName } from '../store.js?v=20261221131038';
+import { listById } from '../tasks.js?v=20261221131038';
+import { h, bindPointer, rgba, lighten } from '../ui.js?v=20261221131038';
 
 export function agendaRow(ctx, item, day) {
   const { ev } = item;
