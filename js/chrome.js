@@ -1,8 +1,19 @@
 // Wstawia ikony SVG do statycznych przycisków (wykonuje się przed main.js).
-import { ICON } from './ui.js?v=20261221135735';
+import { ICON } from './ui.js?v=20261221140119';
 const put = (sel, svg) => { const el = document.querySelector(sel); if (el) el.innerHTML = svg; };
 put('#search-btn', ICON.search); put('#settings-btn', ICON.gear); put('#cals-btn', ICON.cals); put('#fab', ICON.plus);
-for (const [v, k] of [['day', 'day'], ['days3', 'days3'], ['week', 'week'], ['month', 'month'], ['agenda', 'agenda'], ['tasks', 'tasks']]) put(`#tabs [data-view="${v}"] .i`, ICON[k]);
+// ikony dolnego paska: jedna siatka 28×28, kreska 1,75, ta sama ramka kalendarza we wszystkich widokach
+const TI = (d) => `<svg viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const FRAME = '<rect x="4" y="5.5" width="20" height="18" rx="4.5"/><path d="M4 10.5h20"/><path d="M9.5 3.5v3M18.5 3.5v3"/>';
+const TAB = {
+  day: TI(FRAME + '<rect x="8" y="13.5" width="12" height="6.5" rx="1.75" fill="currentColor" stroke="none"/>'),
+  days3: TI(FRAME + '<rect x="7.75" y="13.5" width="3.5" height="6.5" rx="1" fill="currentColor" stroke="none"/><rect x="12.25" y="13.5" width="3.5" height="6.5" rx="1" fill="currentColor" stroke="none"/><rect x="16.75" y="13.5" width="3.5" height="6.5" rx="1" fill="currentColor" stroke="none"/>'),
+  week: TI(FRAME + [8, 11, 14, 17, 20].map((x) => `<path d="M${x} 14v5.5"/>`).join('')),
+  month: TI(FRAME + [14, 17.25, 20.5].flatMap((y) => [8, 12, 16, 20].map((x) => `<circle cx="${x}" cy="${y}" r="1.15" fill="currentColor" stroke="none"/>`)).join('')),
+  agenda: TI([8, 14, 20].map((y) => `<circle cx="6" cy="${y}" r="1.6" fill="currentColor" stroke="none"/><path d="M10.5 ${y}h13"/>`).join('')),
+  tasks: TI('<circle cx="14" cy="14" r="10"/><path d="M9.5 14.25l3 3 6-6.5"/>'),
+};
+for (const v of Object.keys(TAB)) put(`#tabs [data-view="${v}"] .i`, TAB[v]);
 
 // Niektóre przeglądarki wbudowane (WebView w aplikacjach) powiększają tekst bez zmiany układu.
 // Mierzymy to (DOM kontra canvas) i wyrównujemy, żeby rozmiary czcionek były takie, jak w CSS.
