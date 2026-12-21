@@ -2,7 +2,8 @@
 // z tokenem z logowania Google (Google Identity Services). Nie ma tu żadnego sekretu: Client ID jest jawny.
 (function () {
   const CLIENT_ID = '1048481248831-i551rhm1v3t1sqd5s4u63n6ubi89b8ta.apps.googleusercontent.com';
-  const SCOPES = 'openid email profile https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/tasks';
+  const SCOPES = 'openid email profile https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/tasks https://www.googleapis.com/auth/drive.appdata';
+  const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
   const LS = 'kal.gtoken';
   const realFetch = window.fetch.bind(window);
 
@@ -33,7 +34,7 @@
         ...(prev?.email ? { login_hint: prev.email } : {}),
         callback: (r) => {
           if (r.error || !r.access_token) return rej(r);
-          save({ access_token: r.access_token, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000, email: prev?.email || null });
+          save({ access_token: r.access_token, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000, email: prev?.email || null, scope: r.scope || '' });
           res();
         },
         error_callback: (e) => rej(e),
@@ -81,10 +82,36 @@
     return send(r.status >= 400 && r.status < 600 ? r.status : 502, { error: 'google', status: r.status, message: r.json?.error?.message || 'Google error', reason: r.json?.error?.errors?.[0]?.reason || r.json?.error?.details?.[0]?.reason });
   };
 
+  // zgoda na zapis obrazów: wołane bezpośrednio w obsłudze tapnięcia (Safari nie blokuje wtedy okna Google)
+  window.__kalImages = {
+    ready: () => (load()?.scope || '').includes(DRIVE_SCOPE),
+    grant: () => new Promise((res, rej) => {
+      const prev = load();
+      const tc = window.google.accounts.oauth2.initTokenClient({ client_id: CLIENT_ID, scope: SCOPES, include_granted_scopes: true, ...(prev?.email ? { login_hint: prev.email } : {}),
+        callback: (r) => { if (r.error || !r.access_token) return rej(r); save({ access_token: r.access_token, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000, email: prev?.email || null, scope: r.scope || '' }); res(); },
+        error_callback: rej });
+      tc.requestAccessToken({ prompt: 'consent' });
+    }),
+  };
   async function route(url, init) {
     const method = (init?.method || 'GET').toUpperCase();
     const q = url.searchParams;
     const p = url.pathname.slice(url.pathname.indexOf('/api/') >= 0 ? url.pathname.indexOf('/api/') : url.pathname.indexOf('/auth/'));
+    // obrazy tła wydarzeń: ukryty folder aplikacji na Dysku Google (appDataFolder), widoczny tylko dla Kalendarza
+    if (p === '/api/image' && method === 'POST') {
+      if (!valid()) return noAuth();
+      if (!(load().scope || '').includes(DRIVE_SCOPE)) return send(403, { error: 'scope', message: 'Allow image storage first' });
+      const meta = new Blob([JSON.stringify({ name: `kal-bg-${Date.now()}.jpg`, parents: ['appDataFolder'] })], { type: 'application/json' });
+      const fd = new FormData(); fd.append('metadata', meta); fd.append('file', init.body);
+      const r = await realFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', headers: { Authorization: 'Bearer ' + valid().access_token }, body: fd });
+      const j = await r.json().catch(() => ({}));
+      return r.ok ? send(200, { id: j.id }) : send(r.status, { error: 'drive', message: j.error?.message || 'Upload failed' });
+    }
+    if (p === '/api/image' && method === 'GET') {
+      if (!valid()) return noAuth();
+      const r = await realFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(q.get('id') || '')}?alt=media`, { headers: { Authorization: 'Bearer ' + valid().access_token } });
+      return r.ok ? new Response(await r.blob(), { status: 200, headers: { 'Content-Type': r.headers.get('Content-Type') || 'image/jpeg' } }) : send(r.status, {});
+    }
     const body = init?.body ? JSON.parse(init.body) : {};
     if (p === '/api/config') return send(200, { configured: true, loggedIn: !!valid(), placePhotos: false, mapSnapshots: false });
     if (p === '/auth/logout') { const t = load(); if (t && window.google?.accounts?.oauth2) try { window.google.accounts.oauth2.revoke(t.access_token); } catch { /* */ } save(null); return send(200, { ok: true }); }

@@ -1,8 +1,8 @@
 // Stan aplikacji, cache, synchronizacja dwukierunkowa z Google Calendar, kolejka zmian offline.
-import * as D from './dates.js?v=20261221120836';
-import { api, ApiError } from './api.js?v=20261221120836';
-import * as db from './db.js?v=20261221120836';
-import { parseRule, buildRule, countBefore, untilString, untilFromMs } from './rrule.js?v=20261221120836';
+import * as D from './dates.js?v=20261221123928';
+import { api, ApiError } from './api.js?v=20261221123928';
+import * as db from './db.js?v=20261221123928';
+import { parseRule, buildRule, countBefore, untilString, untilFromMs } from './rrule.js?v=20261221123928';
 
 export const KEY_SEP = '\u0001';
 export const S = {
@@ -51,6 +51,7 @@ export function norm(raw, calId) {
     key: keyOf(calId, raw.id), id: raw.id, calId, raw, allDay,
     title: raw.summary || '', location: raw.location || '', notes: raw.description || '',
     travel: Math.max(0, parseInt(raw.extendedProperties?.private?.travelMin || '0', 10) || 0), // czas dojazdu (min), zapisany w prywatnych właściwościach wydarzenia
+    bgImage: raw.extendedProperties?.private?.bgImage || null, // obraz tła (plik w ukrytym folderze aplikacji na Dysku)
     colorId: raw.colorId || null, recurringId: raw.recurringEventId || null, status: raw.status || 'confirmed',
     meet: raw.hangoutLink || raw.conferenceData?.entryPoints?.find((e) => e.entryPointType === 'video')?.uri || null,
   };
@@ -299,7 +300,7 @@ export function draftFromEvent(ev) {
   const r = ev.raw.reminders;
   const rem = !r || r.useDefault ? { mode: 'default', list: [] } : { mode: (r.overrides || []).length ? 'custom' : 'none', list: (r.overrides || []).map((x) => x.minutes) };
   return {
-    id: ev.id, calId: ev.calId, title: ev.title, allDay: ev.allDay, location: ev.location, notes: ev.notes, colorId: ev.colorId, travel: ev.travel || 0,
+    id: ev.id, calId: ev.calId, title: ev.title, allDay: ev.allDay, location: ev.location, notes: ev.notes, colorId: ev.colorId, travel: ev.travel || 0, bgImage: ev.bgImage || null,
     startMs: ev.allDay ? D.msAt(ev.s, 9 * 60) : ev.s, endMs: ev.allDay ? D.msAt(ev.s, 10 * 60) : ev.e,
     startDay: ev.startDay, endDay: ev.allDay ? ev.endDay : ev.startDay, reminders: rem, rrule: null, rruleChanged: false,
   };
@@ -309,7 +310,7 @@ export function newDraft({ day, startMin, endMin, allDay = false, calId } = {}) 
   const d = day ?? D.today();
   const sm = startMin ?? 9 * 60;
   return {
-    id: null, calId: cal?.id || null, title: '', allDay, location: '', notes: '', colorId: null, travel: 0,
+    id: null, calId: cal?.id || null, title: '', allDay, location: '', notes: '', colorId: null, travel: 0, bgImage: null,
     startMs: D.msAt(d, sm), endMs: D.msAt(d, endMin ?? sm + 60), startDay: d, endDay: d,
     reminders: { mode: 'default', list: [] }, rrule: null, rruleChanged: false,
   };
@@ -317,7 +318,7 @@ export function newDraft({ day, startMin, endMin, allDay = false, calId } = {}) 
 export function toBody(dr, { instance = false } = {}) {
   const b = {
     summary: dr.title || null, location: dr.location || null, description: dr.notes || null, colorId: dr.colorId || null,
-    extendedProperties: { private: { travelMin: String(dr.allDay ? 0 : (dr.travel || 0)) } },
+    extendedProperties: { private: { travelMin: String(dr.allDay ? 0 : (dr.travel || 0)), bgImage: dr.bgImage || '' } },
   };
   if (dr.allDay) {
     b.start = { date: D.isoDate(dr.startDay), dateTime: null, timeZone: null };

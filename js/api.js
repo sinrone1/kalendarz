@@ -44,6 +44,49 @@ async function imageUrl(path, q, scheme) {
   return url;
 }
 
+// ---- obraz tła wydarzenia ----
+// zmniejszenie w przeglądarce: dłuższy bok max 1280 px, JPEG jakość 0,8 (zwykle 100–250 KB zamiast kilku MB)
+export async function shrinkImage(file, max = 1280, quality = 0.8) {
+  let src;
+  try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+  catch { src = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(file); }); }
+  const w0 = src.width, h0 = src.height, k = Math.min(1, max / Math.max(w0, h0));
+  const w = Math.round(w0 * k), hh = Math.round(h0 * k);
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = hh;
+  const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, w, hh);
+  return await new Promise((res) => cv.toBlob(res, 'image/jpeg', quality));
+}
+export async function uploadImage(blob) {
+  const r = await fetch(BASE + '/api/image', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'image/jpeg', 'X-Requested-With': 'kal' }, body: blob });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new ApiError(r.status, j);
+  imgMem.set(j.id, URL.createObjectURL(blob));
+  try { const c = await caches.open('kal-img'); await c.put(new Request('/kal-img/' + j.id), new Response(blob)); } catch { /* */ }
+  return j.id;
+}
+const imgMem = new Map(); // id -> object URL
+const imgWait = new Map();
+export const imageUrlNow = (id) => imgMem.get(id) || null;
+export function eventImageUrl(id) {
+  if (!id) return Promise.resolve(null);
+  if (imgMem.has(id)) return Promise.resolve(imgMem.get(id));
+  if (imgWait.has(id)) return imgWait.get(id);
+  const pr = (async () => {
+    let blob = null;
+    try { const c = await caches.open('kal-img'); const hit = await c.match('/kal-img/' + id); if (hit) blob = await hit.blob(); } catch { /* */ }
+    if (!blob) {
+      try {
+        const r = await fetch(BASE + '/api/image?id=' + encodeURIComponent(id), { credentials: 'include' });
+        if (r.ok) { blob = await r.blob(); try { const c = await caches.open('kal-img'); await c.put(new Request('/kal-img/' + id), new Response(blob.slice())); } catch { /* */ } }
+      } catch { /* offline */ }
+    }
+    imgWait.delete(id);
+    if (!blob) return null;
+    const u = URL.createObjectURL(blob); imgMem.set(id, u); return u;
+  })();
+  imgWait.set(id, pr); return pr;
+}
+
 export const api = {
   config: () => req('GET', '/api/config'),
   me: () => req('GET', '/api/me'),

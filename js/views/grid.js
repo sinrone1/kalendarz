@@ -1,7 +1,8 @@
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261221120836';
-import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js?v=20261221120836';
-import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261221120836';
+import * as D from '../dates.js?v=20261221123928';
+import { eventImageUrl, imageUrlNow } from '../api.js?v=20261221123928';
+import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js?v=20261221123928';
+import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261221123928';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -117,6 +118,11 @@ export function createGrid(ctx, mode, anchor) {
     height >= 62 * TS && ev.location ? h('div', { class: 'm loc' }, ev.location) : null,
     null); // bez uchwytu do rozciągania: długość zmienia się w edytorze
     void time;
+    if (ev.bgImage) { // obraz tła: od razu z pamięci, inaczej dociągany w tle
+      node.classList.add('has-img');
+      const put = (u) => { if (u) node.style.backgroundImage = `linear-gradient(rgba(0,0,0,.28), rgba(0,0,0,.5)), url("${u}")`; };
+      const now = imageUrlNow(ev.bgImage); if (now) put(now); else eventImageUrl(ev.bgImage).then(put);
+    }
     return node;
   }
 

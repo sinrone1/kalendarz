@@ -1,11 +1,11 @@
 // Arkusze: szczegóły wydarzenia, edytor, szybkie dodawanie (język naturalny + dyktowanie), wybór zakresu serii.
-import * as D from './dates.js?v=20261221120836';
-import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261221120836';
-import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261221120836';
-import { parseQuick } from './parser.js?v=20261221120836';
-import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField, splitEmoji, withEmoji, emojiButton } from './ui.js?v=20261221120836';
-import { placePhotoUrl, mapSnapshotUrl } from './api.js?v=20261221120836';
-import { timeBtn } from './timepick.js?v=20261221120836';
+import * as D from './dates.js?v=20261221123928';
+import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261221123928';
+import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261221123928';
+import { parseQuick } from './parser.js?v=20261221123928';
+import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField, splitEmoji, withEmoji, emojiButton } from './ui.js?v=20261221123928';
+import { placePhotoUrl, mapSnapshotUrl, shrinkImage, uploadImage, eventImageUrl, imageUrlNow } from './api.js?v=20261221123928';
+import { timeBtn } from './timepick.js?v=20261221123928';
 
 export const remText = (m) => m === 0 ? 'At time of event' : m < 60 ? `${m} min before` : m < 1440 ? `${m / 60} h before` : m % 10080 === 0 ? `${m / 10080} ${m / 10080 === 1 ? 'week' : 'weeks'} before` : `${m / 1440} ${m / 1440 === 1 ? 'day' : 'days'} before`;
 export const REM_OPTIONS = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
@@ -69,7 +69,8 @@ export function openDetails(ctx, ev) {
     left: { label: 'Close', onClick: (a) => a.close() },
     right: editable ? { label: 'Edit', onClick: (a) => { a.close(); setTimeout(() => openEditor(ctx, { ev }), 240); }, attrs: { id: 'btn-edit' } } : null,
   });
-  if (ev.location && S.placePhotos) {
+  if (ev.bgImage) eventImageUrl(ev.bgImage).then((u) => { if (u) { photo.replaceChildren(h('img', { src: u, alt: '' })); photo.hidden = false; } });
+  else if (ev.location && S.placePhotos) {
     placePhotoUrl(ev.location).then((u) => { if (u) { photo.replaceChildren(h('img', { src: u, alt: '', onerror: () => { photo.hidden = true; } })); photo.hidden = false; } });
   }
   if (ev.location && S.mapSnapshots) {
@@ -252,6 +253,35 @@ export function openEditor(ctx, { ev = null, draft = null, duplicateOf = null } 
   const travelRow = h('div', { class: 'row travel-row' }, h('label', { for: 'f-travel' }, 'Travel time'), travelSel);
   const syncTravel = () => { travelRow.hidden = !!dr.allDay; customRow.hidden = !!dr.allDay || TRAVEL.includes(dr.travel || 0) && travelSel.value !== 'custom'; };
   const loc = h('input', { type: 'text', id: 'f-loc', placeholder: 'Location', value: dr.location, autocomplete: 'off', oninput: (e) => { dr.location = e.target.value; } });
+  // obraz tła: wybór z telefonu, zmniejszenie i kompresja w locie, zapis w ukrytym folderze aplikacji na Dysku Google
+  const imgInput = h('input', { type: 'file', accept: 'image/*', id: 'f-img-file', hidden: true });
+  const imgPrev = h('div', { class: 'img-prev' });
+  const imgBtn = h('button', { type: 'button', class: 'pill-btn', id: 'f-img' });
+  const imgDel = h('button', { type: 'button', class: 'pill-btn danger', id: 'f-img-del', onclick: () => { dr.bgImage = null; paintImg(); } }, 'Remove');
+  const imgCard = h('div', { class: 'card img-card' }, h('div', { class: 'row col' }, h('label', {}, 'Background image'), imgPrev, h('div', { class: 'img-btns' }, imgBtn, imgDel)), imgInput);
+  let imgBusy = false;
+  function paintImg() {
+    imgBtn.textContent = imgBusy ? 'Uploading…' : dr.bgImage ? 'Change image' : 'Choose image';
+    imgBtn.disabled = imgBusy; imgDel.hidden = !dr.bgImage || imgBusy;
+    imgPrev.hidden = !dr.bgImage; imgPrev.style.backgroundImage = '';
+    if (dr.bgImage) { const set = (u) => { if (u) imgPrev.style.backgroundImage = `url("${u}")`; }; const n = imageUrlNow(dr.bgImage); if (n) set(n); else eventImageUrl(dr.bgImage).then(set); }
+  }
+  imgBtn.addEventListener('click', () => {
+    const gate = window.__kalImages;
+    if (gate && !gate.ready()) { // pierwszy raz: zgoda Google na ukryty folder aplikacji
+      gate.grant().then(() => toast('Image storage allowed. Tap “Choose image” again.')).catch(() => toast('Permission not granted', { kind: 'error' }));
+      return;
+    }
+    imgInput.click();
+  });
+  imgInput.addEventListener('change', async () => {
+    const f = imgInput.files?.[0]; imgInput.value = ''; if (!f) return;
+    imgBusy = true; paintImg();
+    try { const small = await shrinkImage(f); dr.bgImage = await uploadImage(small); toast(`Image added (${Math.round(small.size / 1024)} KB)`); }
+    catch (e) { toast(e?.message || 'Could not add the image', { kind: 'error' }); }
+    imgBusy = false; paintImg();
+  });
+  paintImg();
   const notes = notesField({ id: 'f-notes', placeholder: 'Notes', rows: 4 }, dr.notes, (v) => { dr.notes = v; });
 
   const body = h('div', { class: 'editor' },
@@ -259,6 +289,7 @@ export function openEditor(ctx, { ev = null, draft = null, duplicateOf = null } 
     timeCard, repCard,
     h('div', { class: 'card' }, h('div', { class: 'row' }, h('label', { for: 'f-cal' }, 'Calendar'), h('div', { class: 'inl' }, dot, calSel)), h('div', { class: 'row' }, h('span', { class: 'ic', html: ICON.pin }), loc), travelRow, customRow),
     remCard,
+    imgCard,
     h('div', { class: 'card' }, h('div', { class: 'row col' }, h('label', {}, 'Color'), colorRow)),
     h('div', { class: 'card' }, notes),
     err,
