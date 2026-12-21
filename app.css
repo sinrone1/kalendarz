@@ -733,3 +733,6 @@ a.lnk, .notes a, .notes-view a { color: var(--blue); text-decoration: underline;
 .col, .wk-day { border-left-color: var(--gridline); }
 .cell { border-right-color: var(--gridline); border-bottom-color: var(--gridline); }
 .m-grid { border-top-color: var(--gridline); }
+/* zwinięty pasek całodniowy przewija się palcem */
+.allday { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.allday .ad-label { position: sticky; top: 0; }

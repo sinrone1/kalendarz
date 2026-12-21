@@ -1,8 +1,8 @@
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261221144806';
-import { eventImageUrl, imageUrlNow } from '../api.js?v=20261221144806';
-import { S, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261221144806';
-import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261221144806';
+import * as D from '../dates.js?v=20261221145157';
+import { eventImageUrl, imageUrlNow } from '../api.js?v=20261221145157';
+import { S, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261221145157';
+import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261221145157';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -143,7 +143,7 @@ export function createGrid(ctx, mode, anchor) {
     if (dragging || (g && g.node && g.mode === 'pending')) { dirty = true; return; }
     dirty = false;
     // całodniowe
-    allday.replaceChildren();
+    const adTop = allday.scrollTop; allday.replaceChildren(); allday.style.maxHeight = '';
     // wydarzenia całodniowe: wielodniowe to jeden pasek rozciągnięty przez kolumny dni (jak w Fantastical)
     const items = new Map();
     days.forEach((d, i) => { for (const ev of dayData(d).allDay) { const it = items.get(ev.key); if (it) it.to = i + 1; else items.set(ev.key, { ev, from: i, to: i + 1 }); } });
@@ -158,7 +158,7 @@ export function createGrid(ctx, mode, anchor) {
       const inVis = (it) => it.to > LO && it.from <= HI;
       const rows = Math.max(1, ...list.filter(inVis).map((it) => it.lane + 1));
       const over = rows > LIMIT;
-      const shown = !over || open ? rows : LIMIT;
+      const shown = rows; // zwinięte: wszystkie są w pasku, widać 5 wierszy, resztę przewija się palcem
       allday.classList.toggle('ad-open', over && open);
       const tog = over ? h('button', { class: 'ad-tog' + (open ? ' up' : ''), type: 'button', 'aria-label': open ? 'Show fewer' : 'Show all', onclick: (e) => { e.stopPropagation(); try { localStorage.setItem('kal.adOpen', open ? '0' : '1'); } catch { /* brak pamięci */ } paint(); } },
         h('span', { html: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5l6 6 6-6"/></svg>' })) : null;
@@ -182,6 +182,12 @@ export function createGrid(ctx, mode, anchor) {
         wrap.append(c);
       }
       allday.append(clipOf(wrap));
+      if (over && !open) { // wysokość dokładnie na 5 wierszy; dalsze wiersze pod palcem
+        const r = [...wrap.children].filter((c) => c.style.gridRow === String(LIMIT + 1)).map((c) => c.offsetTop)[0];
+        const top = wrap.getBoundingClientRect().top - allday.getBoundingClientRect().top;
+        if (r) allday.style.maxHeight = `${Math.round(top + r - 2 + 6)}px`;
+      }
+      allday.scrollTop = adTop;
     }
     // oś czasu
     days.forEach((d, i) => {
