@@ -683,3 +683,4 @@ a.lnk, .notes a, .notes-view a { color: var(--blue); text-decoration: underline;
 .fab-items { bottom: calc(78px + var(--sab) + 68px); }
 /* zaokrąglenie pudełek wydarzeń i zadań: 5 px */
 .ev, .chip, .week .ev, .week .chip, .travel-blk, .ag-day ~ .pill, .cell .pill { border-radius: 5px; }
+.err-line { color: var(--red); font-size: 0.8235rem; font-weight: 500; overflow-wrap: anywhere; }

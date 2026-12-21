@@ -1,11 +1,11 @@
 // Panele: wyszukiwarka, kalendarze, ustawienia.
-import * as D from './dates.js?v=20261221132213';
-import { S, calById, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261221132213';
-import { h, sheet, toast, ICON, $, applyTheme } from './ui.js?v=20261221132213';
-import { support, requestPermission } from './notify.js?v=20261221132213';
-import * as db from './db.js?v=20261221132213';
-import { searchTasks, syncEverything, tasksEnabled, T, listById } from './tasks.js?v=20261221132213';
-import { dueLabel } from './tasksheets.js?v=20261221132213';
+import * as D from './dates.js?v=20261221133452';
+import { S, calById, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261221133452';
+import { h, sheet, toast, ICON, $, applyTheme } from './ui.js?v=20261221133452';
+import { support, requestPermission } from './notify.js?v=20261221133452';
+import * as db from './db.js?v=20261221133452';
+import { searchTasks, syncEverything, tasksEnabled, T, listById } from './tasks.js?v=20261221133452';
+import { dueLabel } from './tasksheets.js?v=20261221133452';
 
 // ---- wyszukiwarka ---------------------------------------------------------------------------------------
 export function openSearch(ctx) {
@@ -122,6 +122,7 @@ export function openSettings(ctx) {
     h('div', { class: 'card' },
       h('div', { class: 'row' }, h('label', { for: 'set-tasks' }, 'Google Tasks'), h('label', { class: 'switch' }, h('input', { type: 'checkbox', id: 'set-tasks', checked: S.settings.tasksOn !== false, onchange: async (e) => { S.settings.tasksOn = e.target.checked; await saveSettings(); ctx.tasksSettingChanged?.(); } }), h('i'))),
       h('div', { class: 'row' }, h('label', { for: 'set-showtasks' }, 'Tasks in calendar'), h('label', { class: 'switch' }, h('input', { type: 'checkbox', id: 'set-showtasks', checked: S.settings.showTasks !== false, onchange: async (e) => { S.settings.showTasks = e.target.checked; await saveSettings(); ctx.tasksSettingChanged?.(); } }), h('i'))),
+      T.lastError ? h('div', { class: 'row sub' }, h('span', { class: 'err-line' }, 'Last error: ' + T.lastError)) : null,
       h('div', { class: 'row sub' }, h('span', { class: 'muted' }, 'Tasks with a due date appear in the all-day section. Google Tasks stores only the date, so time, priority, tags and repeat are saved in the task notes. A reminder for a task with a time shows in the app while it is open.'))),
     h('div', { class: 'card' }, h('div', { class: 'row' }, h('label', { for: 'set-notify' }, 'Notifications'), notifToggle), h('div', { class: 'row sub' }, notifStatus)),
     h('div', { class: 'card' },

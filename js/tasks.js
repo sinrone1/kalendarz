@@ -1,12 +1,12 @@
 // Zadania: Google Tasks (listy = projekty, podzadania, termin jako sama data) + pola, których Google nie ma
 // (priorytet, godzina, tagi, powtarzanie), zapisywane w stopce notatki zadania: "[kal: p3 t17:30 #dom r:FREQ=WEEKLY]".
 // Zmiany działają offline: są zapisywane lokalnie od razu i wysyłane w kolejności, gdy wróci łączność.
-import * as D from './dates.js?v=20261221132213';
-import { api, ApiError } from './api.js?v=20261221132213';
-import * as db from './db.js?v=20261221132213';
-import { S, emit, bus, uid, syncAll, saveSettings } from './store.js?v=20261221132213';
-import { parseQuick } from './parser.js?v=20261221132213';
-import { parseRule, expandDays } from './rrule.js?v=20261221132213';
+import * as D from './dates.js?v=20261221133452';
+import { api, ApiError } from './api.js?v=20261221133452';
+import * as db from './db.js?v=20261221133452';
+import { S, emit, bus, uid, syncAll, saveSettings } from './store.js?v=20261221133452';
+import { parseQuick } from './parser.js?v=20261221133452';
+import { parseRule, expandDays } from './rrule.js?v=20261221133452';
 
 export const T = { lists: [], tasks: [], queue: [], status: 'idle', syncing: false, lastSync: 0, loaded: false, message: '' };
 export const SEP = '\u0001';
@@ -183,7 +183,12 @@ async function runOp(op) {
   else if (op.type === 'lpatch') await api.tasklistPatch(op.id, { title: op.title });
   else if (op.type === 'ldelete') await api.tasklistDelete(op.id);
   else if (op.type === 'tcreate') {
-    const r = await api.taskCreate(op.listId, op.body, { parent: op.parent, previous: op.previous });
+    let r;
+    try { r = await api.taskCreate(op.listId, op.body, { parent: op.parent, previous: op.previous }); }
+    catch (e) { // Google odrzuca nieistniejącego poprzednika (np. usuniętego w międzyczasie): ponów bez ustawiania pozycji
+      if (!(e instanceof ApiError) || e.transient || e.reauth || !op.previous || ![400, 404].includes(e.status)) throw e;
+      r = await api.taskCreate(op.listId, op.body, { parent: op.parent, previous: null });
+    }
     const local = T.tasks.find((t) => t.listId === op.listId && t.id === op.tmp);
     remap(op.tmp, r.id);
     if (local) { const keep = local.raw; local.raw = { ...r, ...keep, id: r.id, position: r.position, etag: r.etag }; Object.assign(local, normTask(local.raw, op.listId), { seq: local.seq }); }
@@ -207,7 +212,8 @@ export function flushTasks() {
         if (e instanceof ApiError && e.status === 403 && (e.body?.error === 'scope' || e.body?.error === 'api_disabled')) { T.status = e.body.error; T.message = e.message; persist(); return { stalled: true }; }
         if (e instanceof ApiError && e.transient) { if (e.offline) S.online = false; return { stalled: true }; }
         T.queue = T.queue.filter((q) => q !== op);
-        toast(`Could not save the task: ${e.message}`, 'error');
+        T.lastError = `${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} · ${op.type === 'tcreate' ? 'add' : op.type === 'tpatch' ? 'save' : op.type === 'tdelete' ? 'delete' : 'move'} “${op.body?.title || ''}”: ${e.status || ''} ${e.message}`.trim();
+        toast(`Could not save the task: ${e.message}`, { kind: 'error', ms: 9000 });
         T.needResync = true;
       }
       persist();
