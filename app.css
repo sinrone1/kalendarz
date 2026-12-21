@@ -633,3 +633,4 @@ a.lnk, .notes a, .notes-view a { color: var(--blue); text-decoration: underline;
 /* edytory wydarzeń i zadań na pełnym ekranie: zamykane tylko przez Cancel / Save */
 .sheet.full { top: 0; height: 100%; max-height: none; border-radius: 0; padding-top: env(safe-area-inset-top); }
 .sheet.full .grab { display: none; }
+.travel-custom .inl { display: flex; gap: 8px; } .travel-custom select { min-width: 96px; }
