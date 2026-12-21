@@ -1,11 +1,11 @@
 // Arkusze: szczegóły wydarzenia, edytor, szybkie dodawanie (język naturalny + dyktowanie), wybór zakresu serii.
-import * as D from './dates.js?v=20261221110202';
-import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261221110202';
-import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261221110202';
-import { parseQuick } from './parser.js?v=20261221110202';
-import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField, splitEmoji, withEmoji, emojiButton } from './ui.js?v=20261221110202';
-import { placePhotoUrl, mapSnapshotUrl } from './api.js?v=20261221110202';
-import { timeBtn } from './timepick.js?v=20261221110202';
+import * as D from './dates.js?v=20261221110405';
+import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261221110405';
+import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261221110405';
+import { parseQuick } from './parser.js?v=20261221110405';
+import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField, splitEmoji, withEmoji, emojiButton } from './ui.js?v=20261221110405';
+import { placePhotoUrl, mapSnapshotUrl } from './api.js?v=20261221110405';
+import { timeBtn } from './timepick.js?v=20261221110405';
 
 export const remText = (m) => m === 0 ? 'At time of event' : m < 60 ? `${m} min before` : m < 1440 ? `${m / 60} h before` : m % 10080 === 0 ? `${m / 10080} ${m / 10080 === 1 ? 'week' : 'weeks'} before` : `${m / 1440} ${m / 1440 === 1 ? 'day' : 'days'} before`;
 export const REM_OPTIONS = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
@@ -57,7 +57,7 @@ export function openDetails(ctx, ev) {
     ev.location ? h('div', { class: 'row-i' }, h('span', { class: 'ic', html: ICON.pin }), h('div', { class: 'txt' }, ev.location), h('a', { class: 'pill-btn', href: `https://maps.apple.com/?q=${encodeURIComponent(ev.location)}`, target: '_blank', rel: 'noopener' }, 'Maps')) : null,
     mapBox,
     ev.meet ? h('div', { class: 'row-i' }, h('span', { class: 'ic', html: ICON.video }), h('div', { class: 'txt' }, 'Online meeting'), h('a', { class: 'pill-btn', href: ev.meet, target: '_blank', rel: 'noopener' }, 'Join')) : null,
-    !ev.allDay && ev.travel ? h('div', { class: 'row-i' }, h('span', { class: 'ic', html: ICON.car }), h('div', { class: 'txt' }, `Travel time ${ev.travel < 60 ? ev.travel + ' min' : Math.floor(ev.travel / 60) + ' h' + (ev.travel % 60 ? ' ' + (ev.travel % 60) + ' min' : '')} · leave at ${D.fmtTime(((D.minOf ? D.minOf(ev.s) : 0) - ev.travel + 1440) % 1440)}`)) : null,
+    !ev.allDay && ev.travel ? h('div', { class: 'row-i' }, h('span', { class: 'ic', html: ICON.car }), h('div', { class: 'txt' }, `Leave at ${D.fmtTime(((D.minOf ? D.minOf(ev.s) : 0) - ev.travel + 1440) % 1440)}`)) : null,
     rem.length ? h('div', { class: 'row-i' }, h('span', { class: 'ic', html: ICON.bell }), h('div', { class: 'txt' }, rem.map((m) => h('div', {}, remText(m))))) : null,
     ev.notes ? h('div', { class: 'row-i' }, h('span', { class: 'ic', html: ICON.note }), h('div', { class: 'txt notes' }, linkify(ev.notes))) : null,
     h('div', { class: 'row-i' }, h('i', { class: 'dot sm', style: { background: calById(ev.calId)?.backgroundColor || c } }), h('div', { class: 'txt' }, calName(cal) || ev.calId)),
