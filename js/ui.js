@@ -145,7 +145,8 @@ export function hexToRgb(hex) {
 export const rgba = (hex, a) => { const [r, g, b] = hexToRgb(hex); return `rgba(${r},${g},${b},${a})`; };
 export const isLight = () => document.documentElement.dataset.theme === 'light';
 export function applyTheme(t) {
-  const th = t === 'dark' ? 'dark' : 'light';
+  // auto: jak ustawienie systemu (Light/Dark w iOS)
+  const th = t === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t === 'dark' ? 'dark' : 'light';
   document.documentElement.dataset.theme = th;
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', th === 'light' ? '#ffffff' : '#000000');
   document.querySelector('meta[name=color-scheme]')?.setAttribute('content', th);
@@ -232,7 +233,7 @@ export function emojiButton(initial, onChange) {
     const s = sheet({ title: 'Emoji', tall: true, cls: 'emoji-sheet', body: h('div', {}, h('div', { class: 'emo-top' }, search, cats), list),
       left: { label: 'Cancel', onClick: (a) => a.close() }, right: cur ? { label: 'Remove', onClick: (a) => { set(''); a.close(); }, attrs: { id: 'emo-remove' } } : null });
     let groups;
-    try { groups = (await import('./emoji-data.js?v=20261221141744')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
+    try { groups = (await import('./emoji-data.js?v=20261221142155')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
     catch { list.replaceChildren(h('div', { class: 'muted emo-loading' }, 'Could not load emoji. Check the connection.')); return; }
     const sections = [];
     const renderAll = () => {
