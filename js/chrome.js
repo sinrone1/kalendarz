@@ -1,5 +1,5 @@
 // Wstawia ikony SVG do statycznych przycisków (wykonuje się przed main.js).
-import { ICON } from './ui.js?v=20261220215106';
+import { ICON } from './ui.js?v=20261221093445';
 const put = (sel, svg) => { const el = document.querySelector(sel); if (el) el.innerHTML = svg; };
 put('#search-btn', ICON.search); put('#settings-btn', ICON.gear); put('#cals-btn', ICON.cals); put('#fab', ICON.plus);
 for (const [v, k] of [['day', 'day'], ['days3', 'days3'], ['week', 'week'], ['month', 'month'], ['agenda', 'agenda'], ['tasks', 'tasks']]) put(`#tabs [data-view="${v}"] .i`, ICON[k]);

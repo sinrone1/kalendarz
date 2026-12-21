@@ -1,7 +1,7 @@
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261220215106';
-import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js?v=20261220215106';
-import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261220215106';
+import * as D from '../dates.js?v=20261221093445';
+import { S, dayData, evColor, canEdit, calById, calName, saveSettings } from '../store.js?v=20261221093445';
+import { h, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261221093445';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -148,6 +148,9 @@ export function createGrid(ctx, mode, anchor) {
         c.style.gridColumn = `${it.from + 1} / ${it.to + 1}`; c.style.gridRow = String(it.lane + 1);
         if (!it.ev.task && days[it.from] > it.ev.s) c.classList.add('cl');
         if (!it.ev.task && days[it.to - 1] < it.ev.e - 1) c.classList.add('cr');
+        // tytuł zawsze w pierwszym widocznym dniu: pasek zaczynający się w ukrytej kolumnie (poza ekranem) ma wcięty tekst
+        const vis = Math.max(it.from, LO);
+        if (vis > it.from && vis < it.to) c.style.paddingLeft = `calc(${((vis - it.from) * 100) / (it.to - it.from)}% + 7px)`;
         wrap.append(c);
       }
       allday.append(clipOf(wrap));
