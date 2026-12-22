@@ -1,4 +1,4 @@
-import { sound, soundForToast } from './sound.js?v=20261222090138';
+import { sound, soundForToast } from './sound.js?v=20261222090402';
 // Drobne narzędzia UI: tworzenie DOM, ikony, arkusze (bottom sheets), toasty, gesty wspólne.
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
@@ -55,7 +55,8 @@ export const ICON = {
 
 let zTop = 100;
 const overlays = () => document.getElementById('overlays');
-export function sheet({ title = '', body, left, right, onClose, tall = false, cls = '', modal = false }) {
+export function sheet({ title = '', body, left, right, onClose, tall = false, cls = '', modal = false, whoosh = false }) {
+  if (whoosh) sound('open');
   // modal: pełny ekran, zamyka się tylko przyciskami w nagłówku (bez tapnięcia obok i bez przeciągania w dół)
   const root = h('div', { class: 'sheet-root', style: `z-index:${++zTop}` });
   const backdrop = h('div', { class: 'backdrop' });
@@ -70,6 +71,7 @@ export function sheet({ title = '', body, left, right, onClose, tall = false, cl
     el, root, body: bodyEl, head, setTitle: (t) => { head.querySelector('h3').textContent = t; },
     close(reason) {
       if (closed) return; closed = true;
+      if (whoosh && reason !== 'next') sound('close'); // 'next': zaraz otwiera się następne okno, które ma swój dźwięk
       el.style.transform = ''; root.classList.add('closing');
       setTimeout(() => { root.remove(); onClose?.(reason); }, 450); // czas animacji zamykania z app.css
     },
@@ -245,7 +247,7 @@ export function emojiButton(initial, onChange) {
     const s = sheet({ title: 'Emoji', tall: true, cls: 'emoji-sheet', body: h('div', {}, h('div', { class: 'emo-top' }, search, cats), list),
       left: { label: 'Cancel', onClick: (a) => a.close() }, right: cur ? { label: 'Remove', onClick: (a) => { set(''); a.close(); }, attrs: { id: 'emo-remove' } } : null });
     let groups;
-    try { groups = (await import('./emoji-data.js?v=20261222090138')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
+    try { groups = (await import('./emoji-data.js?v=20261222090402')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
     catch { list.replaceChildren(h('div', { class: 'muted emo-loading' }, 'Could not load emoji. Check the connection.')); return; }
     const sections = [];
     const renderAll = () => {

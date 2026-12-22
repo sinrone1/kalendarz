@@ -42,6 +42,7 @@ function whoosh({ dur = 0.28, vol = 1.2, from = 350, to = 2400 } = {}) {
 }
 const view = (f) => () => tap(f, { vol: 0.6, dur: 0.035, click: 0.3 });
 const SOUNDS = {
+  close: () => whoosh({ dur: 0.24, vol: 0.7, from: 2000, to: 500 }),                              // zamknięcie: ten sam łusz w dół, cichszy
   open: () => whoosh(),                                                                          // otwarcie szczegółów albo edycji
   done: () => { tap(420, { vol: 0.85 }); tap(640, { at: 0.075, vol: 0.95, dur: 0.055 }); },      // puk-puk, drugie wyżej
   add: () => tap(480, { vol: 0.9, dur: 0.05 }),                                                  // jedno pełne puknięcie
