@@ -1,9 +1,9 @@
-import { sound } from '../sound.js?v=20261222123056';
+import { sound } from '../sound.js?v=20261222123240';
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261222123056';
-import { eventImageUrl, imageUrlNow } from '../api.js?v=20261222123056';
-import { S, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261222123056';
-import { h, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261222123056';
+import * as D from '../dates.js?v=20261222123240';
+import { eventImageUrl, imageUrlNow } from '../api.js?v=20261222123240';
+import { S, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261222123240';
+import { h, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261222123240';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -432,7 +432,7 @@ export function createGrid(ctx, mode, anchor) {
   function adPlace(pt) {
     ad.pt = pt;
     const t = adTarget(pt); ad.t = t;
-    Object.assign(ad.ghost.style, { left: `${pt.x - ad.dx}px`, top: `${pt.y - ad.dy}px` });
+    Object.assign(ad.ghost.style, { left: `${Math.max(12, Math.min(pt.x - ad.dx, innerWidth - 16 - ad.gw))}px`, top: `${pt.y - ad.dy}px` });
     const ge = geo();
     if (t.min == null) {
       ad.box.hidden = true;
@@ -457,9 +457,12 @@ export function createGrid(ctx, mode, anchor) {
     sound('pick'); if (navigator.vibrate) navigator.vibrate(8);
     ad.dx = ad.start.x - r.left; ad.dy = ad.start.y - r.top;
     ad.ghost = node.cloneNode(true); ad.ghost.classList.add('chip-ghost');
-    Object.assign(ad.ghost.style, { position: 'fixed', width: `${Math.max(90, Math.min(r.width, 200))}px`, height: `${r.height}px`, margin: 0, zIndex: 60, gridColumn: '', gridRow: '' });
+    Object.assign(ad.ghost.style, { position: 'fixed', width: 'max-content', height: `${r.height}px`, margin: 0, paddingLeft: '', zIndex: 60, gridColumn: '', gridRow: '' });
     ad.label = h('div', { class: 'drag-time' }); ad.ghost.append(ad.label);
     document.body.append(ad.ghost);
+    // ramka rozsuwa się razem z tytułem: od szerokości z belki do pełnego tekstu (najwyżej do szerokości ekranu)
+    const w0 = Math.max(90, Math.min(r.width, 200)); ad.gw = Math.min(innerWidth - 32, Math.max(w0, Math.ceil(ad.ghost.getBoundingClientRect().width) + 1));
+    ad.ghost.style.width = `${w0}px`; void ad.ghost.offsetWidth; ad.ghost.style.transition = 'width .18s ease-out'; ad.ghost.style.width = `${ad.gw}px`;
     ad.box = h('div', { class: 'ev ghost ad-drop', hidden: true, style: { '--c': ad.node.style.getPropertyValue('--c'), '--bg': ad.node.style.getPropertyValue('--bg'), '--fg': ad.node.style.getPropertyValue('--fg') } }, h('div', { class: 't' }, ad.ev.title || '(No title)'));
     cols.append(ad.box);
     node.classList.add('lifted');

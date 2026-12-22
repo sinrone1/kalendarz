@@ -816,3 +816,6 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text !i
 .ev.pin.one .tx { display: block; white-space: nowrap; text-overflow: ellipsis; }
 /* dymek z godziną przy przeciąganiu: zawsze ciemne tło i biały tekst, niezależnie od koloru wydarzenia, zadania i motywu */
 :root body .drag-time.drag-time.drag-time { background: #1c1c1e !important; color: #fff !important; text-shadow: none !important; opacity: 1 !important; }
+.chip-ghost { max-width: calc(100vw - 16px); box-sizing: border-box; } .chip-ghost .ct { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip-ghost .ct { max-width: 100%; }
+.ad-drop .t { display: none; } /* tytuł jest na przeciąganej pozycji, pole pokazuje tylko miejsce */
