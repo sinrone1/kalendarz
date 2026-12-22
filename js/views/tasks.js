@@ -1,14 +1,14 @@
-import { createSorter } from '../dragsort.js?v=20261222140658';
-import { askText } from '../panels.js?v=20261222140658';
-import { sound } from '../sound.js?v=20261222140658';
+import { createSorter } from '../dragsort.js?v=20261222141100';
+import { askText } from '../panels.js?v=20261222141100';
+import { sound } from '../sound.js?v=20261222141100';
 // Widok „Zadania”: Dziś, Nadchodzące, Bez terminu oraz projekty (listy Google Tasks) z podzadaniami.
-import * as D from '../dates.js?v=20261222140658';
-import { S, saveSettings } from '../store.js?v=20261222140658';
-import { h, linkify, actionSheet, toast, ICON, confetti, onHold, wasHeld } from '../ui.js?v=20261222140658';
+import * as D from '../dates.js?v=20261222141100';
+import { S, saveSettings } from '../store.js?v=20261222141100';
+import { h, linkify, actionSheet, toast, ICON, confetti, onHold, wasHeld } from '../ui.js?v=20261222141100';
 import {
   T, listById, childrenOf, topLevel, toggleDone, skipTask, updateTask, bucketOf, sortFlat, listColor, openCount, syncTasks, tasksEnabled, isArchived, isPinned, setPinned, setArchived, projSort, setProjSort, sortProjects, kvGet, headsOf, headId, addHead, setHeads, moveTask, taskCmp, viewSort, sortsFor, setViewSort, setViewOrder,
-} from '../tasks.js?v=20261222140658';
-import { openTaskEditor, openListSheet, askDeleteProject, askClose, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261222140658';
+} from '../tasks.js?v=20261222141100';
+import { openTaskEditor, openListSheet, askDeleteProject, askClose, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261222141100';
 
 export const SMART = [['today', 'Today'], ['upcoming', 'Upcoming'], ['none', 'No date'], ['projects', 'Projects'], ['all', 'All tasks'], ['completed', 'Done']];
 
@@ -113,7 +113,7 @@ export function createTasksView(ctx) {
       const d = h('button', { type: 'button', class: 'sw-b del', 'data-act': 'delete', tabindex: '-1', onclick: async () => { if (await askDeleteProject(l, { archive: arch ? null : () => setArch(l, true) })) paint(); closeSwipe(); } }, h('span', { html: ICON.trash }), 'Delete');
       return h('div', { class: `sw-acts ${side}` }, side === 'l' ? [d, a] : [a, d]); };
     const L = acts('l'), R = acts('r'), wrap = h('div', { class: 'p-swipe', 'data-swipe': l.id }, L, R, row);
-    const put = (x, anim = true) => { row.style.transition = anim ? '' : 'none'; row.style.transform = x ? `translateX(${x}px)` : ''; L.style.visibility = x > 0 ? 'visible' : ''; R.style.visibility = x < 0 ? 'visible' : ''; };
+    const put = (x, anim = true) => { row.style.transition = anim ? '' : 'none'; row.style.transform = x ? `translateX(${x}px)` : ''; for (const [e, on] of [[L, x > 0], [R, x < 0]]) { e.style.transition = on || !anim ? 'none' : 'visibility 0s .5s'; e.style.visibility = on ? 'visible' : ''; } }; // przy zamykaniu przyciski znikają dopiero, gdy wiersz je zasłoni
     wrap._x = put;
     let sx = 0, sy = 0, x0 = 0, x = 0, mode = null, skip = false;
     row.addEventListener('touchstart', (e) => {
