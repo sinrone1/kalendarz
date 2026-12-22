@@ -1,14 +1,14 @@
-import { createSorter } from '../dragsort.js?v=20261222142049';
-import { askText } from '../panels.js?v=20261222142049';
-import { sound } from '../sound.js?v=20261222142049';
+import { createSorter } from '../dragsort.js?v=20261222143031';
+import { askText } from '../panels.js?v=20261222143031';
+import { sound } from '../sound.js?v=20261222143031';
 // Widok „Zadania”: Dziś, Nadchodzące, Bez terminu oraz projekty (listy Google Tasks) z podzadaniami.
-import * as D from '../dates.js?v=20261222142049';
-import { S, saveSettings } from '../store.js?v=20261222142049';
-import { h, createFader, linkify, actionSheet, toast, ICON, confetti, onHold, wasHeld } from '../ui.js?v=20261222142049';
+import * as D from '../dates.js?v=20261222143031';
+import { S, saveSettings } from '../store.js?v=20261222143031';
+import { h, createFader, linkify, actionSheet, toast, ICON, confetti, onHold, wasHeld } from '../ui.js?v=20261222143031';
 import {
   T, listById, childrenOf, topLevel, toggleDone, skipTask, updateTask, bucketOf, sortFlat, listColor, openCount, syncTasks, tasksEnabled, isArchived, isPinned, setPinned, setArchived, projSort, setProjSort, sortProjects, kvGet, headsOf, headId, addHead, setHeads, moveTask, taskCmp, viewSort, sortsFor, setViewSort, setViewOrder,
-} from '../tasks.js?v=20261222142049';
-import { openTaskEditor, openListSheet, askDeleteProject, askClose, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261222142049';
+} from '../tasks.js?v=20261222143031';
+import { openTaskEditor, openListSheet, askDeleteProject, askClose, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261222143031';
 
 export const SMART = [['today', 'Today'], ['upcoming', 'Upcoming'], ['none', 'No date'], ['projects', 'Projects'], ['all', 'All tasks'], ['completed', 'Done']];
 
@@ -99,9 +99,8 @@ export function createTasksView(ctx) {
     if (on) { const l = on.offsetLeft - 16; if (Math.abs(chips.scrollLeft - l) > chips.clientWidth) chips.scrollLeft = l; }
   }
 
-  // przesunięcie wiersza projektu w bok odsłania Archive i Delete
+  // przesunięcie wiersza projektu: w prawo odsłania po lewej Archive, w lewo po prawej Delete
   let swOpen = null; // { id, dir }: który wiersz jest odsłonięty (przetrwa odświeżenie listy)
-  const SW = 176;
   function closeSwipe() { if (!swOpen) return; swOpen = null; for (const r of scroller.querySelectorAll('.p-swipe')) { r._x?.(0); } }
   function setArch(l, on) {
     swOpen = null; setArchived(l.id, on); paint();
@@ -109,31 +108,32 @@ export function createTasksView(ctx) {
   }
   function swipeRow(l, row) {
     const arch = isArchived(l.id);
-    const acts = (side) => { const a = h('button', { type: 'button', class: 'sw-b arch', 'data-act': 'archive', tabindex: '-1', onclick: () => setArch(l, !arch) }, h('span', { html: arch ? ICON.refresh : ICON.box }), arch ? 'Restore' : 'Archive');
-      const d = h('button', { type: 'button', class: 'sw-b del', 'data-act': 'delete', tabindex: '-1', onclick: async () => { if (await askDeleteProject(l, { archive: arch ? null : () => setArch(l, true) })) paint(); closeSwipe(); } }, h('span', { html: ICON.trash }), 'Delete');
-      return h('div', { class: `sw-acts ${side}` }, side === 'l' ? [d, a] : [a, d]); };
-    const L = acts('l'), R = acts('r'), wrap = h('div', { class: 'p-swipe', 'data-swipe': l.id }, L, R, row);
+    const L = h('div', { class: 'sw-acts l' }, h('button', { type: 'button', class: 'sw-b arch', 'data-act': 'archive', tabindex: '-1', onclick: () => setArch(l, !arch) }, h('span', { html: arch ? ICON.refresh : ICON.box }), arch ? 'Restore' : 'Archive'));
+    const R = h('div', { class: 'sw-acts r' }, h('button', { type: 'button', class: 'sw-b del', 'data-act': 'delete', tabindex: '-1', onclick: async () => { if (await askDeleteProject(l, { archive: arch ? null : () => setArch(l, true) })) paint(); closeSwipe(); } }, h('span', { html: ICON.trash }), 'Delete'));
+    const wOf = (dir) => (dir > 0 ? L : R).offsetWidth || 120; // pastylka rośnie razem z tekstem
+    const wrap = h('div', { class: 'p-swipe', 'data-swipe': l.id }, L, R, row);
     const put = (x, anim = true) => { row.style.transition = anim ? '' : 'none'; row.style.transform = x ? `translateX(${x}px)` : ''; for (const [e, on] of [[L, x > 0], [R, x < 0]]) { e.style.transition = on || !anim ? 'none' : 'visibility 0s .5s'; e.style.visibility = on ? 'visible' : ''; } }; // przy zamykaniu przyciski znikają dopiero, gdy wiersz je zasłoni
     wrap._x = put;
     let sx = 0, sy = 0, x0 = 0, x = 0, mode = null, skip = false;
     row.addEventListener('touchstart', (e) => {
       skip = false; if (e.touches.length !== 1) { mode = null; return; }
       if (swOpen && swOpen.id !== l.id) { closeSwipe(); skip = true; }
-      sx = e.touches[0].clientX; sy = e.touches[0].clientY; x0 = x = swOpen?.id === l.id ? swOpen.dir * SW : 0; mode = 'wait';
+      sx = e.touches[0].clientX; sy = e.touches[0].clientY; x0 = x = swOpen?.id === l.id ? swOpen.dir * wOf(swOpen.dir) : 0; mode = 'wait';
     }, { passive: true });
     row.addEventListener('touchmove', (e) => {
       if (!mode) return; const dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
       if (mode === 'wait') { if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) { mode = null; return; } if (Math.abs(dx) < 8) return; mode = 'swipe'; skip = true; }
-      e.preventDefault(); x = x0 + dx; const over = Math.abs(x) - SW; if (over > 0) x = Math.sign(x) * (SW + over * .25); put(x, false);
+      e.preventDefault(); x = x0 + dx; const w = wOf(x), over = Math.abs(x) - w; if (over > 0) x = Math.sign(x) * (w + over * .25); put(x, false);
     }, { passive: false });
     const end = () => {
       if (mode !== 'swipe') { mode = null; return; } mode = null;
       const dir = Math.sign(x), opened = x0 !== 0 && Math.sign(x0) === dir;
-      if (Math.abs(x) > (opened ? SW * .7 : SW * .3)) { swOpen = { id: l.id, dir }; put(dir * SW); } else { swOpen = null; put(0); }
+      const w = wOf(dir);
+      if (Math.abs(x) > w * (opened ? .7 : .35)) { swOpen = { id: l.id, dir }; put(dir * w); } else { swOpen = null; put(0); }
     };
     row.addEventListener('touchend', end); row.addEventListener('touchcancel', end);
     row.addEventListener('click', (e) => { if (skip || swOpen) { e.stopImmediatePropagation(); e.preventDefault(); if (!skip) closeSwipe(); skip = false; } }, { capture: true });
-    if (swOpen?.id === l.id) put(swOpen.dir * SW, false);
+    if (swOpen?.id === l.id) requestAnimationFrame(() => { if (swOpen?.id === l.id) put(swOpen.dir * wOf(swOpen.dir), false); });
     return wrap;
   }
   scroller.addEventListener('scroll', () => { if (swOpen && !document.querySelector('.sheet')) closeSwipe(); }, { passive: true });

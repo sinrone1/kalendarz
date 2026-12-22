@@ -843,8 +843,8 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text !i
 .t-fold svg { width: 22px; height: 22px; transition: transform .2s ease; } .t-fold.open svg { transform: rotate(180deg); }
 /* projekty: przesunięcie w bok odsłania Archive i Delete */
 .p-swipe { position: relative; overflow: hidden; } .p-swipe .p-row { position: relative; z-index: 1; background: var(--appbg); touch-action: pan-y; transition: transform .5s cubic-bezier(.3, .55, .25, 1); -webkit-touch-callout: none; }
-.sw-acts { position: absolute; top: 0; bottom: 0; width: 176px; display: flex; visibility: hidden; } .sw-acts.l { left: 0; } .sw-acts.r { right: 0; }
-.sw-b { flex: 1; border: 0; color: #fff; font: inherit; font-size: min(0.7647rem, 18px); font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; } .sw-b svg { width: 20px; height: 20px; display: block; }
+.sw-acts { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; padding: 0 12px; visibility: hidden; } .sw-acts.l { left: 0; } .sw-acts.r { right: 0; }
+.sw-b { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: min(calc(100% - 12px), 2.5rem); padding: 0 16px 0 13px; border: 0; border-radius: 999px; color: #fff; font: inherit; font-size: 0.9412rem; font-weight: 600; white-space: nowrap; transition: transform .15s ease; } .sw-b:active { transform: scale(.94); } .sw-b span { display: inline-flex; } .sw-b svg { width: 19px; height: 19px; display: block; }
 .sw-b.arch { background: #6e6e73; } .sw-b.del { background: #e0342b; }
 /* zrobione zadania na siatce kalendarza (dzień, 3 dni, tydzień, miesiąc) są w połowie przezroczyste; na listach tylko przekreślone */
 .ev.task.done:not(.ghost):not(.lifted), .grid .chip.task.done:not(.lifted), .cell .pill.task.done { opacity: .5; }
