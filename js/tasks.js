@@ -1,13 +1,13 @@
-import { needsSignIn, nsOf } from './accounts.js?v=20261222203703';
+import { needsSignIn, nsOf } from './accounts.js?v=20261222204248';
 // Zadania: Google Tasks (listy = projekty, podzadania, termin jako sama data) + pola, których Google nie ma
 // (priorytet, godzina, tagi, powtarzanie), zapisywane w stopce notatki zadania: "[kal: p3 t17:30 #dom r:FREQ=WEEKLY]".
 // Zmiany działają offline: są zapisywane lokalnie od razu i wysyłane w kolejności, gdy wróci łączność.
-import * as D from './dates.js?v=20261222203703';
-import { api, ApiError } from './api.js?v=20261222203703';
-import * as db from './db.js?v=20261222203703';
-import { S, emit, bus, uid, syncAll, saveSettings, captureSet, noteNew, keyHash } from './store.js?v=20261222203703';
-import { parseQuick } from './parser.js?v=20261222203703';
-import { parseRule, expandDays } from './rrule.js?v=20261222203703';
+import * as D from './dates.js?v=20261222204248';
+import { api, ApiError } from './api.js?v=20261222204248';
+import * as db from './db.js?v=20261222204248';
+import { S, emit, bus, uid, syncAll, saveSettings, captureSet, noteNew, keyHash } from './store.js?v=20261222204248';
+import { parseQuick } from './parser.js?v=20261222204248';
+import { parseRule, expandDays } from './rrule.js?v=20261222204248';
 
 export const T = { lists: [], tasks: [], queue: [], status: 'idle', syncing: false, lastSync: 0, loaded: false, message: '', kvIds: {}, metaKnown: false };
 export const SEP = '\u0001';

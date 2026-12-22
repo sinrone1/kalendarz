@@ -1,14 +1,14 @@
-import { accounts, canAdd, nsOf, needsSignIn, grouped, addAccount, signInAccount, removeAccount } from './accounts.js?v=20261222203703';
-import { sound, setSoundOn } from './sound.js?v=20261222203703';
+import { accounts, canAdd, nsOf, needsSignIn, grouped, addAccount, signInAccount, removeAccount } from './accounts.js?v=20261222204248';
+import { sound, setSoundOn } from './sound.js?v=20261222204248';
 // Panele: wyszukiwarka, kalendarze, ustawienia.
-import * as D from './dates.js?v=20261222203703';
-import { S, subscribe, calById, calSets, activeSet, createSet, applySet, renameSet, deleteSet, dropAccount, createCalendar, editCalendar, removeCalendar, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261222203703';
-import { MAP_APPS } from './places.js?v=20261222203703';
-import { h, sheet, actionSheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent, TEXT_SIZES, applyTextScale, FONTS, applyFont, TEMPLATES, applyTemplate } from './ui.js?v=20261222203703';
-import { support, requestPermission } from './notify.js?v=20261222203703';
-import * as db from './db.js?v=20261222203703';
-import { searchTasks, syncEverything, tasksEnabled, T, listById, setListInCalendar, listColor, activeLists, dropAccountTasks } from './tasks.js?v=20261222203703';
-import { dueLabel, openListSheet } from './tasksheets.js?v=20261222203703';
+import * as D from './dates.js?v=20261222204248';
+import { S, subscribe, calById, calSets, activeSet, createSet, applySet, renameSet, deleteSet, dropAccount, createCalendar, editCalendar, removeCalendar, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261222204248';
+import { MAP_APPS } from './places.js?v=20261222204248';
+import { h, sheet, actionSheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent, TEXT_SIZES, applyTextScale, FONTS, applyFont, TEMPLATES, applyTemplate } from './ui.js?v=20261222204248';
+import { support, requestPermission } from './notify.js?v=20261222204248';
+import * as db from './db.js?v=20261222204248';
+import { searchTasks, syncEverything, tasksEnabled, T, listById, setListInCalendar, listColor, activeLists, dropAccountTasks } from './tasks.js?v=20261222204248';
+import { dueLabel, openListSheet } from './tasksheets.js?v=20261222204248';
 
 // ---- wyszukiwarka ---------------------------------------------------------------------------------------
 export function openSearch(ctx) {
@@ -190,11 +190,61 @@ export function openCalendars(ctx) {
 }
 
 // ---- ustawienia ------------------------------------------------------------------------------------------------
+const sel = (id, opts, value, onChange) => h('select', { id, onchange: (e) => onChange(e.target.value) }, id === 'set-cal' ? grouped(h, opts, (c) => c.id, (c) => h('option', { value: c.id, selected: c.id === value }, calName(c))) : opts.map(([v, l]) => h('option', { value: String(v), selected: String(v) === String(value) }, l)));
+
+const ICON_LOOK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.400 0 2-.8 2-1.800 0-1.300-1-1.600-1-2.700 0-.9.8-1.500 1.800-1.500H17a4 4 0 0 0 4-4c0-4.500-4-8-9-8z"/><path d="M7.500 12h.01M9.500 7.800h.01M14.500 7.800h.01" stroke-width="3"/></svg>';
+// Settings → Appearance: wszystko, co zmienia wygląd (szablony, motyw, akcent, tekst, font, wysokość godziny)
+const THEMES = [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark'], ['pink', 'Pastel Pink'], ['blue', 'Pastel Blue']];
+const nameIn = (list, k) => (list.find((x) => x[0] === k) || list[0])[1];
+export const appearanceNow = () => `${nameIn(TEMPLATES, S.settings.template || 'classic')} · ${nameIn(THEMES, S.settings.theme || 'light')}`;
+export function openAppearance(ctx, onDone) {
+  const body = h('div', { class: 'settings' },
+    h('div', { class: 'card' },
+      (() => {
+        const cur = () => S.settings.template || 'classic';
+        const lock = () => { // szablon ma własny akcent, a pastelowe motywy należą do Classic
+          const own = cur() !== 'classic', th = document.getElementById('set-theme'), ac = document.getElementById('set-accent')?.closest('.row');
+          if (th) { for (const o of th.options) if (o.value === 'pink' || o.value === 'blue') o.hidden = o.disabled = own; th.value = S.settings.theme || 'light'; }
+          if (ac) ac.hidden = own || S.settings.theme === 'pink' || S.settings.theme === 'blue';
+        };
+        const box = h('div', { class: 'tpl-grid', id: 'set-template', role: 'radiogroup', 'aria-label': 'Template' }, TEMPLATES.map(([k, name]) => h('button', { type: 'button', role: 'radio', class: `tpl-b ${k} ${k === cur() ? 'on' : ''}`, 'data-tpl-k': k, 'aria-checked': String(k === cur()), onclick: async () => {
+          if (k === cur()) return; S.settings.template = k; if (k !== 'classic' && (S.settings.theme === 'pink' || S.settings.theme === 'blue')) S.settings.theme = 'light';
+          applyTheme(S.settings.theme || 'light'); applyTemplate(k); sound('into'); lock();
+          for (const b of box.children) { const on = b.dataset.tplK === k; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }
+          await saveSettings(); ctx.setChanged(); ctx.rebuild();
+        } }, h('span', { class: 'tpl-p' }, h('b', {}, 'May'), h('i'), h('i'), h('i'), h('em')), h('span', { class: 'tpl-n' }, name))));
+        setTimeout(lock, 0);
+        return h('div', { class: 'row col font-row' }, h('div', { class: 'ts-head' }, h('span', {}, 'Template')), box);
+      })()),
+    h('div', { class: 'card' },
+      h('div', { class: 'row' }, h('label', { for: 'set-theme' }, 'Theme'), sel('set-theme', THEMES, S.settings.theme || 'light', async (v) => { S.settings.theme = v; applyTheme(v); { const row = document.getElementById('set-accent')?.closest('.row'); if (row) row.hidden = (S.settings.template || 'classic') !== 'classic' || v === 'pink' || v === 'blue'; } await saveSettings(); ctx.setChanged(); ctx.rebuild(); })),
+      h('div', { class: 'row col', hidden: S.settings.theme === 'pink' || S.settings.theme === 'blue' }, h('label', {}, 'Accent color'), h('div', { class: 'swatches accents', id: 'set-accent' }, ACCENTS.map(([c, n]) => h('button', { type: 'button', class: `sw ${(S.settings.accent || '#007aff') === c ? 'on' : ''}`, 'aria-label': n, 'aria-pressed': String((S.settings.accent || '#007aff') === c), style: { background: c }, ...((S.settings.accent || '#007aff') === c ? { html: ICON.check } : {}), onclick: (e) => { const me = e.currentTarget; S.settings.accent = c; applyAccent(c); saveSettings(); ctx.setChanged(); const box = me.parentNode; for (const b of box.children) { const on = b === me; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.innerHTML = on ? ICON.check : ''; } } }))))),
+    h('div', { class: 'card' },
+      (() => {
+        const idx = () => { const i = TEXT_SIZES.indexOf(S.settings.textScale || 1); return i < 0 ? 2 : i; };
+        const val = h('span', { class: 'muted', id: 'ts-val' }, Math.round(TEXT_SIZES[idx()] * 100) + '%');
+        const rng = h('input', { type: 'range', id: 'set-textsize', min: '0', max: String(TEXT_SIZES.length - 1), step: '1', value: String(idx()), 'aria-label': 'Text size',
+          oninput: (e) => { const k = TEXT_SIZES[+e.target.value]; S.settings.textScale = k; val.textContent = Math.round(k * 100) + '%'; applyTextScale(k); }, onchange: () => saveSettings() });
+        return h('div', { class: 'row col ts-row' }, h('div', { class: 'ts-head' }, h('label', { for: 'set-textsize' }, 'Text size'), val), h('div', { class: 'ts-line' }, h('span', { class: 'ts-a' }, 'A'), rng, h('span', { class: 'ts-A' }, 'A')));
+      })(),
+      (() => {
+        const cur = () => S.settings.font || 'sf';
+        const box = h('div', { class: 'font-grid', role: 'radiogroup', 'aria-label': 'Font', id: 'set-font' }, FONTS.map(([k, name, stack]) => h('button', { type: 'button', role: 'radio', class: `font-b ${k === cur() ? 'on' : ''}`, 'data-font': k, 'aria-checked': String(k === cur()), style: { fontFamily: stack }, onclick: async () => {
+          S.settings.font = k; applyFont(k); sound('pick');
+          for (const b of box.children) { b.classList.toggle('on', b.dataset.font === k); b.setAttribute('aria-checked', String(b.dataset.font === k)); }
+          await saveSettings();
+        } }, h('b', {}, 'Aa'), h('span', {}, name))));
+        return h('div', { class: 'row col font-row' }, h('div', { class: 'ts-head' }, h('span', {}, 'Font')), box);
+      })()),
+    h('div', { class: 'card' },
+      h('div', { class: 'row' }, h('label', { for: 'set-density' }, 'Hour height'), sel('set-density', [[64, 'Compact'], [80, 'Medium'], [96, 'Standard'], [120, 'Large']], S.settings.hourH, async (v) => { S.settings.hourH = +v; await saveSettings(); ctx.rebuild(); }))));
+  sound('into');
+  return sheet({ title: 'Appearance', body, tall: true, cls: 'push', left: { label: 'Settings', attrs: { class: 'sheet-btn back', id: 'ap-back' }, onClick: (a) => { sound('back'); a.close(); } }, onClose: () => onDone?.() });
+}
 export function openSettings(ctx) {
   const sup = support();
   const lastSync = S.lastSync ? new Date(S.lastSync).toLocaleString('en-GB', { timeZone: D.TZ, hour12: false, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'not yet';
   const rem = S.settings.defaultReminder;
-  const sel = (id, opts, value, onChange) => h('select', { id, onchange: (e) => onChange(e.target.value) }, id === 'set-cal' ? grouped(h, opts, (c) => c.id, (c) => h('option', { value: c.id, selected: c.id === value }, calName(c))) : opts.map(([v, l]) => h('option', { value: String(v), selected: String(v) === String(value) }, l)));
   const notifStatus = h('div', { class: 'help', id: 'notif-status' });
   function notifText() {
     const parts = [];
@@ -231,48 +281,15 @@ export function openSettings(ctx) {
   paintAccts();
   const body = h('div', { class: 'settings' },
     acctCard,
+    h('div', { class: 'card' }, h('button', { type: 'button', class: 'row nav', id: 'set-appearance', onclick: () => openAppearance(ctx, () => { const v = document.getElementById('ap-now'); if (v) v.textContent = appearanceNow(); }) },
+      h('span', { class: 'nav-i', html: ICON_LOOK }), h('span', { class: 'nav-t' }, 'Appearance'), h('span', { class: 'muted', id: 'ap-now' }, appearanceNow()), h('span', { class: 'nav-c' }, '›'))),
     h('div', { class: 'card' },
       h('div', { class: 'row' }, h('label', { for: 'set-cal' }, 'Default calendar'), sel('set-cal', writableCals(), S.settings.defaultCal, async (v) => { S.settings.defaultCal = v; await saveSettings(); })),
       h('div', { class: 'row' }, h('label', { for: 'set-rem' }, 'Default reminder'), sel('set-rem', [['cal', 'From calendar'], ['none', 'None'], [5, '5 min'], [10, '10 min'], [15, '15 min'], [30, '30 min'], [60, '1 hour'], [1440, '1 day']], rem, async (v) => { S.settings.defaultReminder = v === 'cal' || v === 'none' ? v : +v; await saveSettings(); })),
-      (() => {
-        const cur = () => S.settings.template || 'classic';
-        const lock = () => { // szablon ma własny akcent, a pastelowe motywy należą do Classic
-          const own = cur() !== 'classic', th = document.getElementById('set-theme'), ac = document.getElementById('set-accent')?.closest('.row');
-          if (th) { for (const o of th.options) if (o.value === 'pink' || o.value === 'blue') o.hidden = o.disabled = own; th.value = S.settings.theme || 'light'; }
-          if (ac) ac.hidden = own || S.settings.theme === 'pink' || S.settings.theme === 'blue';
-        };
-        const box = h('div', { class: 'tpl-grid', id: 'set-template', role: 'radiogroup', 'aria-label': 'Template' }, TEMPLATES.map(([k, name]) => h('button', { type: 'button', role: 'radio', class: `tpl-b ${k} ${k === cur() ? 'on' : ''}`, 'data-tpl-k': k, 'aria-checked': String(k === cur()), onclick: async () => {
-          if (k === cur()) return; S.settings.template = k; if (k !== 'classic' && (S.settings.theme === 'pink' || S.settings.theme === 'blue')) S.settings.theme = 'light';
-          applyTheme(S.settings.theme || 'light'); applyTemplate(k); sound('into'); lock();
-          for (const b of box.children) { const on = b.dataset.tplK === k; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }
-          await saveSettings(); ctx.setChanged(); ctx.rebuild();
-        } }, h('span', { class: 'tpl-p' }, h('b', {}, 'May'), h('i'), h('i'), h('i'), h('em')), h('span', { class: 'tpl-n' }, name))));
-        setTimeout(lock, 0);
-        return h('div', { class: 'row col font-row' }, h('div', { class: 'ts-head' }, h('span', {}, 'Template')), box);
-      })(),
-      h('div', { class: 'row col', hidden: S.settings.theme === 'pink' || S.settings.theme === 'blue' }, h('label', {}, 'Accent color'), h('div', { class: 'swatches accents', id: 'set-accent' }, ACCENTS.map(([c, n]) => h('button', { type: 'button', class: `sw ${(S.settings.accent || '#007aff') === c ? 'on' : ''}`, 'aria-label': n, 'aria-pressed': String((S.settings.accent || '#007aff') === c), style: { background: c }, ...((S.settings.accent || '#007aff') === c ? { html: ICON.check } : {}), onclick: (e) => { const me = e.currentTarget; S.settings.accent = c; applyAccent(c); saveSettings(); ctx.setChanged(); const box = me.parentNode; for (const b of box.children) { const on = b === me; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.innerHTML = on ? ICON.check : ''; } } })))),
-      h('div', { class: 'row' }, h('label', { for: 'set-theme' }, 'Theme'), sel('set-theme', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark'], ['pink', 'Pastel Pink'], ['blue', 'Pastel Blue']], S.settings.theme || 'light', async (v) => { S.settings.theme = v; applyTheme(v); { const row = document.getElementById('set-accent')?.closest('.row'); if (row) row.hidden = v === 'pink' || v === 'blue'; } await saveSettings(); ctx.setChanged(); ctx.rebuild(); })),
-      (() => {
-        const idx = () => { const i = TEXT_SIZES.indexOf(S.settings.textScale || 1); return i < 0 ? 2 : i; };
-        const val = h('span', { class: 'muted', id: 'ts-val' }, Math.round(TEXT_SIZES[idx()] * 100) + '%');
-        const rng = h('input', { type: 'range', id: 'set-textsize', min: '0', max: String(TEXT_SIZES.length - 1), step: '1', value: String(idx()), 'aria-label': 'Text size',
-          oninput: (e) => { const k = TEXT_SIZES[+e.target.value]; S.settings.textScale = k; val.textContent = Math.round(k * 100) + '%'; applyTextScale(k); }, onchange: () => saveSettings() });
-        return h('div', { class: 'row col ts-row' }, h('div', { class: 'ts-head' }, h('label', { for: 'set-textsize' }, 'Text size'), val), h('div', { class: 'ts-line' }, h('span', { class: 'ts-a' }, 'A'), rng, h('span', { class: 'ts-A' }, 'A')));
-      })(),
-      (() => {
-        const cur = () => S.settings.font || 'sf';
-        const box = h('div', { class: 'font-grid', role: 'radiogroup', 'aria-label': 'Font', id: 'set-font' }, FONTS.map(([k, name, stack]) => h('button', { type: 'button', role: 'radio', class: `font-b ${k === cur() ? 'on' : ''}`, 'data-font': k, 'aria-checked': String(k === cur()), style: { fontFamily: stack }, onclick: async () => {
-          S.settings.font = k; applyFont(k); sound('pick');
-          for (const b of box.children) { b.classList.toggle('on', b.dataset.font === k); b.setAttribute('aria-checked', String(b.dataset.font === k)); }
-          await saveSettings();
-        } }, h('b', {}, 'Aa'), h('span', {}, name))));
-        return h('div', { class: 'row col font-row' }, h('div', { class: 'ts-head' }, h('span', {}, 'Font')), box);
-      })(),
       h('div', { class: 'row' }, h('label', { for: 'set-sounds' }, 'Sounds'), h('label', { class: 'switch' }, h('input', { type: 'checkbox', id: 'set-sounds', checked: S.settings.sounds !== false, onchange: async (e) => { S.settings.sounds = e.target.checked; setSoundOn(e.target.checked); if (e.target.checked) sound('add'); await saveSettings(); } }), h('i'))),
       h('div', { class: 'row' }, h('label', { for: 'set-maps' }, 'Open addresses in'), sel('set-maps', MAP_APPS, S.settings.mapApp || 'apple', async (v) => { S.settings.mapApp = v; await saveSettings(); })),
       h('div', { class: 'row' }, h('label', { for: 'set-daystart' }, 'Day starts'), sel('set-daystart', [[0,'00:00'],[1,'01:00'],[2,'02:00'],[3,'03:00'],[4,'04:00'],[5,'05:00'],[6,'06:00'],[7,'07:00'],[8,'08:00'],[9,'09:00'],[10,'10:00'],[11,'11:00'],[12,'12:00']], S.settings.dayStart ?? 0, async (v) => { S.settings.dayStart = +v; await saveSettings(); ctx.rebuild(); })),
-      h('div', { class: 'row' }, h('label', { for: 'set-dayend' }, 'Day ends'), sel('set-dayend', [[13,'13:00'],[14,'14:00'],[15,'15:00'],[16,'16:00'],[17,'17:00'],[18,'18:00'],[19,'19:00'],[20,'20:00'],[21,'21:00'],[22,'22:00'],[23,'23:00'],[24,'00:00']], S.settings.dayEnd ?? 24, async (v) => { S.settings.dayEnd = +v; await saveSettings(); ctx.rebuild(); })),
-      h('div', { class: 'row' }, h('label', { for: 'set-density' }, 'Hour height'), sel('set-density', [[64, 'Compact'], [80, 'Medium'], [96, 'Standard'], [120, 'Large']], S.settings.hourH, async (v) => { S.settings.hourH = +v; await saveSettings(); ctx.rebuild(); }))),
+      h('div', { class: 'row' }, h('label', { for: 'set-dayend' }, 'Day ends'), sel('set-dayend', [[13,'13:00'],[14,'14:00'],[15,'15:00'],[16,'16:00'],[17,'17:00'],[18,'18:00'],[19,'19:00'],[20,'20:00'],[21,'21:00'],[22,'22:00'],[23,'23:00'],[24,'00:00']], S.settings.dayEnd ?? 24, async (v) => { S.settings.dayEnd = +v; await saveSettings(); ctx.rebuild(); }))),
     h('div', { class: 'card' },
       h('div', { class: 'row' }, h('label', { for: 'set-tasks' }, 'Google Tasks'), h('label', { class: 'switch' }, h('input', { type: 'checkbox', id: 'set-tasks', checked: S.settings.tasksOn !== false, onchange: async (e) => { S.settings.tasksOn = e.target.checked; await saveSettings(); ctx.tasksSettingChanged?.(); } }), h('i'))),
       h('div', { class: 'row' }, h('label', { for: 'set-showtasks' }, 'Tasks in calendar'), h('label', { class: 'switch' }, h('input', { type: 'checkbox', id: 'set-showtasks', checked: S.settings.showTasks !== false, onchange: async (e) => { S.settings.showTasks = e.target.checked; await saveSettings(); ctx.tasksSettingChanged?.(); } }), h('i'))),
