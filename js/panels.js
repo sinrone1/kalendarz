@@ -1,14 +1,14 @@
-import { accounts, canAdd, nsOf, needsSignIn, grouped, addAccount, signInAccount, removeAccount } from './accounts.js?v=20261222202358';
-import { sound, setSoundOn } from './sound.js?v=20261222202358';
+import { accounts, canAdd, nsOf, needsSignIn, grouped, addAccount, signInAccount, removeAccount } from './accounts.js?v=20261222203034';
+import { sound, setSoundOn } from './sound.js?v=20261222203034';
 // Panele: wyszukiwarka, kalendarze, ustawienia.
-import * as D from './dates.js?v=20261222202358';
-import { S, subscribe, calById, calSets, activeSet, createSet, applySet, renameSet, deleteSet, dropAccount, createCalendar, editCalendar, removeCalendar, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261222202358';
-import { MAP_APPS } from './places.js?v=20261222202358';
-import { h, sheet, actionSheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent, TEXT_SIZES, applyTextScale, FONTS, applyFont, TEMPLATES, applyTemplate } from './ui.js?v=20261222202358';
-import { support, requestPermission } from './notify.js?v=20261222202358';
-import * as db from './db.js?v=20261222202358';
-import { searchTasks, syncEverything, tasksEnabled, T, listById, setListInCalendar, listColor, activeLists, dropAccountTasks } from './tasks.js?v=20261222202358';
-import { dueLabel, openListSheet } from './tasksheets.js?v=20261222202358';
+import * as D from './dates.js?v=20261222203034';
+import { S, subscribe, calById, calSets, activeSet, createSet, applySet, renameSet, deleteSet, dropAccount, createCalendar, editCalendar, removeCalendar, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261222203034';
+import { MAP_APPS } from './places.js?v=20261222203034';
+import { h, sheet, actionSheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent, TEXT_SIZES, applyTextScale, FONTS, applyFont, TEMPLATES, applyTemplate, templateIntro } from './ui.js?v=20261222203034';
+import { support, requestPermission } from './notify.js?v=20261222203034';
+import * as db from './db.js?v=20261222203034';
+import { searchTasks, syncEverything, tasksEnabled, T, listById, setListInCalendar, listColor, activeLists, dropAccountTasks } from './tasks.js?v=20261222203034';
+import { dueLabel, openListSheet } from './tasksheets.js?v=20261222203034';
 
 // ---- wyszukiwarka ---------------------------------------------------------------------------------------
 export function openSearch(ctx) {
@@ -243,7 +243,7 @@ export function openSettings(ctx) {
         };
         const box = h('div', { class: 'tpl-grid', id: 'set-template', role: 'radiogroup', 'aria-label': 'Template' }, TEMPLATES.map(([k, name]) => h('button', { type: 'button', role: 'radio', class: `tpl-b ${k} ${k === cur() ? 'on' : ''}`, 'data-tpl-k': k, 'aria-checked': String(k === cur()), onclick: async () => {
           if (k === cur()) return; S.settings.template = k; if (k !== 'classic' && (S.settings.theme === 'pink' || S.settings.theme === 'blue')) S.settings.theme = 'light';
-          applyTheme(S.settings.theme || 'light'); applyTemplate(k); sound('into'); lock();
+          applyTheme(S.settings.theme || 'light'); applyTemplate(k); templateIntro(k); lock();
           for (const b of box.children) { const on = b.dataset.tplK === k; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }
           await saveSettings(); ctx.rebuild();
         } }, h('span', { class: 'tpl-p' }, h('b', {}, 'May'), h('i'), h('i'), h('i'), h('em')), h('span', { class: 'tpl-n' }, name))));

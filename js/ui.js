@@ -1,4 +1,4 @@
-import { sound, soundForToast } from './sound.js?v=20261222202358';
+import { sound, soundForToast } from './sound.js?v=20261222203034';
 // Drobne narzędzia UI: tworzenie DOM, ikony, arkusze (bottom sheets), toasty, gesty wspólne.
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
@@ -201,8 +201,17 @@ export const isLight = () => document.documentElement.dataset.theme === 'light';
 // motywy-szablony: własne tło (CSS [data-skin]) i własny akcent
 export const SKINS = { pink: { accent: '#d4618f', bar: '#fff4f8' }, blue: { accent: '#4a82c3', bar: '#f3f8ff' } };
 // Szablony: cały wygląd naraz (kolory, krój tytułów, ozdoby, kształty). Jasny, ciemny i Auto działają w każdym z nich.
-export const TEMPLATES = [['classic', 'Classic'], ['bloom', 'Bloom']];
-const TPL = { bloom: { light: { accent: '#b8527a', bar: '#fff9f7' }, dark: { accent: '#dd6f96', bar: '#1d1118' } } };
+export const TEMPLATES = [['classic', 'Classic'], ['bloom', 'Bloom'], ['iron', 'Iron']];
+const TPL = { bloom: { light: { accent: '#b8527a', bar: '#fff9f7' }, dark: { accent: '#dd6f96', bar: '#1d1118' } }, iron: { light: { accent: '#d63d12', bar: '#15181a' }, dark: { accent: '#ff5a1f', bar: '#15181a' } } };
+// powitanie szablonu Iron: auto przejeżdża przez dół ekranu z odgłosem silnika
+export function templateIntro(k) {
+  if (k !== 'iron') return sound('into');
+  sound('engine'); if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const w = innerWidth, el = h('div', { class: 'iron-car' }); document.body.append(el);
+  const X = (x, r = 0) => `translateX(${x}px) rotate(${r}deg)`;
+  const a = el.animate([{ transform: X(w + 20), easing: 'cubic-bezier(.2,.7,.4,1)' }, { transform: X(w * 0.12, 0), offset: 0.45, easing: 'ease-in-out' }, { transform: X(w * 0.14, 1.6), offset: 0.6, easing: 'cubic-bezier(.6,0,.9,.4)' }, { transform: X(-380, 1) }], { duration: 1900 });
+  a.onfinish = a.oncancel = () => el.remove();
+}
 let tplNow = null, themeNow = 'light';
 export function applyTemplate(k) { tplNow = TPL[k] ? k : null; if (tplNow) document.documentElement.dataset.tpl = tplNow; else delete document.documentElement.dataset.tpl; applyTheme(themeNow); }
 export function applyTheme(t) {
@@ -347,7 +356,7 @@ export function emojiButton(initial, onChange) {
     const s = sheet({ title: 'Emoji', tall: true, cls: 'emoji-sheet', body: h('div', {}, h('div', { class: 'emo-top' }, search, cats), list),
       left: { label: 'Cancel', onClick: (a) => a.close() }, right: cur ? { label: 'Remove', onClick: (a) => { set(''); a.close(); }, attrs: { id: 'emo-remove' } } : null });
     let groups;
-    try { groups = (await import('./emoji-data.js?v=20261222202358')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
+    try { groups = (await import('./emoji-data.js?v=20261222203034')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
     catch { list.replaceChildren(h('div', { class: 'muted emo-loading' }, 'Could not load emoji. Check the connection.')); return; }
     const sections = [];
     const renderAll = () => {
@@ -418,10 +427,11 @@ export function confetti(from) {
   try {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const r = from.getBoundingClientRect(), x0 = r.left + r.width / 2, y0 = r.top + r.height / 2;
-    const bloom = document.documentElement.dataset.tpl === 'bloom'; // Bloom: płatki i serduszka
-    const cols = bloom ? ['#f3aebf', '#e58aa6', '#c2587f', '#f7c9c2', '#fbe0dc', '#b4c6aa', '#e0b070'] : ['#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#00c7be', '#007aff', '#af52de', '#ff2d55'];
+    const bloom = tplNow === 'bloom', iron = tplNow === 'iron'; // Bloom: płatki i serduszka; Iron: iskry, nakrętki i błyskawice
+    const cols = bloom ? ['#f3aebf', '#e58aa6', '#c2587f', '#f7c9c2', '#fbe0dc', '#b4c6aa', '#e0b070'] : iron ? ['#ff5a1f', '#ffc21a', '#aab2bb', '#ff8a3c', '#6d757e', '#ffe08a'] : ['#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#00c7be', '#007aff', '#af52de', '#ff2d55'];
     const shape = (i, c) => {
       if (bloom) return i % 3 === 0 ? `<svg width="15" height="14" viewBox="0 0 24 22"><path d="M12 21C5 15.500 1 11.500 1 7a6 6 0 0 1 11-3.300A6 6 0 0 1 23 7c0 4.500-4 8.500-11 14z" fill="${c}"/></svg>` : `<svg width="12" height="17" viewBox="0 0 12 18"><path d="M6 18C1 13 0 7 2.500 2.500 4 0 5.200 1 6 2.200 6.800 1 8 0 9.500 2.500 12 7 11 13 6 18z" fill="${c}"/></svg>`;
+      if (iron) return i % 3 === 0 ? `<svg width="14" height="14" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 1l9.500 5.500v11L12 23l-9.500-5.500v-11zM12 7.500a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9z" fill="${i % 2 ? '#aab2bb' : '#7d858e'}"/></svg>` : i % 3 === 1 ? `<svg width="3" height="18" viewBox="0 0 3 18"><path d="M1.500 0L3 14 1.500 18 0 14z" fill="${c}"/></svg>` : `<svg width="11" height="17" viewBox="0 0 12 18"><path d="M7.500 0L0 10h5L3.500 18 12 7H6.500z" fill="${c}"/></svg>`;
       const k = i % 3;
       if (k === 0) return `<svg width="4" height="14" viewBox="0 0 4 14"><rect width="3" height="14" rx="1.5" fill="${c}"/></svg>`; // kreska
       if (k === 1) return `<svg width="16" height="8" viewBox="0 0 16 8"><polyline points="1,6 4,2 7,6 10,2 13,6 15,3" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`; // zygzak
