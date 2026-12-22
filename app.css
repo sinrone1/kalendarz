@@ -846,3 +846,6 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text !i
 .sw-acts { position: absolute; top: 0; bottom: 0; width: 176px; display: flex; visibility: hidden; } .sw-acts.l { left: 0; } .sw-acts.r { right: 0; }
 .sw-b { flex: 1; border: 0; color: #fff; font: inherit; font-size: min(0.7647rem, 18px); font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; } .sw-b svg { width: 20px; height: 20px; display: block; }
 .sw-b.arch { background: #6e6e73; } .sw-b.del { background: #e0342b; }
+/* zrobione zadania na siatce kalendarza (dzień, 3 dni, tydzień, miesiąc) są w połowie przezroczyste; na listach tylko przekreślone */
+.ev.task.done:not(.ghost):not(.lifted), .grid .chip.task.done:not(.lifted), .cell .pill.task.done { opacity: .5; }
+.ag-row .when span { white-space: normal; }
