@@ -1,9 +1,9 @@
-import { needsSignIn, nsOf, rawOf } from './accounts.js?v=20261222184530';
+import { needsSignIn, nsOf, rawOf } from './accounts.js?v=20261222191039';
 // Stan aplikacji, cache, synchronizacja dwukierunkowa z Google Calendar, kolejka zmian offline.
-import * as D from './dates.js?v=20261222184530';
-import { api, ApiError } from './api.js?v=20261222184530';
-import * as db from './db.js?v=20261222184530';
-import { parseRule, buildRule, countBefore, untilString, untilFromMs } from './rrule.js?v=20261222184530';
+import * as D from './dates.js?v=20261222191039';
+import { api, ApiError } from './api.js?v=20261222191039';
+import * as db from './db.js?v=20261222191039';
+import { parseRule, buildRule, countBefore, untilString, untilFromMs } from './rrule.js?v=20261222191039';
 
 const blocked = (op) => needsSignIn(op.calId) || (op.dest && needsSignIn(op.dest)); // zmiana czeka na ponowne logowanie do swojego konta
 export const KEY_SEP = '\u0001';
@@ -158,6 +158,7 @@ export async function init() {
   for (const rec of await db.eventsTable.all()) { const ev = norm(rec.raw, rec.calId); S.events.set(ev.key, ev); }
   await dropExpandedMasters();
   S.queue = (await db.queueTable.all()).sort((a, b) => a.qid - b.qid);
+  for (const q of S.queue) delete q.sending;
   emit('init');
 }
 const evRecord = (ev) => ({ key: ev.key, calId: ev.calId, raw: ev.raw });
@@ -173,11 +174,25 @@ const iso = (day) => D.toGoogleDateTime(D.msAt(day, 0));
 function pendingDeleted(calId, raw) {
   return S.queue.some((q) => q.type === 'delete' && q.calId === calId && (q.id === raw.id || q.id === raw.recurringEventId));
 }
-async function replaceCal(calId, rawItems) {
+// Każda lokalna zmiana wydarzenia dostaje numer. Dane pobierane z Google w czasie, gdy coś zmieniono albo zapisano, są dla tego
+// wydarzenia nieaktualne i nie mogą cofnąć zmiany.
+let evRev = 0; const touched = new Map();
+const touch = (calId, id, x = {}) => { if (touched.size > 500) for (const [k, v] of touched) if (Date.now() - v.at > 180000) touched.delete(k); touched.set(keyOf(calId, id), { ...x, rev: ++evRev, at: Date.now() }); };
+const touchedAt = (k) => { const t = touched.get(k); return t && Date.now() - t.at < 180000 ? t : null; };
+function outdated(calId, raw, rev0) {
+  if (S.queue.some((q) => q.id === raw.id && (q.calId === calId || q.dest === calId))) return true;
+  const t = touchedAt(keyOf(calId, raw.id)); if (!t) return false;
+  return t.rev > rev0 || (t.gone && raw.status !== 'cancelled') || !!(t.updated && raw.updated && raw.updated < t.updated);
+}
+async function replaceCal(calId, rawItems, rev0 = evRev) {
+  const keep = new Map(), got = new Set(rawItems.map((r) => keyOf(calId, r.id)));
+  for (const e of S.events.values()) if (e.calId === calId) { const t = touchedAt(e.key); if (outdated(calId, e.raw, rev0) || (t && !t.gone && !got.has(e.key))) keep.set(e.key, e); }
+  rawItems = rawItems.filter((r) => { const k = keyOf(calId, r.id); if (keep.has(k) && !outdated(calId, r, rev0)) { keep.delete(k); return true; } return !keep.has(k) && !outdated(calId, r, rev0); });
   const old = [...S.events.values()].filter((e) => e.calId === calId).map((e) => e.key);
   for (const k of old) S.events.delete(k);
   const recs = [];
   for (const raw of rawItems) { if (raw.status === 'cancelled' || pendingDeleted(calId, raw)) continue; const ev = norm(raw, calId); S.events.set(ev.key, ev); recs.push(evRecord(ev)); }
+  for (const e of keep.values()) { S.events.set(e.key, e); recs.push(evRecord(e)); }
   await db.eventsTable.delMany(old); await db.eventsTable.putMany(recs);
 }
 // Nowa seria jest lokalnie jednym wpisem (wzorcem), a z Google wraca rozpisana na wystąpienia: wzorzec trzeba wtedy usunąć,
@@ -189,10 +204,11 @@ async function dropExpandedMasters() {
   for (const k of del) S.events.delete(k);
   await db.eventsTable.delMany([...del]);
 }
-async function applyIncremental(calId, rawItems) {
+async function applyIncremental(calId, rawItems, rev0 = evRev) {
   const del = [], put = [];
   for (const raw of rawItems) {
     const k = keyOf(calId, raw.id);
+    if (outdated(calId, raw, rev0)) continue;
     if (raw.status === 'cancelled') { if (S.events.delete(k)) del.push(k); continue; }
     if (pendingDeleted(calId, raw)) continue;
     const ev = norm(raw, calId); S.events.set(k, ev); put.push(evRecord(ev));
@@ -201,14 +217,15 @@ async function applyIncremental(calId, rawItems) {
 }
 export async function syncCal(cal, { full = false } = {}) {
   const meta = S.sync[cal.id]; const w = S.window;
+  const rev0 = evRev;
   const inc = !full && meta && meta.token && meta.min === w.min && meta.max === w.max;
   try {
     if (inc) {
       const r = await api.events(cal.id, { syncToken: meta.token });
-      await applyIncremental(cal.id, r.items); S.sync[cal.id] = { ...meta, token: r.nextSyncToken || meta.token };
+      await applyIncremental(cal.id, r.items, rev0); S.sync[cal.id] = { ...meta, token: r.nextSyncToken || meta.token };
     } else {
       const r = await api.events(cal.id, { timeMin: iso(w.min), timeMax: iso(w.max) });
-      await replaceCal(cal.id, r.items); S.sync[cal.id] = { token: r.nextSyncToken, min: w.min, max: w.max };
+      await replaceCal(cal.id, r.items, rev0); S.sync[cal.id] = { token: r.nextSyncToken, min: w.min, max: w.max };
     }
   } catch (e) {
     if (e instanceof ApiError && e.status === 410 && inc) return syncCal(cal, { full: true });
@@ -360,7 +377,8 @@ export async function dropAccount(ns) {
 let qseq = Date.now();
 async function enqueue(op) {
   // koalescencja
-  const same = (x) => x.calId === op.calId && x.id === op.id;
+  const same = (x) => x.calId === op.calId && x.id === op.id && !x.sending; // do żądania, które już wyszło, nic się nie dopisze
+  touch(op.calId, op.id, op.type === 'delete' ? { gone: true } : {}); if (op.dest) touch(op.dest, op.id);
   if (op.type === 'patch') {
     const ins = S.queue.find((x) => x.type === 'insert' && same(x));
     if (ins) { ins.body = mergeNulls({ ...ins.body }, op.body); await db.queueTable.putMany([ins]); return; }
@@ -382,17 +400,27 @@ export const pendingCount = () => S.queue.length;
 async function putLocal(raw, calId) { const ev = norm(raw, calId); S.events.set(ev.key, ev); await db.eventsTable.putMany([evRecord(ev)]); return ev; }
 async function delLocal(calId, id) { const k = keyOf(calId, id); S.events.delete(k); await db.eventsTable.delMany([k]); }
 
+// odpowiedź z Google + zmiany, które czekają jeszcze w kolejce: na ekranie zostaje najnowsza wersja
+async function settleLocal(r, calId, op) {
+  const later = S.queue.filter((x) => x !== op && x.id === op.id && x.calId === op.calId);
+  touch(calId, r.id, { updated: r.updated });
+  if (later.some((x) => x.type === 'delete' || x.type === 'move')) return;
+  let raw = r; for (const x of later) if (x.type === 'patch') raw = mergeNulls(JSON.parse(JSON.stringify(raw)), x.body);
+  await putLocal(raw, calId);
+}
 async function runOp(op) {
+  op.sending = true;
   if (op.type === 'insert') {
-    try { const r = await api.insert(op.calId, op.body); await putLocal(r, op.calId); }
-    catch (e) { if (e instanceof ApiError && e.status === 409) { const r = await api.patch(op.calId, op.id, op.body); await putLocal(r, op.calId); } else throw e; }
+    try { const r = await api.insert(op.calId, op.body); await settleLocal(r, op.calId, op); }
+    catch (e) { if (e instanceof ApiError && e.status === 409) { const r = await api.patch(op.calId, op.id, op.body); await settleLocal(r, op.calId, op); } else throw e; }
   } else if (op.type === 'patch') {
     const r = await api.patch(op.calId, op.id, op.body);
-    if (!S.queue.some((x) => x.type === 'move' && x.calId === op.calId && x.id === op.id)) await putLocal(r, op.calId);
+    await settleLocal(r, op.calId, op);
   } else if (op.type === 'delete') {
     try { await api.remove(op.calId, op.id); } catch (e) { if (!(e instanceof ApiError && (e.status === 404 || e.status === 410))) throw e; }
+    touch(op.calId, op.id, { gone: true });
   } else if (op.type === 'move') {
-    const r = await api.move(op.calId, op.id, op.dest); await delLocal(op.calId, op.id); if (r.id !== op.id) await delLocal(op.dest, op.id); await putLocal(r, op.dest);
+    const r = await api.move(op.calId, op.id, op.dest); await delLocal(op.calId, op.id); if (r.id !== op.id) await delLocal(op.dest, op.id); await putLocal(r, op.dest); touch(op.calId, op.id, { gone: true }); touch(op.dest, r.id, { updated: r.updated });
   }
 }
 let flushPromise = null;
@@ -400,11 +428,13 @@ export function flush() {
   if (flushPromise) return flushPromise;
   flushPromise = (async () => {
     let resync = false;
-    for (const op of [...S.queue]) {
+    const batch = [...S.queue];
+    for (const op of batch) {
       if (op.hold && op.hold > Date.now()) continue;
       if (blocked(op)) continue;
       try { await runOp(op); await dropOp(op); S.online = true; if (op.body?.recurrence) setTimeout(() => syncAll(), 600); } // seria: od razu pobierz jej kolejne dni
       catch (e) {
+        delete op.sending;
         if (e instanceof ApiError && e.reauth) { S.authRequired = true; bus.dispatchEvent(new Event('reauth')); return { stalled: true }; }
         if (e instanceof ApiError && e.acct) continue;
         if (e instanceof ApiError && e.transient) { if (e.offline) S.online = false; return { stalled: true }; }
@@ -415,6 +445,7 @@ export function flush() {
     }
     if (resync) setTimeout(() => syncAll({ full: true }), 50);
     emit('queue');
+    if (S.queue.some((q) => !batch.includes(q) && !blocked(q) && !(q.hold > Date.now()))) setTimeout(() => flush(), 30); // zmiany dodane w trakcie wysyłania
     return { stalled: false };
   })().finally(() => { flushPromise = null; });
   return flushPromise;
@@ -481,7 +512,7 @@ export async function createEvent(draft) {
   return ev;
 }
 async function patchLocal(ev, body) {
-  const raw = mergeNulls(JSON.parse(JSON.stringify(ev.raw)), body);
+  const raw = mergeNulls(JSON.parse(JSON.stringify((S.events.get(ev.key) || ev).raw)), body);
   return putLocal(raw, ev.calId);
 }
 export async function updateEvent(ev, draft, scope = 'this') {

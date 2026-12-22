@@ -1,13 +1,13 @@
-import { needsSignIn, nsOf } from './accounts.js?v=20261222184530';
+import { needsSignIn, nsOf } from './accounts.js?v=20261222191039';
 // Zadania: Google Tasks (listy = projekty, podzadania, termin jako sama data) + pola, których Google nie ma
 // (priorytet, godzina, tagi, powtarzanie), zapisywane w stopce notatki zadania: "[kal: p3 t17:30 #dom r:FREQ=WEEKLY]".
 // Zmiany działają offline: są zapisywane lokalnie od razu i wysyłane w kolejności, gdy wróci łączność.
-import * as D from './dates.js?v=20261222184530';
-import { api, ApiError } from './api.js?v=20261222184530';
-import * as db from './db.js?v=20261222184530';
-import { S, emit, bus, uid, syncAll, saveSettings, captureSet, noteNew, keyHash } from './store.js?v=20261222184530';
-import { parseQuick } from './parser.js?v=20261222184530';
-import { parseRule, expandDays } from './rrule.js?v=20261222184530';
+import * as D from './dates.js?v=20261222191039';
+import { api, ApiError } from './api.js?v=20261222191039';
+import * as db from './db.js?v=20261222191039';
+import { S, emit, bus, uid, syncAll, saveSettings, captureSet, noteNew, keyHash } from './store.js?v=20261222191039';
+import { parseQuick } from './parser.js?v=20261222191039';
+import { parseRule, expandDays } from './rrule.js?v=20261222191039';
 
 export const T = { lists: [], tasks: [], queue: [], status: 'idle', syncing: false, lastSync: 0, loaded: false, message: '', kvIds: {}, metaKnown: false };
 export const SEP = '\u0001';
@@ -155,11 +155,11 @@ function pushMeta(ms = 800) {
         if (isTmp(k.slice(2))) continue; // projekt nie ma jeszcze identyfikatora z Google
         const v = kvAll()[k], id = T.kvIds[k];
         if (!v) { if (id) { try { await api.taskDelete(T.metaListId, id); } catch (e) { if (!(e instanceof ApiError && (e.status === 404 || e.status === 410))) throw e; } delete T.kvIds[k]; } }
-        else { const body = { notes: JSON.stringify(v) }; if (id) await api.taskPatch(T.metaListId, id, body); else T.kvIds[k] = (await api.taskCreate(T.metaListId, { title: k, ...body })).id; }
+        else { const body = { notes: JSON.stringify(v) }; if (id) { try { await api.taskPatch(T.metaListId, id, body); } catch (e) { if (e instanceof ApiError && (e.status === 404 || e.status === 410)) delete T.kvIds[k]; throw e; } } else T.kvIds[k] = (await api.taskCreate(T.metaListId, { title: k, ...body })).id; }
         if (kvAll()[k] === v) S.settings.taskKVDirty = (S.settings.taskKVDirty || []).filter((x) => x !== k);
         saveSettings();
       }
-    } catch { /* spróbujemy przy następnej synchronizacji */ } finally { metaBusy = false; }
+    } catch { /* spróbujemy przy następnej synchronizacji */ } finally { metaBusy = false; metaRev++; }
   }, ms);
 }
 function readKV(items, rev0) { // wpisy z Google; lokalne, jeszcze niewysłane zmiany mają pierwszeństwo
@@ -168,7 +168,7 @@ function readKV(items, rev0) { // wpisy z Google; lokalne, jeszcze niewysłane z
     if (x.deleted || !/^[pv]:/.test(x.title || '')) continue;
     ids[x.title] = x.id; try { next[x.title] = JSON.parse(x.notes || '{}'); } catch { /* uszkodzony wpis */ }
   }
-  T.kvIds = ids; if (rev0 !== metaRev) return;
+  T.kvIds = rev0 !== metaRev || metaBusy ? { ...ids, ...T.kvIds } : ids; if (rev0 !== metaRev || metaBusy) return; // w międzyczasie był zapis: pobrane dane są już stare
   for (const k of dirty) { if (kvAll()[k]) next[k] = kvAll()[k]; else delete next[k]; }
   S.settings.taskKV = next; saveSettings();
 }
@@ -194,6 +194,7 @@ export async function initTasks() {
   const d = await db.kv.get('tasks');
   if (d) { T.lists = (d.lists || []).filter((l) => l.title !== META_TITLE); T.tasks = (d.tasks || []).map((x) => normTask(x.raw, x.listId)); T.lastSync = d.lastSync || 0; }
   T.queue = (await db.kv.get('tqueue')) || [];
+  for (const q of T.queue) if (q.type !== 'tcreate') delete q.sending;
   T.tasks.forEach((t) => { t.seq = ++seqN; });
   T.loaded = true;
   rebuildEvents();
@@ -246,6 +247,10 @@ export function dropAccountTasks(ns) {
   T.queue = T.queue.filter((q) => ![q.listId, q.type[0] === 'l' ? q.id : null, q.account].some((x) => nsOf(x) === ns));
   T.lists = T.lists.filter((l) => nsOf(l.id) !== ns); T.tasks = T.tasks.filter((t) => nsOf(t.listId) !== ns); changed();
 }
+// Potwierdzone zapisy: Google potrafi jeszcze przez chwilę oddawać starszą wersję listy. Taka odpowiedź nie może cofnąć tego, co już zapisane.
+const acks = new Map(), ACK_MS = 180000; // klucz zadania -> { at, updated, gone, made }
+const ack = (listId, id, x) => { if (acks.size > 500) for (const [k, v] of acks) if (Date.now() - v.at > ACK_MS) acks.delete(k); acks.set(listId + SEP + id, { ...x, at: Date.now() }); };
+const ackOf = (key) => { const a = acks.get(key); return a && Date.now() - a.at < ACK_MS ? a : null; };
 let localRev = 0; // każda lokalna zmiana w kolejce: synchronizacja wie, że jej dane z serwera są już nieaktualne
 function qpush(op) { op.qid = ++qseq; localRev++; T.queue.push(op); }
 const sameId = (op, id) => op.id === id;
@@ -274,8 +279,8 @@ function remap(tmp, real) {
 function dropOps(pred) { T.queue = T.queue.filter((q) => !pred(q)); }
 
 async function runOp(op) {
-  if (op.type === 'lcreate') { const r = await api.tasklistCreate({ title: op.title }, op.account); remap(op.tmp, r.id); noteNew('offLists', [r.id]); const l = listById(r.id); if (l) Object.assign(l, { title: r.title, etag: r.etag }); }
-  else if (op.type === 'lpatch') await api.tasklistPatch(op.id, { title: op.title });
+  if (op.type === 'lcreate') { op.sending = true; const r = await api.tasklistCreate({ title: op.title }, op.account); remap(op.tmp, r.id); noteNew('offLists', [r.id]); const l = listById(r.id); if (l) Object.assign(l, { title: r.title, etag: r.etag }); }
+  else if (op.type === 'lpatch') { op.sending = true; await api.tasklistPatch(op.id, { title: op.title }); }
   else if (op.type === 'ldelete') await api.tasklistDelete(op.id);
   else if (op.type === 'tcreate') {
     let r;
@@ -286,11 +291,11 @@ async function runOp(op) {
       r = await api.taskCreate(op.listId, op.body, { parent: op.parent, previous: null });
     }
     const local = T.tasks.find((t) => t.listId === op.listId && t.id === op.tmp);
-    remap(op.tmp, r.id);
+    remap(op.tmp, r.id); ack(op.listId, r.id, { updated: r.updated, made: true });
     if (local) { const keep = local.raw; local.raw = { ...r, ...keep, id: r.id, position: r.position, etag: r.etag }; Object.assign(local, normTask(local.raw, op.listId), { seq: local.seq }); }
-  } else if (op.type === 'tpatch') await api.taskPatch(op.listId, op.id, op.body);
-  else if (op.type === 'tdelete') { try { await api.taskDelete(op.listId, op.id); } catch (e) { if (!(e instanceof ApiError && (e.status === 404 || e.status === 410))) throw e; } }
-  else if (op.type === 'tmove') await api.taskMove(op.listId, op.id, { parent: op.parent, previous: op.previous });
+  } else if (op.type === 'tpatch') { op.sending = true; const r = await api.taskPatch(op.listId, op.id, op.body); ack(op.listId, op.id, { updated: r?.updated }); } // kolejna zmiana w trakcie wysyłania idzie osobno
+  else if (op.type === 'tdelete') { try { await api.taskDelete(op.listId, op.id); } catch (e) { if (!(e instanceof ApiError && (e.status === 404 || e.status === 410))) throw e; } for (const id of [op.id, ...(op.kids || [])]) ack(op.listId, id, { gone: true }); }
+  else if (op.type === 'tmove') { const r = await api.taskMove(op.listId, op.id, { parent: op.parent, previous: op.previous }); ack(op.listId, op.id, { updated: r?.updated }); }
 }
 
 let flushing = null, flushTimer = null;
@@ -305,6 +310,7 @@ export function flushTasks() {
       if (op.hold && op.hold > Date.now()) { scheduleFlush(op.hold - Date.now() + 20); stalled = true; continue; }
       try { await runOp(op); T.queue = T.queue.filter((q) => q !== op); S.online = true; if (T.status !== 'ok' && T.status !== 'idle') T.status = 'ok'; }
       catch (e) {
+        if (op.type !== 'tcreate') delete op.sending;
         if (e instanceof ApiError && e.reauth) { S.authRequired = true; bus.dispatchEvent(new Event('reauth')); return { stalled: true }; }
         if (e instanceof ApiError && e.status === 403 && (e.body?.error === 'scope' || e.body?.error === 'api_disabled')) { T.status = e.body.error; T.message = e.message; persist(); return { stalled: true }; }
         if (e instanceof ApiError && e.acct) { delete op.sending; continue; }
@@ -342,11 +348,12 @@ export function syncTasks({ force = false } = {}) {
       const metaL = (ls.items || []).find((l) => l.title === META_TITLE && !nsOf(l.id));
       const lists = (ls.items || []).filter((l) => l.title !== META_TITLE);
       const isStale = (id) => nsOf(id) !== '' && (ls.stale || []).includes(nsOf(id)); // konto czeka na logowanie: jego listy zostają z pamięci
-      T.metaListId = metaL ? metaL.id : null; T.metaTaskId = null;
+      if (!metaL && !metaBusy) { T.metaListId = null; T.metaTaskId = null; } // identyfikatory podmieniamy dopiero po pobraniu: zapis w tle nie może trafić na pustkę i utworzyć kopii
       if (metaL) {
-        const mr = await api.tasks(metaL.id); const mt = (mr.items || []).find((x) => !x.deleted && !/^[pv]:/.test(x.title || ''));
+        const mr = await api.tasks(metaL.id); const mt = (mr.items || []).filter((x) => !x.deleted && !/^[pv]:/.test(x.title || '')).sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || '')))[0];
+        T.metaListId = metaL.id;
         readKV(mr.items || [], mrev0);
-        if (mt) { T.metaTaskId = mt.id; if (!S.settings.taskMetaDirty && mrev0 === metaRev) { S.settings.taskMeta = readMeta(mt.notes); saveSettings(); } }
+        if (mt) { T.metaTaskId = mt.id; if (!S.settings.taskMetaDirty && !metaBusy && mrev0 === metaRev) { S.settings.taskMeta = readMeta(mt.notes); saveSettings(); } }
       }
       T.metaKnown = true;
       if (S.settings.taskMetaDirty || S.settings.taskKVDirty?.length) pushMeta(0);
@@ -354,12 +361,21 @@ export function syncTasks({ force = false } = {}) {
       const worker = async () => { while (i < lists.length) { const l = lists[i++]; const r = await api.tasks(l.id); for (const raw of r.items || []) all.push({ listId: l.id, raw }); } };
       await Promise.all([worker(), worker(), worker()]);
       if (T.queue.some((q) => !blocked(q)) || localRev !== rev0) { scheduleSyncSoon(); return; } // w międzyczasie była lokalna zmiana (nawet już wysłana): nie nadpisujemy jej starymi danymi
-      const prev = new Map(T.tasks.map((t) => [t.key, t.seq]));
+      const prev = new Map(T.tasks.map((t) => [t.key, t]));
       const had = new Set(T.lists.map((l) => l.id)), fresh = had.size ? lists.filter((l) => !had.has(l.id)).map((l) => l.id) : [];
       const keepL = T.lists.filter((l) => isStale(l.id)), keepT = T.tasks.filter((t) => isStale(t.listId));
       T.lists = [...lists.map((l) => ({ id: l.id, title: l.title, etag: l.etag, updated: l.updated })), ...keepL];
       if (fresh.length) noteNew('offLists', fresh);
-      T.tasks = all.map((x) => { const t = normTask(x.raw, x.listId); t.seq = prev.get(t.key) || ++seqN; return t; });
+      // Te same zadania zostają tymi samymi obiektami: otwarte okno edycji albo trwające przeciąganie dalej wskazuje na żywe zadanie, a nie na jego starą kopię
+      const got = new Set(), next = [];
+      for (const x of all) {
+        const n = normTask(x.raw, x.listId), old = prev.get(n.key), a = ackOf(n.key); got.add(n.key);
+        if (a?.gone) continue; // przed chwilą usunięte
+        if (old && a?.updated && x.raw.updated && x.raw.updated < a.updated) { next.push(old); continue; } // odpowiedź starsza niż nasz ostatni zapis
+        next.push(old ? Object.assign(old, n) : Object.assign(n, { seq: ++seqN }));
+      }
+      for (const t of T.tasks) if (!got.has(t.key) && ackOf(t.key)?.made && lists.some((l) => l.id === t.listId)) next.push(t); // przed chwilą dodane, Google jeszcze go nie pokazuje
+      T.tasks = next;
       T.tasks.push(...keepT);
       T.lastSync = Date.now(); T.status = 'ok'; T.message = ''; S.online = true;
       changed();
@@ -424,7 +440,7 @@ export function updateTask(t, ch) {
   const cr = T.queue.find((q) => q.type === 'tcreate' && q.tmp === t.id && !q.sending);
   if (cr) { cr.body = { title: body.title, status: body.status, ...(body.notes ? { notes: body.notes } : {}), ...(body.due ? { due: body.due } : {}) }; }
   else {
-    const pt = T.queue.find((q) => q.type === 'tpatch' && q.listId === t.listId && q.id === t.id);
+    const pt = T.queue.find((q) => q.type === 'tpatch' && q.listId === t.listId && q.id === t.id && !q.sending);
     if (pt) pt.body = { ...pt.body, ...body }; else qpush({ type: 'tpatch', listId: t.listId, id: t.id, body });
   }
   // powtarzanie: po ukończeniu tworzymy kolejne wystąpienie
@@ -468,7 +484,7 @@ export function deleteTask(t) {
   }
   const drop = T.queue.filter((q) => (q.type === 'tpatch' || q.type === 'tmove') && q.listId === t.listId && gone.some((x) => x.id === q.id));
   removedOps.push(...drop); T.queue = T.queue.filter((q) => !drop.includes(q));
-  const op = { type: 'tdelete', listId: t.listId, id: t.id, hold: Date.now() + UNDO_MS };
+  const op = { type: 'tdelete', listId: t.listId, id: t.id, kids: kids.map((x) => x.id), hold: Date.now() + UNDO_MS };
   qpush(op);
   changed(); scheduleFlush(UNDO_MS + 30);
   return () => { T.queue = T.queue.filter((q) => q !== op); T.queue.push(...removedOps); T.tasks.push(...copies); changed(); scheduleFlush(40); };
@@ -479,7 +495,7 @@ export function changeList(t, listId) {
   const kids = childrenOf(t);
   const nt = createTask({ listId, title: t.title, notes: t.notes, due: t.due, time: t.time, end: t.end, color: t.color, p: t.p, tags: t.tags, rep: t.rep, done: t.done });
   for (const k of kids) createTask({ listId, parent: nt.id, title: k.title, notes: k.notes, due: k.due, time: k.time, end: k.end, color: k.color, p: k.p, tags: k.tags, rep: k.rep, done: k.done });
-  const op = { type: 'tdelete', listId: t.listId, id: t.id }; // bez opóźnienia: to nie jest usunięcie, tylko przeniesienie
+  const op = { type: 'tdelete', listId: t.listId, id: t.id, kids: kids.map((x) => x.id) }; // bez opóźnienia: to nie jest usunięcie, tylko przeniesienie
   const gone = [t, ...kids];
   const cr = T.queue.find((q) => q.type === 'tcreate' && q.tmp === t.id && !q.sending);
   T.tasks = T.tasks.filter((x) => !gone.includes(x));
@@ -528,9 +544,9 @@ export function createList(title, account = '') {
 }
 export function renameList(l, title) {
   l.title = title.trim() || l.title;
-  const cr = T.queue.find((q) => q.type === 'lcreate' && q.tmp === l.id);
+  const cr = T.queue.find((q) => q.type === 'lcreate' && q.tmp === l.id && !q.sending);
   if (cr) cr.title = l.title;
-  else { const pt = T.queue.find((q) => q.type === 'lpatch' && q.id === l.id); if (pt) pt.title = l.title; else qpush({ type: 'lpatch', id: l.id, title: l.title }); }
+  else { const pt = T.queue.find((q) => q.type === 'lpatch' && q.id === l.id && !q.sending); if (pt) pt.title = l.title; else qpush({ type: 'lpatch', id: l.id, title: l.title }); }
   changed(); scheduleFlush(40);
 }
 export function deleteList(l) {

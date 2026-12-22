@@ -1,22 +1,22 @@
-import { expired } from './accounts.js?v=20261222184530';
-import { sound, setSoundOn } from './sound.js?v=20261222184530';
+import { expired } from './accounts.js?v=20261222191039';
+import { sound, setSoundOn } from './sound.js?v=20261222191039';
 // Start aplikacji, nawigacja (widoki, daty, gesty przesunięcia), synchronizacja w tle.
-import * as D from './dates.js?v=20261222184530';
-import { api } from './api.js?v=20261222184530';
-import { S, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, calSets, activeSet, flush, ensureRange } from './store.js?v=20261222184530';
-import { h, $, $$, ICON, onHold, wasHeld, bindPointer, lock, toast, rgba, applyTheme, applyAccent, applyTextScale, applyFont } from './ui.js?v=20261222184530';
-import { createGrid, stripN } from './views/grid.js?v=20261222184530';
-import { setStripIcon, stripIcon, setMonthIcon, monthIcon } from './chrome.js?v=20261222184530';
-import { createYear } from './views/year.js?v=20261222184530';
-import { createMonth } from './views/month.js?v=20261222184530';
-import { createAgenda } from './views/agenda.js?v=20261222184530';
-import { createTasksView } from './views/tasks.js?v=20261222184530';
-import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261222184530';
-import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261222184530';
-import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261222184530';
-import { openSearch, openCalendars, openSettings, connectAccount } from './panels.js?v=20261222184530';
-import { initNotify, bodyText } from './notify.js?v=20261222184530';
-import { newDraft } from './store.js?v=20261222184530';
+import * as D from './dates.js?v=20261222191039';
+import { api } from './api.js?v=20261222191039';
+import { S, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, calSets, activeSet, flush, ensureRange } from './store.js?v=20261222191039';
+import { h, $, $$, ICON, onHold, wasHeld, bindPointer, lock, toast, rgba, applyTheme, applyAccent, applyTextScale, applyFont } from './ui.js?v=20261222191039';
+import { createGrid, stripN } from './views/grid.js?v=20261222191039';
+import { setStripIcon, stripIcon, setMonthIcon, monthIcon } from './chrome.js?v=20261222191039';
+import { createYear } from './views/year.js?v=20261222191039';
+import { createMonth } from './views/month.js?v=20261222191039';
+import { createAgenda } from './views/agenda.js?v=20261222191039';
+import { createTasksView } from './views/tasks.js?v=20261222191039';
+import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261222191039';
+import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261222191039';
+import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261222191039';
+import { openSearch, openCalendars, openSettings, connectAccount } from './panels.js?v=20261222191039';
+import { initNotify, bodyText } from './notify.js?v=20261222191039';
+import { newDraft } from './store.js?v=20261222191039';
 
 const host = $('#view'), strip = $('#strip'), titleText = $('#titleText'), subtitle = $('#subtitle'), statusChip = $('#status');
 const st = { view: 'day', cursor: D.today(), inst: null, busy: false };
@@ -312,10 +312,20 @@ function paintStatus() {
   statusChip.textContent = txt; statusChip.className = cls; statusChip.hidden = !txt;
 }
 statusChip.addEventListener('click', () => { toast('Syncing…'); syncEverything(); });
+// Gdy palec leży na ekranie, odświeżenie z Google czeka: podmiana listy pod palcem gubiła stuknięcia.
+let fingers = 0, ending = false, settleT = 0, owed = false, guardT = 0;
+const touching = () => fingers > 0 || (!ending && performance.now() < settleT);
+function paintSoon() { if (touching()) { owed = true; return; } owed = false; st.inst?.paint(); }
+function lifted() { // to, co robi samo puszczenie palca (np. upuszczenie zadania), rysuje się od razu
+  if (!fingers) return; fingers = 0; ending = true; settleT = performance.now() + 90; setTimeout(() => { ending = false; }, 0); setTimeout(() => { if (owed) paintSoon(); }, 110);
+}
+addEventListener('touchstart', (e) => { fingers = e.touches.length; clearTimeout(guardT); guardT = setTimeout(() => { fingers = 0; if (owed) paintSoon(); }, 6000); }, { capture: true, passive: true });
+addEventListener('pointerup', (e) => { if (e.pointerType === 'touch' && fingers < 2) lifted(); }, true);
+for (const n of ['touchend', 'touchcancel']) addEventListener(n, (e) => { if (!e.touches.length) lifted(); else fingers = e.touches.length; }, { capture: true, passive: true });
 subscribe((kind) => {
   paintStatus();
   if (kind === 'sync' || kind === 'init') return;
-  if (st.inst) st.inst.paint();
+  paintSoon();
   if (st.view === 'tasks') updateChrome();
   if (st.view === 'day') paintStrip();
   if (kind === 'data' || kind === 'calendars') notify?.syncNative();
