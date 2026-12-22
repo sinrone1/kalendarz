@@ -1,16 +1,16 @@
-import { grouped, multi, accounts } from './accounts.js?v=20261222122216';
-import { taskToEvent } from './convert.js?v=20261222122216';
-import { sound } from './sound.js?v=20261222122216';
+import { grouped, multi, accounts } from './accounts.js?v=20261222122856';
+import { taskToEvent } from './convert.js?v=20261222122856';
+import { sound } from './sound.js?v=20261222122856';
 // Arkusze zadań: edytor zadania (z podzadaniami), szybkie dodawanie, edycja projektu.
-import * as D from './dates.js?v=20261222122216';
-import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti, onHold, wasHeld } from './ui.js?v=20261222122216';
-import { timeBtn } from './timepick.js?v=20261222122216';
-import { S, saveSettings } from './store.js?v=20261222122216';
-import { describeRule } from './rrule.js?v=20261222122216';
+import * as D from './dates.js?v=20261222122856';
+import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti, onHold, wasHeld } from './ui.js?v=20261222122856';
+import { timeBtn } from './timepick.js?v=20261222122856';
+import { S, saveSettings } from './store.js?v=20261222122856';
+import { describeRule } from './rrule.js?v=20261222122856';
 import {
   T, listById, taskById, childrenOf, topLevel, createTask, updateTask, deleteTask, toggleDone, changeList, setParent, createList, renameList, deleteList,
   setListInCalendar, setListColor, PALETTE, cleanTag, parseTaskText, listColor, UNDO_MS, openCount, isArchived, activeLists,
-} from './tasks.js?v=20261222122216';
+} from './tasks.js?v=20261222122856';
 
 export function swatches(current, onPick, { allowDefault = true, idp = 'sw' } = {}) {
   const box = h('div', { class: 'swatches', id: idp });
@@ -99,7 +99,14 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
         timeBtn({ id: 'tf-time', minutes: dr.time, placeholder: 'Set time', title: 'Time', clearable: true,
           initial: () => Math.min(23, Math.floor(D.nowMin() / 60) + 1) * 60,
           onPick: (m) => { const old = dr.time; dr.time = m; if (dr.end != null) { dr.end = m == null ? null : Math.min(1435, m + (dr.end - (old ?? m))); if (dr.end <= dr.time) dr.end = null; } renderDue(); } }))));
-      if (dr.time != null) dueCard.append(h('div', { class: 'row' }, h('label', { for: 'tf-end' }, 'End time'), h('div', { class: 'inl' },
+      // standardowo zadanie nie ma długości; po wybraniu Duration pojawia się dokładna godzina końca
+      if (dr.time != null) {
+        const cur = dr.end != null ? dr.end - dr.time : 0, DUR = [0, 15, 30, 45, 60, 90, 120, 180, 240];
+        const lbl = (m) => (!m ? 'None' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`);
+        dueCard.append(h('div', { class: 'row' }, h('label', { for: 'tf-dur' }, 'Duration'), h('select', { id: 'tf-dur', onchange: (e) => { const m = +e.target.value; dr.end = m ? Math.min(1440, dr.time + m) : null; renderDue(); } },
+          (DUR.includes(cur) ? DUR : [...DUR, cur].sort((a, b) => a - b)).map((m) => h('option', { value: String(m), selected: m === cur }, lbl(m))))));
+      }
+      if (dr.time != null && dr.end != null) dueCard.append(h('div', { class: 'row' }, h('label', { for: 'tf-end' }, 'End time'), h('div', { class: 'inl' },
         timeBtn({ id: 'tf-end', minutes: dr.end, placeholder: 'Add end', title: 'End time', clearable: true,
           initial: () => Math.min(1435, dr.time + 60),
           onPick: (m) => { if (m != null && m <= dr.time) { toast('End must be after start', { kind: 'error' }); return false; } dr.end = m; renderDue(); } }))));

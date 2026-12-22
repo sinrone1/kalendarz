@@ -1,9 +1,9 @@
-import { sound } from '../sound.js?v=20261222122216';
+import { sound } from '../sound.js?v=20261222122856';
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261222122216';
-import { eventImageUrl, imageUrlNow } from '../api.js?v=20261222122216';
-import { S, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261222122216';
-import { h, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261222122216';
+import * as D from '../dates.js?v=20261222122856';
+import { eventImageUrl, imageUrlNow } from '../api.js?v=20261222122856';
+import { S, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261222122856';
+import { h, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261222122856';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -25,6 +25,17 @@ export function layoutCluster(items, textMin = 30) {
     for (const it of g.items) { it.n = ends.length; it.depth = g.depth; it.z = i + 1; }
   }
   return items;
+}
+// zadanie bez czasu trwania: blok ma tylko wysokość tekstu (1–2 linie), niezależnie od wysokości godziny
+let mctx = null;
+function pinH(ev, colW, week, TS, max = 2) {
+  const fs = (week ? 11 : 16) * TS, lh = Math.ceil(fs * 1.18), pad = 4;
+  if (max === 1) return lh + pad;
+  mctx = mctx || document.createElement('canvas').getContext('2d'); mctx.font = `500 ${fs}px -apple-system, system-ui, sans-serif`;
+  const room = Math.max(16, colW - 3 - (week ? 9 : 16) - fs * 1.1); // bez marginesów i kółka
+  let lines = 1, x = 0;
+  for (const w of `${ev.title || '(No title)'}`.split(/\s+/)) { const t = mctx.measureText(w).width; if (x > 0 && x + t > room) { lines++; x = 0; } if (t > room) return lh + pad; x += t + fs * 0.27; } // słowo dłuższe niż kolumna: jedna linia z wielokropkiem
+  return Math.min(2, lines) * lh + pad;
 }
 const snap = (m) => Math.round(m / SNAP) * SNAP;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -113,17 +124,17 @@ export function createGrid(ctx, mode, anchor) {
   function evBox(seg, day) {
     const { ev, a, b } = seg;
     const c = evColor(ev);
-    const top = a * ppm, height = Math.max(14, (b - a) * ppm - 1);
+    const top = (seg.pin ? seg.top : a) * ppm, height = seg.pin || Math.max(14, (b - a) * ppm - 1);
     const editable = canEdit(ev); // przenosić można także wydarzenia przechodzące przez północ; długość zmienia się tylko przy wydarzeniu w obrębie jednego dnia
     const resizable = editable && !seg.cont && !seg.contEnd;
     const time = `${D.fmtTime(a)}–${D.fmtTime(b === 1440 ? 1440 : b)}`;
-    const short = height < 34 * TS;
+    const short = !!seg.pin || height < 34 * TS;
     const node = h('div', {
-      class: `ev ${height < 30 * TS ? 's' : ''} ${seg.cont ? 'cont' : ''} ${editable ? 'editable' : ''} ${ev.task ? 'task' : ''} ${ev.done ? 'done' : ''}`, dataset: { key: ev.key },
+      class: `ev ${seg.pin ? (seg.two ? 'pin' : 'pin one') : height < 30 * TS ? 's' : ''} ${seg.cont ? 'cont' : ''} ${editable ? 'editable' : ''} ${ev.task ? 'task' : ''} ${ev.done ? 'done' : ''}`, dataset: { key: ev.key },
       style: { top: `${top}px`, height: `${height}px`, '--c': c, '--bg': bgTint(c, 0.3), '--fg': fgTint(c, 0.62) },
     },
     !short && h('div', { class: 'm tmr' }, ev.allDay ? '' : D.fmtTime(a)),
-    h('div', { class: 't' }, ev.task ? taskDot(ev) : null, ev.title || '(No title)', short ? h('span', { class: 'tm' }, ' ' + D.fmtTime(a)) : null),
+    h('div', { class: 't' }, ev.task ? taskDot(ev) : null, seg.pin ? h('span', { class: 'tx' }, ev.title || '(No title)') : ev.title || '(No title)', short && !seg.pin ? h('span', { class: 'tm' }, ' ' + D.fmtTime(a)) : null),
     height >= 62 * TS && ev.location ? h('div', { class: 'm loc' }, ev.location) : null,
     null); // bez uchwytu do rozciągania: długość zmienia się w edytorze
     void time;
@@ -203,7 +214,14 @@ export function createGrid(ctx, mode, anchor) {
       const col = colEls[i]; col.replaceChildren();
       const textMin = (mode === 'week' ? 30 : 44) * TS / ppm; // wysokość linii godziny + tytułu w minutach
       const indent = mode === 'week' ? 4 : 8;
-      const segs = layoutCluster(dayData(d).timed.map((t) => ({ ...t })), textMin);
+      const colW = col.clientWidth || innerWidth / nd, wk = mode === 'week';
+      const src = dayData(d).timed.map((t) => {
+        if (!t.ev.noEnd) return { ...t };
+        const px = pinH(t.ev, colW, wk, TS, 1), a = Math.min(t.a, 1440 - px / ppm); return { ...t, b: a + px / ppm, pin: px, top: a };
+      });
+      // druga linia tytułu tylko wtedy, gdy blok niczego przez to nie zasłoni
+      for (const t of src) if (t.pin) { const px = pinH(t.ev, colW, wk, TS), b2 = t.top + px / ppm; if (px > t.pin && b2 <= 1440 && !src.some((o) => o !== t && o.a < b2 && o.b > t.top)) { t.pin = px; t.b = b2; t.two = true; } }
+      const segs = layoutCluster(src, textMin);
       for (const seg of segs) {
         const node = evBox(seg, d);
         const off = seg.depth * indent, w = `(100% - ${off}px) / ${seg.n}`;
@@ -295,11 +313,11 @@ export function createGrid(ctx, mode, anchor) {
     const min = (pt.y - ge.top) / ppm;
     if (g.mode === 'drag') {
       const idx = nd === 1 ? 0 : clamp(Math.floor((pt.x - ge.left) / ge.w), LO, HI);
-      const dur = g.seg.b - g.seg.a;
+      const pin = g.seg.pin, dur = pin ? SNAP : g.seg.b - g.seg.a;
       let start = snap(min - g.grab); start = clamp(start, 0, 1440 - dur);
       g.idx = idx; g.start = start; g.end = start + dur;
-      Object.assign(g.ghost.style, { top: `${start * ppm}px`, left: `${idx * ge.w + 2}px`, width: `${ge.w - 5}px`, height: `${dur * ppm - 1}px` });
-      g.ghost.querySelector('.drag-time').textContent = `${D.fmtTime(start)}–${D.fmtTime(g.end)}${nd > 1 ? ' · ' + D.WD_SHORT[D.dow(days[idx])] : ''}`;
+      Object.assign(g.ghost.style, { top: `${start * ppm}px`, left: `${idx * ge.w + 2}px`, width: `${ge.w - 5}px`, height: `${pin || dur * ppm - 1}px` });
+      g.ghost.querySelector('.drag-time').textContent = `${D.fmtTime(start)}${pin ? '' : '–' + D.fmtTime(g.end)}${nd > 1 ? ' · ' + D.WD_SHORT[D.dow(days[idx])] : ''}`;
     } else if (g.mode === 'resize') {
       let end = snap(min); end = clamp(end, g.seg.a + SNAP, 1440);
       g.end = end;
@@ -409,7 +427,7 @@ export function createGrid(ctx, mode, anchor) {
     const idx = nd === 1 ? 0 : clamp(Math.floor((pt.x - ge.left) / ge.w), LO, HI);
     const sr = scroller.getBoundingClientRect();
     if (pt.y < sr.top) return { idx, day: days[idx], min: null };
-    return { idx, day: days[idx], min: clamp(snap((pt.y - ge.top) / ppm - 30), 0, 1380) };
+    return { idx, day: days[idx], min: clamp(snap((pt.y - ge.top) / ppm - (ad.ev.task ? 12 / ppm : 30)), 0, ad.ev.task ? 1425 : 1380) };
   }
   function adPlace(pt) {
     ad.pt = pt;
@@ -421,8 +439,8 @@ export function createGrid(ctx, mode, anchor) {
       ad.label.textContent = `${D.WD_SHORT[D.dow(t.day)]} ${D.ymd(t.day).d} · all day`;
     } else {
       ad.box.hidden = false;
-      Object.assign(ad.box.style, { top: `${t.min * ppm}px`, left: `${t.idx * ge.w + 2}px`, width: `${ge.w - 5}px`, height: `${60 * ppm - 1}px` });
-      ad.label.textContent = `${nd > 1 ? D.WD_SHORT[D.dow(t.day)] + ' ' : ''}${D.fmtTime(t.min)}–${D.fmtTime(Math.min(1440, t.min + 60))}`;
+      Object.assign(ad.box.style, { top: `${t.min * ppm}px`, left: `${t.idx * ge.w + 2}px`, width: `${ge.w - 5}px`, height: `${ad.ev.task ? pinH(ad.ev, ge.w, mode === 'week', TS) : 60 * ppm - 1}px` });
+      ad.label.textContent = `${nd > 1 ? D.WD_SHORT[D.dow(t.day)] + ' ' : ''}${D.fmtTime(t.min)}${ad.ev.task ? '' : '–' + D.fmtTime(Math.min(1440, t.min + 60))}`;
     }
   }
   function adScroll() {

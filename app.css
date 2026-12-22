@@ -808,3 +808,9 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text !i
 .add-cal { display: flex; align-items: center; gap: 14px; min-height: 50px; padding: 0 4px; border: 0; background: none; color: var(--blue); font-size: 1rem; font-weight: 600; } .add-cal span { width: 24px; display: grid; place-items: center; } .add-cal svg { width: 22px; height: 22px; }
 .sheet.busy .sheet-body, .sheet.busy .sheet-btn { opacity: .5; pointer-events: none; }
 #ce-colors { padding: 6px 4px 8px; }
+/* zadanie bez czasu trwania: niski blok na wysokość tekstu */
+.ev.pin { padding-top: 2px !important; padding-bottom: 2px !important; }
+.ev.pin .t { display: flex; align-items: flex-start; line-height: 1.18; } .ev.pin .tdot { margin-top: .2em; }
+.ev.pin .tx { min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.drag-time, .ev.task .drag-time, .chip.task .drag-time { color: #fff !important; }
+.ev.pin.one .tx { display: block; white-space: nowrap; text-overflow: ellipsis; }
