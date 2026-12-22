@@ -1,5 +1,5 @@
 // Wstawia ikony SVG do statycznych przycisków (wykonuje się przed main.js).
-import { ICON } from './ui.js?v=20261222182901';
+import { ICON } from './ui.js?v=20261222183847';
 const put = (sel, svg) => { const el = document.querySelector(sel); if (el) el.innerHTML = svg; };
 put('#search-btn', ICON.search); put('#settings-btn', ICON.gear); put('#cals-btn', ICON.cals); put('#fab', ICON.plus);
 // ikony dolnego paska: jedna siatka 28×28, kreska 1,75, ta sama ramka kalendarza we wszystkich widokach
@@ -13,6 +13,9 @@ export function stripIcon(n) {
 // kropki przy ikonie: ile kolumn jest wybranych (2 obok siebie, 3 w trójkąt, 4 w kwadrat); znak, że ikonę można przytrzymać
 const DOTS = { 2: [[2, 2], [7.5, 2]], 3: [[4.75, 2], [2, 7], [7.5, 7]], 4: [[2, 2], [7.5, 2], [2, 7.5], [7.5, 7.5]] };
 const stripDots = (n) => `<svg class="dots-n" viewBox="0 0 9.5 9.5" aria-hidden="true">${DOTS[n].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2"/>`).join('')}</svg>`;
+// miesiąc / rok pod jedną ikoną; jedna kropka: ikonę też można przytrzymać
+export const monthIcon = (mode) => (mode === 'year' ? TI(FRAME + [13, 17.25].flatMap((y) => [8, 12.4, 16.8].map((x) => `<rect x="${x}" y="${y}" width="3.2" height="3" rx=".9" fill="currentColor" stroke="none"/>`)).join('')) : TAB.month);
+export const setMonthIcon = (mode) => put('#tabs [data-view="month"] .i', monthIcon(mode) + '<svg class="dots-n" viewBox="0 0 9.5 9.5" aria-hidden="true"><circle cx="2" cy="2" r="2"/></svg>');
 export const setStripIcon = (n) => put('#tabs [data-view="days3"] .i', stripIcon(n) + stripDots(n));
 const TAB = {
   day: TI(FRAME + '<rect x="8" y="13.5" width="12" height="6.5" rx="1.75" fill="currentColor" stroke="none"/>'),

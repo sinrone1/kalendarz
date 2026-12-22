@@ -1,21 +1,22 @@
-import { expired } from './accounts.js?v=20261222182901';
-import { sound, setSoundOn } from './sound.js?v=20261222182901';
+import { expired } from './accounts.js?v=20261222183847';
+import { sound, setSoundOn } from './sound.js?v=20261222183847';
 // Start aplikacji, nawigacja (widoki, daty, gesty przesunięcia), synchronizacja w tle.
-import * as D from './dates.js?v=20261222182901';
-import { api } from './api.js?v=20261222182901';
-import { S, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, calSets, activeSet, flush, ensureRange } from './store.js?v=20261222182901';
-import { h, $, $$, ICON, onHold, wasHeld, bindPointer, lock, toast, rgba, applyTheme, applyAccent, applyTextScale, applyFont } from './ui.js?v=20261222182901';
-import { createGrid, stripN } from './views/grid.js?v=20261222182901';
-import { setStripIcon, stripIcon } from './chrome.js?v=20261222182901';
-import { createMonth } from './views/month.js?v=20261222182901';
-import { createAgenda } from './views/agenda.js?v=20261222182901';
-import { createTasksView } from './views/tasks.js?v=20261222182901';
-import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261222182901';
-import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261222182901';
-import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261222182901';
-import { openSearch, openCalendars, openSettings, connectAccount } from './panels.js?v=20261222182901';
-import { initNotify, bodyText } from './notify.js?v=20261222182901';
-import { newDraft } from './store.js?v=20261222182901';
+import * as D from './dates.js?v=20261222183847';
+import { api } from './api.js?v=20261222183847';
+import { S, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, calSets, activeSet, flush, ensureRange } from './store.js?v=20261222183847';
+import { h, $, $$, ICON, onHold, wasHeld, bindPointer, lock, toast, rgba, applyTheme, applyAccent, applyTextScale, applyFont } from './ui.js?v=20261222183847';
+import { createGrid, stripN } from './views/grid.js?v=20261222183847';
+import { setStripIcon, stripIcon, setMonthIcon, monthIcon } from './chrome.js?v=20261222183847';
+import { createYear } from './views/year.js?v=20261222183847';
+import { createMonth } from './views/month.js?v=20261222183847';
+import { createAgenda } from './views/agenda.js?v=20261222183847';
+import { createTasksView } from './views/tasks.js?v=20261222183847';
+import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261222183847';
+import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261222183847';
+import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261222183847';
+import { openSearch, openCalendars, openSettings, connectAccount } from './panels.js?v=20261222183847';
+import { initNotify, bodyText } from './notify.js?v=20261222183847';
+import { newDraft } from './store.js?v=20261222183847';
 
 const host = $('#view'), strip = $('#strip'), titleText = $('#titleText'), subtitle = $('#subtitle'), statusChip = $('#status');
 const st = { view: 'day', cursor: D.today(), inst: null, busy: false };
@@ -71,6 +72,7 @@ const ctx = {
   },
   refresh: () => st.inst?.paint(),
   jumpToEvent(ev) { setCursor(ev.startDay, true); setTimeout(() => openDetails(ctx, ev), 120); },
+  openMonth: (first, btn) => openMonth(first, btn),
   rebuild: () => show(st.view, st.cursor, 0),
   afterSave(dr) { const d = dr.startDay; if (d !== st.cursor) setCursor(d, true); },
   showLogin: (msg) => showLogin(msg),
@@ -79,9 +81,11 @@ const ctx = {
 window.__kal = { ctx, st, S, T, sync: syncEverything }; // diagnostyka i testy e2e
 
 // ---- widoki ---------------------------------------------------------------------------------------------------
-const makeInst = (kind, anchor) => kind === 'tasks' ? createTasksView(ctx) : kind === 'day' || kind === 'days3' || kind === 'week' ? createGrid(ctx, kind, anchor) : kind === 'month' ? createMonth(ctx, anchor) : createAgenda(ctx, anchor);
-const stepOf = (kind, cursor, dir) => kind === 'day' ? cursor + dir : kind === 'days3' ? cursor + dir : kind === 'week' ? cursor + 7 * dir : D.addMonths(cursor, dir);
-const rangeOf = (kind, c) => kind === 'day' ? [c - 1, c + 1] : kind === 'days3' ? [c - 2, c + stripN() + 2] : kind === 'week' ? [D.weekStart(c) - 7, D.weekStart(c) + 14] : [D.monthStart(c) - 7, D.addMonths(c, 1) + 7];
+const makeInst = (kind, anchor) => kind === 'tasks' ? createTasksView(ctx) : kind === 'day' || kind === 'days3' || kind === 'week' ? createGrid(ctx, kind, anchor) : kind === 'month' ? createMonth(ctx, anchor) : kind === 'year' ? createYear(ctx, anchor) : createAgenda(ctx, anchor);
+const stepOf = (kind, cursor, dir) => kind === 'day' ? cursor + dir : kind === 'days3' ? cursor + dir : kind === 'week' ? cursor + 7 * dir : D.addMonths(cursor, kind === 'year' ? 12 * dir : dir);
+// rok dociąga wydarzenia tylko dla poprzedniego, bieżącego i następnego, żeby przewijanie lat nie pobierało całej historii
+const yearRange = (c) => { const y = D.ymd(c).y; return Math.abs(y - D.ymd(D.today()).y) > 1 ? [D.today(), D.today()] : [D.dayFromYmd(y, 1, 1), D.dayFromYmd(y, 12, 31)]; };
+const rangeOf = (kind, c) => kind === 'year' ? yearRange(c) : kind === 'day' ? [c - 1, c + 1] : kind === 'days3' ? [c - 2, c + stripN() + 2] : kind === 'week' ? [D.weekStart(c) - 7, D.weekStart(c) + 14] : [D.monthStart(c) - 7, D.addMonths(c, 1) + 7];
 
 function show(kind, cursor, dir = 0) {
   const old = st.inst;
@@ -120,12 +124,29 @@ function setCursor(day, animate = true) {
   if (kind === 'tasks') { st.cursor = day; return; }
   if (kind === 'agenda') { st.cursor = day; show('agenda', day, 0); return; }
   if (kind === 'month' && D.ymd(day).mo === D.ymd(st.cursor).mo && D.ymd(day).y === D.ymd(st.cursor).y) { st.cursor = day; st.inst.paint(); updateChrome(); return; }
+  if (kind === 'year' && D.ymd(day).y === D.ymd(st.cursor).y) { st.cursor = day; st.inst.paint(); updateChrome(); return; }
   if (kind === 'week' && D.weekStart(day) === D.weekStart(st.cursor)) { st.cursor = day; show('week', day, 0); return; }
   show(kind, day, animate ? dir : 0);
 }
 function goDay(d) { if (st.view === 'day') return setCursor(d); const dir = d >= st.cursor ? 1 : -1; show('day', d, dir); } // wejście w dzień nie zmienia widoku zapamiętanego jako domyślny
 function selectDay(d) { setCursor(d); }
 function setView(kind) { if (kind === st.view) return; S.settings.view = kind; saveSettings(); show(kind, st.cursor, 0); if (kind === 'tasks') syncEverything(); }
+// miesiąc i rok dzielą jedną ikonę; przejście między nimi to przybliżenie i oddalenie wokół miesiąca
+const monthMode = () => (S.settings.monthMode === 'year' ? 'year' : 'month');
+function zoomTo(kind, day, r) {
+  show(kind, day, 0);
+  const inst = st.inst, box = host.getBoundingClientRect();
+  requestAnimationFrame(() => {
+    r = r || inst.spot?.(day)?.getBoundingClientRect(); if (!r) return;
+    inst.el.style.transformOrigin = `${r.left + r.width / 2 - box.left}px ${r.top + r.height / 2 - box.top}px`;
+    try { inst.el.animate([{ transform: `scale(${kind === 'month' ? 0.3 : 2.4})`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.25, .75, .2, 1)' }).onfinish = () => { inst.el.style.transformOrigin = ''; }; } catch { /* bez animacji */ }
+  });
+}
+function toMonthMode(v) { S.settings.view = v; saveSettings(); if (v === 'year' && st.view === 'month') zoomTo('year', st.cursor); else show(v, st.cursor, 0); }
+function openMonth(first, btn) { // z widoku roku; nie zmienia widoku zapamiętanego jako domyślny
+  const t = D.today(), same = (d) => D.monthStart(d) === first; sound('into');
+  zoomTo('month', same(st.cursor) ? st.cursor : same(t) ? t : first, btn.getBoundingClientRect());
+}
 function goToday() {
   const t = D.today();
   if (st.cursor === t) { st.inst?.scrollToNow?.(); if (st.view === 'agenda' || st.view === 'month') st.inst?.scrollToDefault?.(); return; }
@@ -135,11 +156,12 @@ function goToday() {
 function updateChrome() {
   const { y, mo } = D.ymd(st.cursor);
   if (st.view === 'tasks') titleText.textContent = 'Tasks';
+  else if (st.view === 'year') { const yr = document.createElement('span'); yr.className = 'yr'; yr.textContent = String(y); titleText.replaceChildren(yr); }
   else { const yr = document.createElement('span'); yr.className = 'yr'; yr.textContent = ` ${y}`; titleText.replaceChildren(D.MONTHS[mo - 1], yr); }
   titleText.dataset.full = `${D.MONTHS[mo - 1]} ${y}`;
   subtitle.textContent = st.view === 'tasks' ? (T.lists.length ? `${T.tasks.filter((t) => !t.done).length} to do` : '') : st.view === 'days3' ? (() => { const a = D.ymd(st.cursor), b = D.ymd(st.cursor + stripN() - 1); return a.mo === b.mo ? `${a.d}–${b.d} ${D.MONTHS_GEN[b.mo - 1]}` : `${a.d} ${D.MONTHS_GEN[a.mo - 1].slice(0, 3)} – ${b.d} ${D.MONTHS_GEN[b.mo - 1].slice(0, 3)}`; })() : st.view === 'day' ? `${D.fmtDayLong(st.cursor)} · wk ${D.isoWeek(st.cursor)}` : st.view === 'week' ? `Week ${D.isoWeek(st.cursor)} · ${D.ymd(D.weekStart(st.cursor)).d}–${D.ymd(D.weekStart(st.cursor) + 6).d} ${D.MONTHS_GEN[D.ymd(D.weekStart(st.cursor) + 6).mo - 1].slice(0, 3)}` : '';
   const set = activeSet(); if (set && set !== calSets()[0] && st.view !== 'tasks') subtitle.replaceChildren(h('b', { class: 'set-name' }, set.name), subtitle.textContent ? ' · ' + subtitle.textContent : '');
-  for (const b of $$('#tabs button')) b.setAttribute('aria-selected', String(b.dataset.view === st.view));
+  for (const b of $$('#tabs button')) b.setAttribute('aria-selected', String(b.dataset.view === (st.view === 'year' ? 'month' : st.view)));
   strip.hidden = st.view !== 'day';
   document.body.dataset.view = st.view;
   if (st.view === 'day') paintStrip();
@@ -242,28 +264,34 @@ fab.addEventListener('click', () => {
   document.body.append(fabMenu); fab.classList.add('open');
 });
 titleText.addEventListener('click', () => { if (st.view !== 'tasks') goToday(); }); // stays in the current view, no pop-up calendar
-for (const b of $$('#tabs button')) b.addEventListener('click', () => { if (wasHeld(b)) return; if (st.view !== b.dataset.view) sound('view_' + b.dataset.view); setView(b.dataset.view); });
-// przytrzymanie ikony kilku dni: wybór 2, 3 albo 4 kolumn; można puścić palec i stuknąć albo zjechać na opcję bez odrywania
-const stripBtn = $('#tabs [data-view="days3"]');
-let stripMenu = null;
-function closeStripMenu() { if (!stripMenu) return; const m = stripMenu; stripMenu = null; m.classList.add('out'); setTimeout(() => m.remove(), 180); }
-function syncStripBtn() { setStripIcon(stripN()); stripBtn.setAttribute('aria-label', `${stripN()} days`); }
-function pickStrip(n) {
-  closeStripMenu();
+for (const b of $$('#tabs button')) b.addEventListener('click', () => { if (wasHeld(b)) return; const v = b.dataset.view === 'month' ? monthMode() : b.dataset.view; if (st.view === v) return; sound('view_' + v); if (v === 'year') toMonthMode(v); else setView(v); });
+// przytrzymanie ikony na dolnym pasku: menu z wariantami widoku; można puścić palec i stuknąć albo zjechać na opcję bez odrywania
+let holdOpen = null;
+function closeHoldMenu() { if (!holdOpen) return; const m = holdOpen; holdOpen = null; m.classList.add('out'); setTimeout(() => m.remove(), 180); }
+function holdMenu(btn, options, pick) { // options() -> [[wartość, ikona, napis, wybrana]]
+  const choose = (v) => { closeHoldMenu(); pick(v); };
+  onHold(btn, () => {
+    closeHoldMenu(); sound('pick');
+    const r = btn.getBoundingClientRect(), opts = options();
+    const box = h('div', { class: 'strip-pop', role: 'menu', style: { bottom: `${innerHeight - r.top + 8}px`, left: `${Math.max(10, r.left + r.width / 2 - 56)}px` } },
+      opts.map(([v, icon, label, on]) => h('button', { type: 'button', role: 'menuitemradio', class: `strip-opt ${on ? 'on' : ''}`, 'data-n': v, 'aria-checked': String(on), onclick: () => choose(v) }, h('i', { html: icon }), h('span', {}, label))));
+    // puszczenie palca po przytrzymaniu nie zamyka menu
+    holdOpen = h('div', { class: 'strip-menu' }, h('div', { class: 'fab-scrim', onpointerdown: (e) => { e.currentTarget.dataset.own = '1'; }, onclick: (e) => { if (e.currentTarget.dataset.own) closeHoldMenu(); } }), box);
+    document.body.append(holdOpen);
+  }, 350);
+  const optAt = (e) => (holdOpen ? document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.strip-opt') : null);
+  btn.addEventListener('pointermove', (e) => { if (!holdOpen) return; const o = optAt(e); for (const b of holdOpen.querySelectorAll('.strip-opt')) b.classList.toggle('hot', b === o); });
+  btn.addEventListener('pointerup', (e) => { const o = optAt(e), v = o && options().find((x) => String(x[0]) === o.dataset.n); if (v) choose(v[0]); });
+}
+const stripBtn = $('#tabs [data-view="days3"]'), monthBtn = $('#tabs [data-view="month"]');
+function syncStripBtn() { setStripIcon(stripN()); stripBtn.setAttribute('aria-label', `${stripN()} days`); setMonthIcon(monthMode()); monthBtn.setAttribute('aria-label', monthMode() === 'year' ? 'Year' : 'Month'); }
+holdMenu(stripBtn, () => [2, 3, 4].map((n) => [n, stripIcon(n), `${n} days`, n === stripN()]), (n) => {
   if (st.view === 'days3' && n === stripN()) return;
   sound('view_days3'); S.settings.stripDays = n; S.settings.view = 'days3'; saveSettings(); syncStripBtn(); show('days3', st.cursor, 0);
-}
-onHold(stripBtn, () => {
-  closeStripMenu(); sound('pick');
-  const r = stripBtn.getBoundingClientRect();
-  const box = h('div', { class: 'strip-pop', role: 'menu', style: { bottom: `${innerHeight - r.top + 8}px`, left: `${Math.max(10, r.left + r.width / 2 - 56)}px` } },
-    [2, 3, 4].map((n) => h('button', { type: 'button', role: 'menuitemradio', class: `strip-opt ${n === stripN() ? 'on' : ''}`, 'data-n': n, 'aria-checked': String(n === stripN()), onclick: () => pickStrip(n) }, h('i', { html: stripIcon(n) }), h('span', {}, `${n} days`))));
-  stripMenu = h('div', { class: 'strip-menu' }, h('div', { class: 'fab-scrim', onpointerdown: (e) => { e.currentTarget.dataset.own = '1'; }, onclick: (e) => { if (e.currentTarget.dataset.own) closeStripMenu(); } }), box);
-  document.body.append(stripMenu);
-}, 350);
-const optAt = (e) => (stripMenu ? document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.strip-opt') : null);
-stripBtn.addEventListener('pointermove', (e) => { if (!stripMenu) return; const o = optAt(e); for (const b of stripMenu.querySelectorAll('.strip-opt')) b.classList.toggle('hot', b === o); });
-stripBtn.addEventListener('pointerup', (e) => { const o = optAt(e); if (o) pickStrip(+o.dataset.n); });
+});
+holdMenu(monthBtn, () => [['month', monthIcon('month'), 'Month', monthMode() === 'month'], ['year', monthIcon('year'), 'Year', monthMode() === 'year']], (v) => {
+  S.settings.monthMode = v; saveSettings(); syncStripBtn(); if (st.view === v) return; sound('view_' + v); toMonthMode(v);
+});
 window.addEventListener('kal:textsize', () => { if (['day', 'days3', 'week'].includes(st.view)) ctx.rebuild(); });
 document.addEventListener('keydown', (e) => {
   if (e.target.closest?.('input,textarea,select') || document.querySelector('.sheet-root')) return;
@@ -340,7 +368,7 @@ setInterval(() => { if (!document.hidden) tellExpired(); }, 15000);
 ctx.tasksSettingChanged = () => { applyTasksSetting(); syncEverything(); };
 async function startApp() {
   $('#login').hidden = true;
-  st.view = ['day', 'days3', 'week', 'month', 'agenda', 'tasks'].includes(S.settings.view) && (S.settings.view !== 'tasks' || tasksEnabled()) ? S.settings.view : 'days3';
+  st.view = ['day', 'days3', 'week', 'month', 'year', 'agenda', 'tasks'].includes(S.settings.view) && (S.settings.view !== 'tasks' || tasksEnabled()) ? S.settings.view : 'days3';
   st.cursor = D.today();
   show(st.view, st.cursor, 0);
   paintStatus();

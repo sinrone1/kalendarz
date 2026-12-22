@@ -70,7 +70,7 @@ const SOUNDS = {
   sort: () => [0, 1, 2].forEach((i) => tap(460 + i * 90, { at: i * 0.045, vol: 0.35, dur: 0.03, click: 0.25 })),   // szybkie przetasowanie
   chip0: view(420), chip1: view(460), chip2: view(500), chip3: view(545), chip4: view(590), chip5: view(640),
   // widoki: to samo tapnięcie, minimalnie wyższe im dalej w prawo na pasku
-  view_day: view(400), view_days3: view(440), view_week: view(480), view_month: view(525), view_agenda: view(575), view_tasks: view(630),
+  view_day: view(400), view_days3: view(440), view_week: view(480), view_month: view(525), view_year: view(550), view_agenda: view(575), view_tasks: view(630),
 };
 export function sound(name) { if (!on || !SOUNDS[name]) return; try { if (ac()) SOUNDS[name](); } catch { /* brak dźwięku to nie błąd */ } }
 

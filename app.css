@@ -895,3 +895,13 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text !i
 /* wybór fontu */
 .font-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: 100%; } .font-b { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 68px; padding: 8px 2px; border: 1.5px solid transparent; border-radius: 12px; background: var(--s3); color: var(--t1); } :root[data-theme="light"] .font-b { background: var(--s1); }
 .font-b b { font-size: 1.4118rem; font-weight: 600; line-height: 1.15; } .font-b span { max-width: 100%; font-size: min(0.6471rem, 13px); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t2); } .font-b.on { border-color: var(--blue); } .font-b.on span, .font-b.on b { color: var(--blue); } .font-row { align-items: stretch; }
+/* widok roku */
+.page.year { display: flex; padding: 6px 12px 10px; } .y-grid { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 6px 14px; touch-action: pan-y; }
+.y-mo { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 4px 0 0; border: 0; border-radius: 10px; background: none; color: var(--t1); font: inherit; text-align: left; transition: transform .15s ease; } .y-mo:active { transform: scale(.96); }
+.y-mo b { flex: none; font-size: min(1rem, 22px); font-weight: 700; line-height: 1.2; padding: 0 0 3px 2px; } .y-mo b.cur { color: var(--blue); }
+.y-days { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: repeat(6, minmax(0, 1fr)); gap: 1px; }
+.y-days i { display: flex; align-items: center; justify-content: center; border-radius: 4px; font-style: normal; font-size: min(0.5882rem, 11.5px); font-weight: 600; line-height: 1; transition: background-color .5s ease; } .y-days i.we { color: var(--t2); }
+.y-days i.n1 { background: color-mix(in srgb, var(--blue) 14%, transparent); } .y-days i.n2 { background: color-mix(in srgb, var(--blue) 28%, transparent); } .y-days i.n3 { background: color-mix(in srgb, var(--blue) 46%, transparent); } .y-days i.n2.we, .y-days i.n3.we { color: var(--t1); }
+.y-days i.today { background: var(--blue); color: #fff; font-weight: 700; border-radius: 50%; aspect-ratio: 1; align-self: center; justify-self: center; height: auto; width: min(100%, 18px); }
+#tabs button[data-view="month"] { touch-action: none; -webkit-touch-callout: none; } #tabs button[data-view="month"] .i { position: relative; }
+body[data-view="year"] #fab { display: none; } /* plus zasłaniałby grudzień */
