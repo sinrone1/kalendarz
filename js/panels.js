@@ -1,13 +1,13 @@
-import { accounts, canAdd, nsOf, needsSignIn, grouped, addAccount, signInAccount, removeAccount } from './accounts.js?v=20261222131143';
-import { sound, setSoundOn } from './sound.js?v=20261222131143';
+import { accounts, canAdd, nsOf, needsSignIn, grouped, addAccount, signInAccount, removeAccount } from './accounts.js?v=20261222131403';
+import { sound, setSoundOn } from './sound.js?v=20261222131403';
 // Panele: wyszukiwarka, kalendarze, ustawienia.
-import * as D from './dates.js?v=20261222131143';
-import { S, subscribe, calById, calSets, activeSet, createSet, applySet, renameSet, deleteSet, dropAccount, createCalendar, editCalendar, removeCalendar, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261222131143';
-import { h, sheet, actionSheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent, TEXT_SIZES, applyTextScale } from './ui.js?v=20261222131143';
-import { support, requestPermission } from './notify.js?v=20261222131143';
-import * as db from './db.js?v=20261222131143';
-import { searchTasks, syncEverything, tasksEnabled, T, listById, setListInCalendar, listColor, activeLists, dropAccountTasks } from './tasks.js?v=20261222131143';
-import { dueLabel, openListSheet } from './tasksheets.js?v=20261222131143';
+import * as D from './dates.js?v=20261222131403';
+import { S, subscribe, calById, calSets, activeSet, createSet, applySet, renameSet, deleteSet, dropAccount, createCalendar, editCalendar, removeCalendar, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261222131403';
+import { h, sheet, actionSheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent, TEXT_SIZES, applyTextScale } from './ui.js?v=20261222131403';
+import { support, requestPermission } from './notify.js?v=20261222131403';
+import * as db from './db.js?v=20261222131403';
+import { searchTasks, syncEverything, tasksEnabled, T, listById, setListInCalendar, listColor, activeLists, dropAccountTasks } from './tasks.js?v=20261222131403';
+import { dueLabel, openListSheet } from './tasksheets.js?v=20261222131403';
 
 // ---- wyszukiwarka ---------------------------------------------------------------------------------------
 export function openSearch(ctx) {
