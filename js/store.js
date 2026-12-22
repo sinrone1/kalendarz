@@ -1,9 +1,9 @@
-import { needsSignIn, nsOf, rawOf } from './accounts.js?v=20261222150843';
+import { needsSignIn, nsOf, rawOf } from './accounts.js?v=20261222151006';
 // Stan aplikacji, cache, synchronizacja dwukierunkowa z Google Calendar, kolejka zmian offline.
-import * as D from './dates.js?v=20261222150843';
-import { api, ApiError } from './api.js?v=20261222150843';
-import * as db from './db.js?v=20261222150843';
-import { parseRule, buildRule, countBefore, untilString, untilFromMs } from './rrule.js?v=20261222150843';
+import * as D from './dates.js?v=20261222151006';
+import { api, ApiError } from './api.js?v=20261222151006';
+import * as db from './db.js?v=20261222151006';
+import { parseRule, buildRule, countBefore, untilString, untilFromMs } from './rrule.js?v=20261222151006';
 
 const blocked = (op) => needsSignIn(op.calId) || (op.dest && needsSignIn(op.dest)); // zmiana czeka na ponowne logowanie do swojego konta
 export const KEY_SEP = '\u0001';
@@ -156,6 +156,7 @@ export async function init() {
   }
   try { const ls = JSON.parse(localStorage.getItem(LS_SETTINGS) || 'null'); if (ls) Object.assign(S.settings, ls); } catch { /* */ }
   for (const rec of await db.eventsTable.all()) { const ev = norm(rec.raw, rec.calId); S.events.set(ev.key, ev); }
+  await dropExpandedMasters();
   S.queue = (await db.queueTable.all()).sort((a, b) => a.qid - b.qid);
   emit('init');
 }
@@ -178,6 +179,15 @@ async function replaceCal(calId, rawItems) {
   const recs = [];
   for (const raw of rawItems) { if (raw.status === 'cancelled' || pendingDeleted(calId, raw)) continue; const ev = norm(raw, calId); S.events.set(ev.key, ev); recs.push(evRecord(ev)); }
   await db.eventsTable.delMany(old); await db.eventsTable.putMany(recs);
+}
+// Nowa seria jest lokalnie jednym wpisem (wzorcem), a z Google wraca rozpisana na wystąpienia: wzorzec trzeba wtedy usunąć,
+// inaczej pierwszy dzień widać podwójnie
+async function dropExpandedMasters() {
+  const del = new Set();
+  for (const e of S.events.values()) if (e.recurringId) { const k = keyOf(e.calId, e.recurringId); if (S.events.has(k)) del.add(k); }
+  if (!del.size) return;
+  for (const k of del) S.events.delete(k);
+  await db.eventsTable.delMany([...del]);
 }
 async function applyIncremental(calId, rawItems) {
   const del = [], put = [];
@@ -240,6 +250,7 @@ export function syncAll(opts = {}) {
       let i = 0;
       const worker = async () => { while (i < targets.length) { const cal = targets[i++]; try { await syncCal(cal, { full: !!opts.full }); } catch (e) { if (!e.acct) throw e; } emit('data'); } };
       await Promise.all([worker(), worker(), worker()]);
+      await dropExpandedMasters(); emit('data');
       S.lastSync = Date.now();
       await persistMeta();
     } catch (e) {
@@ -392,7 +403,7 @@ export function flush() {
     for (const op of [...S.queue]) {
       if (op.hold && op.hold > Date.now()) continue;
       if (blocked(op)) continue;
-      try { await runOp(op); await dropOp(op); S.online = true; }
+      try { await runOp(op); await dropOp(op); S.online = true; if (op.body?.recurrence) setTimeout(() => syncAll(), 600); } // seria: od razu pobierz jej kolejne dni
       catch (e) {
         if (e instanceof ApiError && e.reauth) { S.authRequired = true; bus.dispatchEvent(new Event('reauth')); return { stalled: true }; }
         if (e instanceof ApiError && e.acct) continue;
