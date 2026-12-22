@@ -789,3 +789,6 @@ a.lnk, .notes a, .notes-view a { color: var(--blue); text-decoration: underline;
 .settings .row select { min-width: 0; flex: 0 1 auto; text-overflow: ellipsis; }
 #titleText { font-size: min(1.5294rem, 7.4vw); } /* przy powiększonym tekście miesiąc z rokiem zostaje w jednej linii */
 .cell .dn { border-radius: 1rem; min-width: min(1.2941rem, 100%); }
+/* jak w aplikacji: tekst interfejsu się nie zaznacza, tylko pola do pisania */
+html, body, body * { -webkit-user-select: none; user-select: none; }
+input, textarea, select, [contenteditable="true"] { -webkit-user-select: text !important; user-select: text !important; -webkit-touch-callout: default; }
