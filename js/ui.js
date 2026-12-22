@@ -1,4 +1,4 @@
-import { sound, soundForToast } from './sound.js?v=20261222135820';
+import { sound, soundForToast } from './sound.js?v=20261222140658';
 // Drobne narzędzia UI: tworzenie DOM, ikony, arkusze (bottom sheets), toasty, gesty wspólne.
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
@@ -53,6 +53,24 @@ export const ICON = {
   refresh: P('<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>'),
   offline: P('<path d="M2 2l20 20M8.5 16.4a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5-2.7M2 8.8a15 15 0 0 1 4.2-2.6M19 12.9a10 10 0 0 0-2-1.6M22 8.8A15 15 0 0 0 12 5"/><circle cx="12" cy="20" r="1" fill="currentColor"/>'),
 };
+
+// Klawiatura iPhone'a przesuwa widoczny fragment strony w górę, razem z nagłówkiem okna (Cancel / Save).
+// Okna dopasowują się więc do tego, co naprawdę widać: nagłówek zostaje na górze, a przewija się tylko treść.
+(function followKeyboard() {
+  const vv = typeof window !== 'undefined' && window.visualViewport; if (!vv) return;
+  const de = document.documentElement; let last = '', raf = 0;
+  const apply = () => {
+    raf = 0; const kb = vv.scale < 1.05 && de.clientHeight - vv.height > 100;
+    de.classList.toggle('kb', kb);
+    if (!kb) { last = ''; de.style.removeProperty('--vvt'); de.style.removeProperty('--vvh'); return; }
+    de.style.setProperty('--vvt', `${Math.max(0, vv.offsetTop)}px`); de.style.setProperty('--vvh', `${vv.height}px`);
+    const size = String(Math.round(vv.height));
+    if (size !== last) { last = size; setTimeout(() => { const a = document.activeElement; if (a?.closest?.('.sheet-body')) a.scrollIntoView({ block: 'nearest' }); }, 60); }
+  };
+  const later = () => { if (!raf) raf = requestAnimationFrame(apply); };
+  vv.addEventListener('resize', later); vv.addEventListener('scroll', later);
+  document.addEventListener('focusin', () => setTimeout(later, 350)); document.addEventListener('focusout', () => setTimeout(later, 350));
+})();
 
 let zTop = 100;
 const overlays = () => document.getElementById('overlays');
@@ -276,7 +294,7 @@ export function emojiButton(initial, onChange) {
     const s = sheet({ title: 'Emoji', tall: true, cls: 'emoji-sheet', body: h('div', {}, h('div', { class: 'emo-top' }, search, cats), list),
       left: { label: 'Cancel', onClick: (a) => a.close() }, right: cur ? { label: 'Remove', onClick: (a) => { set(''); a.close(); }, attrs: { id: 'emo-remove' } } : null });
     let groups;
-    try { groups = (await import('./emoji-data.js?v=20261222135820')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
+    try { groups = (await import('./emoji-data.js?v=20261222140658')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
     catch { list.replaceChildren(h('div', { class: 'muted emo-loading' }, 'Could not load emoji. Check the connection.')); return; }
     const sections = [];
     const renderAll = () => {

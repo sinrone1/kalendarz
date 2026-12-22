@@ -1,14 +1,14 @@
-import { createSorter } from '../dragsort.js?v=20261222135820';
-import { askText } from '../panels.js?v=20261222135820';
-import { sound } from '../sound.js?v=20261222135820';
+import { createSorter } from '../dragsort.js?v=20261222140658';
+import { askText } from '../panels.js?v=20261222140658';
+import { sound } from '../sound.js?v=20261222140658';
 // Widok „Zadania”: Dziś, Nadchodzące, Bez terminu oraz projekty (listy Google Tasks) z podzadaniami.
-import * as D from '../dates.js?v=20261222135820';
-import { S, saveSettings } from '../store.js?v=20261222135820';
-import { h, linkify, actionSheet, toast, ICON, confetti, onHold, wasHeld } from '../ui.js?v=20261222135820';
+import * as D from '../dates.js?v=20261222140658';
+import { S, saveSettings } from '../store.js?v=20261222140658';
+import { h, linkify, actionSheet, toast, ICON, confetti, onHold, wasHeld } from '../ui.js?v=20261222140658';
 import {
   T, listById, childrenOf, topLevel, toggleDone, skipTask, updateTask, bucketOf, sortFlat, listColor, openCount, syncTasks, tasksEnabled, isArchived, isPinned, setPinned, setArchived, projSort, setProjSort, sortProjects, kvGet, headsOf, headId, addHead, setHeads, moveTask, taskCmp, viewSort, sortsFor, setViewSort, setViewOrder,
-} from '../tasks.js?v=20261222135820';
-import { openTaskEditor, openListSheet, askDeleteProject, askClose, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261222135820';
+} from '../tasks.js?v=20261222140658';
+import { openTaskEditor, openListSheet, askDeleteProject, askClose, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261222140658';
 
 export const SMART = [['today', 'Today'], ['upcoming', 'Upcoming'], ['none', 'No date'], ['projects', 'Projects'], ['all', 'All tasks'], ['completed', 'Done']];
 
@@ -57,7 +57,7 @@ export function taskRow(ctx, t, { showList = false, indent = false, parent = nul
   if (parent && showList) meta.push(h('span', { class: 'm' }, '↳ ' + parent.title));
   return h('div', { class: `t-row ${t.done ? 'done' : ''} ${indent ? 'sub' : ''}`, role: 'button', tabindex: '0', dataset: { key: t.key }, onclick: () => openTaskEditor(ctx, { task: t }),
     onkeydown: (e) => { if (e.key === 'Enter') openTaskEditor(ctx, { task: t }); } },
-  check, h('div', { class: 't-main' }, h('div', { class: 't-title' }, t.title || '(No title)'), meta.length ? h('div', { class: 't-meta' }, meta) : null),
+  check, h('div', { class: 't-main' }, h('div', { class: 't-title' }, t.title || '(No title)'), t.notes?.trim() ? h('div', { class: 't-note-l' }, t.notes.trim().replace(/\n\s*\n+/g, '\n')) : null, meta.length ? h('div', { class: 't-meta' }, meta) : null),
   fold ? h('button', { type: 'button', class: `t-fold ${fold.open ? 'open' : ''}`, 'aria-expanded': String(fold.open), 'aria-label': fold.open ? 'Hide subtasks' : 'Show subtasks', html: CHEV,
     onclick: (e) => { e.stopPropagation(); fold.toggle(); }, onkeydown: (e) => e.stopPropagation() }) : null);
 }
