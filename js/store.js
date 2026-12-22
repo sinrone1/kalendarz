@@ -1,9 +1,9 @@
-import { needsSignIn, nsOf, rawOf } from './accounts.js?v=20261222141100';
+import { needsSignIn, nsOf, rawOf } from './accounts.js?v=20261222141559';
 // Stan aplikacji, cache, synchronizacja dwukierunkowa z Google Calendar, kolejka zmian offline.
-import * as D from './dates.js?v=20261222141100';
-import { api, ApiError } from './api.js?v=20261222141100';
-import * as db from './db.js?v=20261222141100';
-import { parseRule, buildRule, countBefore, untilString, untilFromMs } from './rrule.js?v=20261222141100';
+import * as D from './dates.js?v=20261222141559';
+import { api, ApiError } from './api.js?v=20261222141559';
+import * as db from './db.js?v=20261222141559';
+import { parseRule, buildRule, countBefore, untilString, untilFromMs } from './rrule.js?v=20261222141559';
 
 const blocked = (op) => needsSignIn(op.calId) || (op.dest && needsSignIn(op.dest)); // zmiana czeka na ponowne logowanie do swojego konta
 export const KEY_SEP = '\u0001';
@@ -98,6 +98,17 @@ export function defaultCalendar() {
 }
 
 // ---- indeks dni ----------------------------------------------------------------------------
+// Kolejność pozycji całodniowych jest ręczna (ułożona palcem). Pamięta ją lista skrótów w 'v:allday';
+// nowe pozycje trafiają na dół. Wydarzenie cykliczne ma jedno miejsce dla wszystkich powtórzeń.
+export const keyHash = (s) => { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return (x >>> 0).toString(36); };
+export const adHash = (ev) => keyHash(ev.task ? ev.task.key : `${ev.calId}\u0001${ev.recurringId || ev.id}`);
+export const adOrder = () => S.settings.taskKV?.['v:allday']?.order || [];
+export function adSorter() {
+  const pos = new Map(adOrder().map((x, i) => [x, i])), at = new Map();
+  const rank = (ev) => { let r = at.get(ev); if (r == null) { r = pos.get(adHash(ev)) ?? 1e6; at.set(ev, r); } return r; };
+  return (p, q) => (rank(p) - rank(q)) || (!!p.task - !!q.task) || ((q.e - q.s) - (p.e - p.s) || 0) || (p.s - q.s)
+    || String(p.task ? p.calId + p.task.position : p.raw?.created || '').localeCompare(String(q.task ? q.calId + q.task.position : q.raw?.created || '')) || (p.key < q.key ? -1 : 1);
+}
 let idx = null;
 function buildIndex() {
   const m = new Map();
@@ -118,8 +129,9 @@ function buildIndex() {
     const a = D.minOf(ev.s), b = ev.e <= ev.s ? a : (ev.e - D.msAt(ev.startDay, 0)) / 60000;
     slot(ev.startDay).timed.push({ ev, a, b: Math.max(b, Math.min(1440, a + 15)), cont: false, contEnd: false });
   }
+  const adCmp = adSorter();
   for (const x of m.values()) {
-    x.allDay.sort((p, q) => (!!p.task - !!q.task) || (p.s - q.s) || (p.task ? (p.task.time ?? 1e4) - (q.task.time ?? 1e4) : 0) || p.title.localeCompare(q.title, 'pl'));
+    x.allDay.sort(adCmp);
     x.timed.sort((p, q) => p.a - q.a || q.b - p.b);
   }
   return m;

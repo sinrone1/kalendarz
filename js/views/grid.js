@@ -1,9 +1,10 @@
-import { sound } from '../sound.js?v=20261222141100';
+import { sound } from '../sound.js?v=20261222141559';
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261222141100';
-import { eventImageUrl, imageUrlNow } from '../api.js?v=20261222141100';
-import { S, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261222141100';
-import { h, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261222141100';
+import * as D from '../dates.js?v=20261222141559';
+import { eventImageUrl, imageUrlNow } from '../api.js?v=20261222141559';
+import { setAllDayOrder } from '../tasks.js?v=20261222141559';
+import { S, adSorter, adHash, adOrder, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261222141559';
+import { h, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261222141559';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -173,9 +174,9 @@ export function createGrid(ctx, mode, anchor) {
     // wydarzenia całodniowe: wielodniowe to jeden pasek rozciągnięty przez kolumny dni (jak w Fantastical)
     const items = new Map();
     days.forEach((d, i) => { for (const ev of dayData(d).allDay) { const it = items.get(ev.key); if (it) it.to = i + 1; else items.set(ev.key, { ev, from: i, to: i + 1 }); } });
-    const list = [...items.values()].sort((p, q) => (q.to - q.from) - (p.to - p.from) || p.from - q.from || (!!p.ev.task - !!q.ev.task) || (p.ev.title || '').localeCompare(q.ev.title || '', 'pl'));
-    const lanes = [];
-    for (const it of list) { let l = lanes.findIndex((r) => r.every((o) => o.to <= it.from || o.from >= it.to)); if (l < 0) { l = lanes.length; lanes.push([]); } lanes[l].push(it); it.lane = l; }
+    // kolejność ręczna: pozycja leży zawsze pod wszystkimi wcześniejszymi w swoich dniach
+    const cmp = adSorter(), list = [...items.values()].sort((p, q) => cmp(p.ev, q.ev)), depth = Array(nd).fill(0);
+    for (const it of list) { it.lane = Math.max(...depth.slice(it.from, it.to)); for (let i = it.from; i < it.to; i++) depth[i] = it.lane + 1; }
     allday.classList.toggle('empty', list.length === 0);
     if (list.length) {
       // zwijanie jak w Google: zwinięte pokazuje 5 wierszy, nadmiar jako „+N” w szóstym pod każdym dniem; wysokość tylko tyle, ile trzeba w widocznych dniach (jak w Fantastical)
@@ -445,7 +446,12 @@ export function createGrid(ctx, mode, anchor) {
     const ge = geo();
     const idx = nd === 1 ? 0 : clamp(Math.floor((pt.x - ge.left) / ge.w), LO, HI);
     const sr = scroller.getBoundingClientRect();
-    if (pt.y < sr.top) return { idx, day: days[idx], min: null };
+    if (pt.y < sr.top || !ad.free) { // w belce: dzień (tylko edytowalne) i miejsce między innymi pozycjami
+      const col = ad.free ? idx : ad.idx0; // pasek wielodniowy przesuwa się o tyle dni, o ile przesunął się palec
+      const rows = [...allday.querySelectorAll('.ad-grid .chip')].filter((c) => c !== ad.node && +c.style.gridColumnStart <= col + 1 && +c.style.gridColumnEnd > col + 1).map((c) => ({ c, r: c.getBoundingClientRect() })).sort((a, b) => a.r.top - b.r.top);
+      const k = rows.filter((x) => (x.r.top + x.r.bottom) / 2 < pt.y).length;
+      return { idx: col, day: ad.ev.task ? days[col] : ad.ev.s + col - ad.idx0, min: null, before: rows[k]?.c.dataset.key || null, after: rows[k - 1]?.c.dataset.key || null, y: rows[k] ? rows[k].r.top - 1 : rows[k - 1] ? rows[k - 1].r.bottom + 1 : null };
+    }
     return { idx, day: days[idx], min: clamp(snap((pt.y - ge.top) / ppm - (ad.ev.task ? 12 / ppm : 30)), 0, ad.ev.task ? 1425 : 1380) };
   }
   function adPlace(pt) {
@@ -455,9 +461,13 @@ export function createGrid(ctx, mode, anchor) {
     const ge = geo();
     if (t.min == null) {
       ad.box.hidden = true;
+      const ar = allday.getBoundingClientRect(), show = t.y != null && t.y > ar.top - 4 && t.y < ar.bottom + 4; ad.line.hidden = !show; // linia: tu trafi po puszczeniu
+      if (show) Object.assign(ad.line.style, { top: `${t.y}px`, left: `${ge.left + t.idx * ge.w + 2}px`, width: `${ge.w - 4}px` });
+      const spot = `${t.idx}|${t.before}`; if (ad.spot != null && ad.spot !== spot) sound('pick'); ad.spot = spot;
       ad.label.textContent = `${D.WD_SHORT[D.dow(t.day)]} ${D.ymd(t.day).d} · all day`;
+      ad.label.style.display = t.idx === ad.idx0 ? 'none' : ''; // ten sam dzień: zmienia się tylko kolejność, etykieta zasłaniałaby wiersze
     } else {
-      ad.box.hidden = false;
+      ad.box.hidden = false; ad.line.hidden = true; ad.spot = null; ad.label.style.display = '';
       Object.assign(ad.box.style, { top: `${t.min * ppm}px`, left: `${t.idx * ge.w + 2}px`, width: `${ge.w - 5}px`, height: `${ad.ev.task ? pinH(ad.ev, ge.w, mode === 'week', TS) : 60 * ppm - 1}px` });
       ad.label.textContent = `${nd > 1 ? D.WD_SHORT[D.dow(t.day)] + ' ' : ''}${D.fmtTime(t.min)}${ad.ev.task ? '' : '–' + D.fmtTime(Math.min(1440, t.min + 60))}`;
     }
@@ -465,7 +475,9 @@ export function createGrid(ctx, mode, anchor) {
   function adScroll() {
     if (!ad || !ad.lifted) return;
     const r = scroller.getBoundingClientRect(), y = ad.pt.y; let dy = 0;
-    if (y > r.top && y < r.top + 48) dy = -Math.ceil((r.top + 48 - y) / 4);
+    { const ar = allday.getBoundingClientRect(); // długa belka przewija się sama przy krawędzi
+      if (allday.scrollHeight > allday.clientHeight + 2 && y < ar.bottom) { const v = y < ar.top + 16 ? -3 : y > ar.bottom - 18 ? 3 : 0; if (v) { const b0 = allday.scrollTop; allday.scrollTop += v; if (allday.scrollTop !== b0) adPlace(ad.pt); } } }
+    if (ad.free && y > r.top && y < r.top + 48) dy = -Math.ceil((r.top + 48 - y) / 4);
     else if (y > r.bottom - 56) dy = Math.ceil((y - (r.bottom - 56)) / 4);
     if (dy) { scroller.scrollTop += clamp(dy, -16, 16); adPlace(ad.pt); }
     ad.raf = requestAnimationFrame(adScroll);
@@ -484,6 +496,7 @@ export function createGrid(ctx, mode, anchor) {
     ad.ghost.style.width = `${w0}px`; void ad.ghost.offsetWidth; ad.ghost.style.transition = 'width .18s ease-out'; ad.ghost.style.width = `${ad.gw}px`;
     ad.box = h('div', { class: 'ev ghost ad-drop', hidden: true, style: { '--c': ad.node.style.getPropertyValue('--c'), '--bg': ad.node.style.getPropertyValue('--bg'), '--fg': ad.node.style.getPropertyValue('--fg') } }, h('div', { class: 't' }, ad.ev.title || '(No title)'));
     cols.append(ad.box);
+    ad.line = h('div', { class: 'ad-line', hidden: true }); document.body.append(ad.line);
     node.classList.add('lifted');
     adPlace(ad.start); ad.raf = requestAnimationFrame(adScroll);
   }
@@ -496,9 +509,17 @@ export function createGrid(ctx, mode, anchor) {
     if (!a.lifted) return;
     adSkipClick = true; setTimeout(() => { adSkipClick = false; }, 400);
     if (commit) sound('drop');
-    a.ghost.remove(); a.box.remove(); a.node.classList.remove('lifted');
+    a.ghost.remove(); a.box.remove(); a.line.remove(); a.node.classList.remove('lifted');
     dragging = false; lock.drag = false; document.body.classList.remove('no-select');
-    if (commit && a.t) ctx.dropAllDay(a.ev, a.t.day, a.t.min);
+    if (commit && a.t) {
+      if (a.t.min == null && (a.t.before || a.t.after)) { // nowe miejsce w kolejności
+        const all = new Map(); for (const d of days) for (const ev of dayData(d).allDay) all.set(ev.key, ev);
+        const me = adHash(a.ev), ord = [...new Set([...adOrder(), ...[...all.values()].sort(adSorter()).map(adHash)])].filter((x) => x !== me);
+        const at = a.t.before ? ord.indexOf(adHash(all.get(a.t.before))) : ord.indexOf(adHash(all.get(a.t.after))) + 1;
+        ord.splice(at < 0 ? ord.length : at, 0, me); setAllDayOrder(ord);
+      }
+      if (a.free) ctx.dropAllDay(a.ev, a.t.day, a.t.min);
+    }
     if (dirty) paint();
   }
   function adMove(e) {
@@ -512,8 +533,9 @@ export function createGrid(ctx, mode, anchor) {
   function adDown(e) {
     if (lock.drag || pinch || ad || (e.touches && e.touches.length > 1)) return;
     const node = e.target.closest?.('.chip'); if (!node) return;
-    const ev = findChipEv(node); if (!ev || !(ev.task || canEdit(ev))) return;
-    ad = { node, ev, start: adPt(e), lifted: false };
+    const ev = findChipEv(node); if (!ev) return;
+    ad = { node, ev, start: adPt(e), lifted: false, free: !!(ev.task || canEdit(ev)) }; // cudzych wydarzeń nie da się przełożyć na inny dzień, ale można zmienić ich kolejność
+    { const ge = geo(); ad.idx0 = nd === 1 ? 0 : clamp(Math.floor((ad.start.x - ge.left) / ge.w), LO, HI); }
     ad.timer = setTimeout(() => { if (ad && !ad.lifted) adLift(); }, HOLD);
     if (e.touches) { window.addEventListener('touchmove', adMove, { passive: false }); window.addEventListener('touchend', adUp); window.addEventListener('touchcancel', adCancel); }
     else { window.addEventListener('mousemove', adMove); window.addEventListener('mouseup', adUp); }

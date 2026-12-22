@@ -878,3 +878,5 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text !i
 .kb .sheet-root { top: var(--vvt, 0); bottom: auto; height: var(--vvh, 100%); } .kb .sheet-root .sheet { max-height: 100%; padding-bottom: 0; } .kb .sheet-root .sheet.tall { height: 100%; }
 .sheet-head { z-index: 3; background: var(--s1); border-radius: inherit; } .sheet-body { min-height: 0; }
 .kb .sheet-root .sheet.full { box-shadow: 0 0 0 100vh var(--s1); }
+/* belka „all day”: linia pokazuje miejsce, w które trafi przenoszona pozycja */
+.ad-line { position: fixed; z-index: 58; height: 3px; margin-top: -1.5px; border-radius: 2px; background: var(--blue); pointer-events: none; }

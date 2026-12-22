@@ -1,13 +1,13 @@
-import { needsSignIn, nsOf } from './accounts.js?v=20261222141100';
+import { needsSignIn, nsOf } from './accounts.js?v=20261222141559';
 // Zadania: Google Tasks (listy = projekty, podzadania, termin jako sama data) + pola, których Google nie ma
 // (priorytet, godzina, tagi, powtarzanie), zapisywane w stopce notatki zadania: "[kal: p3 t17:30 #dom r:FREQ=WEEKLY]".
 // Zmiany działają offline: są zapisywane lokalnie od razu i wysyłane w kolejności, gdy wróci łączność.
-import * as D from './dates.js?v=20261222141100';
-import { api, ApiError } from './api.js?v=20261222141100';
-import * as db from './db.js?v=20261222141100';
-import { S, emit, bus, uid, syncAll, saveSettings, captureSet, noteNew } from './store.js?v=20261222141100';
-import { parseQuick } from './parser.js?v=20261222141100';
-import { parseRule, expandDays } from './rrule.js?v=20261222141100';
+import * as D from './dates.js?v=20261222141559';
+import { api, ApiError } from './api.js?v=20261222141559';
+import * as db from './db.js?v=20261222141559';
+import { S, emit, bus, uid, syncAll, saveSettings, captureSet, noteNew, keyHash } from './store.js?v=20261222141559';
+import { parseQuick } from './parser.js?v=20261222141559';
+import { parseRule, expandDays } from './rrule.js?v=20261222141559';
 
 export const T = { lists: [], tasks: [], queue: [], status: 'idle', syncing: false, lastSync: 0, loaded: false, message: '', kvIds: {}, metaKnown: false };
 export const SEP = '\u0001';
@@ -119,7 +119,7 @@ export const headsOf = (listId) => kvGet('p:' + listId).heads || [];
 export const headId = (t) => (t.head && !t.parent && headsOf(t.listId).some((x) => x.id === t.head) ? t.head : null);
 export const addHead = (listId, title) => { const id = uid().toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 6); kvSet('p:' + listId, { heads: [...headsOf(listId), { id, t: title }] }); return id; };
 export const setHeads = (listId, heads) => kvSet('p:' + listId, { heads });
-export const keyHash = (s) => { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return (x >>> 0).toString(36); };
+export const setAllDayOrder = (order) => kvSet('v:allday', { order: order.slice(-900) });
 const VSORT = { completed: ['date', 'az', 'za'] };
 export const sortsFor = (view) => VSORT[view] || (view === 'all' || view === 'none' ? ['date', 'project', 'az', 'za', 'sub', 'manual'] : listById(view) ? ['manual', 'date', 'az', 'za', 'sub'] : ['date', 'az', 'za', 'sub', 'manual']);
 const vkey = (view) => (listById(view) ? 'p:' : 'v:') + view;
