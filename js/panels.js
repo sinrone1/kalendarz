@@ -1,14 +1,14 @@
-import { accounts, canAdd, nsOf, needsSignIn, grouped, addAccount, signInAccount, removeAccount } from './accounts.js?v=20261222201407';
-import { sound, setSoundOn } from './sound.js?v=20261222201407';
+import { accounts, canAdd, nsOf, needsSignIn, grouped, addAccount, signInAccount, removeAccount } from './accounts.js?v=20261222202358';
+import { sound, setSoundOn } from './sound.js?v=20261222202358';
 // Panele: wyszukiwarka, kalendarze, ustawienia.
-import * as D from './dates.js?v=20261222201407';
-import { S, subscribe, calById, calSets, activeSet, createSet, applySet, renameSet, deleteSet, dropAccount, createCalendar, editCalendar, removeCalendar, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261222201407';
-import { MAP_APPS } from './places.js?v=20261222201407';
-import { h, sheet, actionSheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent, TEXT_SIZES, applyTextScale, FONTS, applyFont } from './ui.js?v=20261222201407';
-import { support, requestPermission } from './notify.js?v=20261222201407';
-import * as db from './db.js?v=20261222201407';
-import { searchTasks, syncEverything, tasksEnabled, T, listById, setListInCalendar, listColor, activeLists, dropAccountTasks } from './tasks.js?v=20261222201407';
-import { dueLabel, openListSheet } from './tasksheets.js?v=20261222201407';
+import * as D from './dates.js?v=20261222202358';
+import { S, subscribe, calById, calSets, activeSet, createSet, applySet, renameSet, deleteSet, dropAccount, createCalendar, editCalendar, removeCalendar, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261222202358';
+import { MAP_APPS } from './places.js?v=20261222202358';
+import { h, sheet, actionSheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent, TEXT_SIZES, applyTextScale, FONTS, applyFont, TEMPLATES, applyTemplate } from './ui.js?v=20261222202358';
+import { support, requestPermission } from './notify.js?v=20261222202358';
+import * as db from './db.js?v=20261222202358';
+import { searchTasks, syncEverything, tasksEnabled, T, listById, setListInCalendar, listColor, activeLists, dropAccountTasks } from './tasks.js?v=20261222202358';
+import { dueLabel, openListSheet } from './tasksheets.js?v=20261222202358';
 
 // ---- wyszukiwarka ---------------------------------------------------------------------------------------
 export function openSearch(ctx) {
@@ -234,6 +234,22 @@ export function openSettings(ctx) {
     h('div', { class: 'card' },
       h('div', { class: 'row' }, h('label', { for: 'set-cal' }, 'Default calendar'), sel('set-cal', writableCals(), S.settings.defaultCal, async (v) => { S.settings.defaultCal = v; await saveSettings(); })),
       h('div', { class: 'row' }, h('label', { for: 'set-rem' }, 'Default reminder'), sel('set-rem', [['cal', 'From calendar'], ['none', 'None'], [5, '5 min'], [10, '10 min'], [15, '15 min'], [30, '30 min'], [60, '1 hour'], [1440, '1 day']], rem, async (v) => { S.settings.defaultReminder = v === 'cal' || v === 'none' ? v : +v; await saveSettings(); })),
+      (() => {
+        const cur = () => S.settings.template || 'classic';
+        const lock = () => { // szablon ma własny akcent, a pastelowe motywy należą do Classic
+          const own = cur() !== 'classic', th = document.getElementById('set-theme'), ac = document.getElementById('set-accent')?.closest('.row');
+          if (th) { for (const o of th.options) if (o.value === 'pink' || o.value === 'blue') o.hidden = o.disabled = own; th.value = S.settings.theme || 'light'; }
+          if (ac) ac.hidden = own || S.settings.theme === 'pink' || S.settings.theme === 'blue';
+        };
+        const box = h('div', { class: 'tpl-grid', id: 'set-template', role: 'radiogroup', 'aria-label': 'Template' }, TEMPLATES.map(([k, name]) => h('button', { type: 'button', role: 'radio', class: `tpl-b ${k} ${k === cur() ? 'on' : ''}`, 'data-tpl-k': k, 'aria-checked': String(k === cur()), onclick: async () => {
+          if (k === cur()) return; S.settings.template = k; if (k !== 'classic' && (S.settings.theme === 'pink' || S.settings.theme === 'blue')) S.settings.theme = 'light';
+          applyTheme(S.settings.theme || 'light'); applyTemplate(k); sound('into'); lock();
+          for (const b of box.children) { const on = b.dataset.tplK === k; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }
+          await saveSettings(); ctx.rebuild();
+        } }, h('span', { class: 'tpl-p' }, h('b', {}, 'May'), h('i'), h('i'), h('i'), h('em')), h('span', { class: 'tpl-n' }, name))));
+        setTimeout(lock, 0);
+        return h('div', { class: 'row col font-row' }, h('div', { class: 'ts-head' }, h('span', {}, 'Template')), box);
+      })(),
       h('div', { class: 'row col', hidden: S.settings.theme === 'pink' || S.settings.theme === 'blue' }, h('label', {}, 'Accent color'), h('div', { class: 'swatches accents', id: 'set-accent' }, ACCENTS.map(([c, n]) => h('button', { type: 'button', class: `sw ${(S.settings.accent || '#007aff') === c ? 'on' : ''}`, 'aria-label': n, 'aria-pressed': String((S.settings.accent || '#007aff') === c), style: { background: c }, ...((S.settings.accent || '#007aff') === c ? { html: ICON.check } : {}), onclick: (e) => { const me = e.currentTarget; S.settings.accent = c; applyAccent(c); saveSettings(); const box = me.parentNode; for (const b of box.children) { const on = b === me; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.innerHTML = on ? ICON.check : ''; } } })))),
       h('div', { class: 'row' }, h('label', { for: 'set-theme' }, 'Theme'), sel('set-theme', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark'], ['pink', 'Pastel Pink'], ['blue', 'Pastel Blue']], S.settings.theme || 'light', async (v) => { S.settings.theme = v; applyTheme(v); { const row = document.getElementById('set-accent')?.closest('.row'); if (row) row.hidden = v === 'pink' || v === 'blue'; } await saveSettings(); ctx.rebuild(); })),
       (() => {
