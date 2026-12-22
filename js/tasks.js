@@ -1,15 +1,15 @@
-import { needsSignIn, nsOf } from './accounts.js?v=20261222135223';
+import { needsSignIn, nsOf } from './accounts.js?v=20261222135820';
 // Zadania: Google Tasks (listy = projekty, podzadania, termin jako sama data) + pola, których Google nie ma
 // (priorytet, godzina, tagi, powtarzanie), zapisywane w stopce notatki zadania: "[kal: p3 t17:30 #dom r:FREQ=WEEKLY]".
 // Zmiany działają offline: są zapisywane lokalnie od razu i wysyłane w kolejności, gdy wróci łączność.
-import * as D from './dates.js?v=20261222135223';
-import { api, ApiError } from './api.js?v=20261222135223';
-import * as db from './db.js?v=20261222135223';
-import { S, emit, bus, uid, syncAll, saveSettings, captureSet, noteNew } from './store.js?v=20261222135223';
-import { parseQuick } from './parser.js?v=20261222135223';
-import { parseRule, expandDays } from './rrule.js?v=20261222135223';
+import * as D from './dates.js?v=20261222135820';
+import { api, ApiError } from './api.js?v=20261222135820';
+import * as db from './db.js?v=20261222135820';
+import { S, emit, bus, uid, syncAll, saveSettings, captureSet, noteNew } from './store.js?v=20261222135820';
+import { parseQuick } from './parser.js?v=20261222135820';
+import { parseRule, expandDays } from './rrule.js?v=20261222135820';
 
-export const T = { lists: [], tasks: [], queue: [], status: 'idle', syncing: false, lastSync: 0, loaded: false, message: '' };
+export const T = { lists: [], tasks: [], queue: [], status: 'idle', syncing: false, lastSync: 0, loaded: false, message: '', kvIds: {}, metaKnown: false };
 export const SEP = '\u0001';
 export const UNDO_MS = 6000;
 const toast = (msg, kind = 'info') => bus.dispatchEvent(new CustomEvent('toast', { detail: { msg, kind } }));
@@ -20,10 +20,11 @@ const FOOT = /(?:\n{1,2}|^)\[kal:([^\]]*)\]\s*$/;
 export function parseNotes(raw) {
   const text = String(raw || '');
   const m = FOOT.exec(text);
-  const ex = { p: 0, time: null, end: null, color: null, grad: null, tags: [], rep: null, skip: false };
+  const ex = { p: 0, time: null, end: null, color: null, grad: null, tags: [], rep: null, skip: false, head: null };
   if (!m) return { notes: text, ...ex };
   for (const tok of m[1].trim().split(/\s+/)) {
     if (tok === 'x') ex.skip = true; // „Won't do”: zamknięte bez wykonania
+    else if (/^s:[a-z0-9]{3,10}$/.test(tok)) ex.head = tok.slice(2); // nagłówek w projekcie
     else if (/^p[1-3]$/.test(tok)) ex.p = +tok[1];
     else if (/^t\d{2}:\d{2}(-\d{2}:\d{2})?$/.test(tok)) {
       const [a, b] = tok.slice(1).split('-'); const mins = (s) => { const [hh, mm] = s.split(':').map(Number); return hh < 24 && mm < 60 ? hh * 60 + mm : (hh === 24 && mm === 0 ? 1440 : null); };
@@ -45,6 +46,7 @@ export function composeNotes(notes, ex) {
   if (ex.color) parts.push('c:' + String(ex.color).replace('#', '').toLowerCase());
   if (ex.color && ex.grad) parts.push('g:' + ex.grad);
   for (const t of ex.tags || []) parts.push('#' + t);
+  if (ex.head) parts.push('s:' + ex.head);
   if (ex.rep) parts.push('r:' + ex.rep.replace(/^RRULE:/i, ''));
   const base = String(notes || '').replace(/\s+$/, '');
   if (!parts.length) return base;
@@ -58,7 +60,7 @@ export function normTask(raw, listId) {
   const due = raw.due ? D.dayFromIso(raw.due) : null;
   return {
     key: listId + SEP + raw.id, id: raw.id, listId, raw, title: raw.title || '', notes: x.notes, done: raw.status === 'completed', skip: raw.status === 'completed' && x.skip,
-    due, parent: raw.parent || null, position: raw.position || '', p: x.p, time: x.time, end: x.end, color: x.color, grad: x.grad, tags: x.tags, rep: x.rep,
+    due, parent: raw.parent || null, position: raw.position || '', p: x.p, time: x.time, end: x.end, color: x.color, grad: x.grad, tags: x.tags, rep: x.rep, head: x.head,
     completed: raw.completed ? Date.parse(raw.completed) : null, updated: raw.updated ? Date.parse(raw.updated) : 0,
   };
 }
@@ -91,7 +93,7 @@ function setMetaFlag(key, id, on) {
   if (on) set.add(id); else set.delete(id);
   S.settings.taskMeta = { ...m, [key]: [...set] };
   if (key === 'archived' && on) S.settings.taskMeta.pinned = S.settings.taskMeta.pinned.filter((x) => x !== id);
-  S.settings.taskMetaDirty = true; saveSettings(); changed(); pushMeta();
+  S.settings.taskMetaDirty = true; metaRev++; saveSettings(); changed(); pushMeta();
 }
 export const setPinned = (id, on) => setMetaFlag('pinned', id, on);
 export const setArchived = (id, on) => setMetaFlag('archived', id, on);
@@ -99,7 +101,7 @@ export const setArchived = (id, on) => setMetaFlag('archived', id, on);
 export const projSort = () => (['az', 'za', 'count', 'manual'].includes(metaOf().sort) ? metaOf().sort : 'az');
 export function setProjSort(sort, order = null) {
   S.settings.taskMeta = { ...metaOf(), sort, ...(order ? { order } : {}) };
-  S.settings.taskMetaDirty = true; saveSettings(); changed(); pushMeta();
+  S.settings.taskMetaDirty = true; metaRev++; saveSettings(); changed(); pushMeta();
 }
 export function sortProjects(lists) {
   const s = projSort(), az = (a, b) => a.title.localeCompare(b.title, 'pl', { numeric: true, sensitivity: 'base' });
@@ -107,18 +109,67 @@ export function sortProjects(lists) {
   if (s === 'count') { const n = new Map(lists.map((l) => [l.id, openCount(l.id)])); return [...lists].sort((a, b) => (n.get(b.id) - n.get(a.id)) || az(a, b)); }
   return [...lists].sort(s === 'za' ? (a, b) => az(b, a) : az);
 }
-let metaTimer = null;
+// ---- opis, nagłówki i sortowanie: klucz 'p:<projekt>' albo 'v:<lista>'; każdy klucz to osobny wpis w tej samej ukrytej liście
+const kvAll = () => S.settings.taskKV || {};
+export const kvGet = (k) => kvAll()[k] || {};
+const kvDirty = (k) => { S.settings.taskKVDirty = [...new Set([...(S.settings.taskKVDirty || []), k])]; metaRev++; saveSettings(); changed(); pushMeta(); };
+export function kvSet(k, patch) { S.settings.taskKV = { ...kvAll(), [k]: { ...kvGet(k), ...patch } }; kvDirty(k); }
+function kvDrop(k) { const m = { ...kvAll() }; delete m[k]; S.settings.taskKV = m; kvDirty(k); }
+export const headsOf = (listId) => kvGet('p:' + listId).heads || [];
+export const headId = (t) => (t.head && !t.parent && headsOf(t.listId).some((x) => x.id === t.head) ? t.head : null);
+export const addHead = (listId, title) => { const id = uid().toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 6); kvSet('p:' + listId, { heads: [...headsOf(listId), { id, t: title }] }); return id; };
+export const setHeads = (listId, heads) => kvSet('p:' + listId, { heads });
+export const keyHash = (s) => { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return (x >>> 0).toString(36); };
+const VSORT = { completed: ['date', 'az', 'za'] };
+export const sortsFor = (view) => VSORT[view] || (view === 'all' || view === 'none' ? ['date', 'project', 'az', 'za', 'sub', 'manual'] : listById(view) ? ['manual', 'date', 'az', 'za', 'sub'] : ['date', 'az', 'za', 'sub', 'manual']);
+const vkey = (view) => (listById(view) ? 'p:' : 'v:') + view;
+export const viewSort = (view) => { const s = kvGet(vkey(view)).sort, o = sortsFor(view); return o.includes(s) ? s : o[0]; };
+export const setViewSort = (view, sort) => kvSet(vkey(view), { sort });
+export const setViewOrder = (view, keys) => kvSet('v:' + view, { sort: 'manual', order: keys.map(keyHash).slice(0, 900) });
+const azT = (a, b) => a.title.localeCompare(b.title, 'pl', { numeric: true, sensitivity: 'base' });
+export function taskCmp(view) {
+  const s = viewSort(view);
+  if (s === 'az') return azT;
+  if (s === 'za') return (a, b) => azT(b, a);
+  if (s === 'sub') { const n = new Map(); for (const t of T.tasks) if (t.parent && !t.done) { const k = t.listId + SEP + t.parent; n.set(k, (n.get(k) || 0) + 1); } return (a, b) => ((n.get(b.key) || 0) - (n.get(a.key) || 0)) || sortFlat(a, b); }
+  if (s === 'manual') { if (listById(view)) return bySibling; const pos = new Map((kvGet('v:' + view).order || []).map((x, i) => [x, i])), at = (t) => pos.get(keyHash(t.key)) ?? 1e6; return (a, b) => (at(a) - at(b)) || sortFlat(a, b); }
+  return sortFlat;
+}
+let metaTimer = null, metaBusy = false, metaRev = 0;
 function pushMeta(ms = 800) {
   clearTimeout(metaTimer);
   metaTimer = setTimeout(async () => {
+    if (!T.metaKnown) return; // przed pierwszą synchronizacją nie wiemy, czy ukryta lista już istnieje; wyśle to synchronizacja
+    if (metaBusy) { pushMeta(600); return; }
+    metaBusy = true;
     const m = metaOf(), notes = JSON.stringify({ pinned: m.pinned.filter((x) => !isTmp(x)), archived: m.archived.filter((x) => !isTmp(x)), sort: m.sort, order: (m.order || []).filter((x) => !isTmp(x)) });
     try {
       if (!T.metaListId) { const l = await api.tasklistCreate({ title: META_TITLE }); T.metaListId = l.id; T.metaTaskId = null; }
-      if (!T.metaTaskId) { const t = await api.taskCreate(T.metaListId, { title: 'meta', notes }); T.metaTaskId = t.id; }
-      else await api.taskPatch(T.metaListId, T.metaTaskId, { notes });
-      S.settings.taskMetaDirty = false; saveSettings();
-    } catch { /* spróbujemy przy następnej synchronizacji */ }
+      if (S.settings.taskMetaDirty) {
+        if (!T.metaTaskId) { const t = await api.taskCreate(T.metaListId, { title: 'meta', notes }); T.metaTaskId = t.id; }
+        else await api.taskPatch(T.metaListId, T.metaTaskId, { notes });
+        if (S.settings.taskMeta === m) S.settings.taskMetaDirty = false; saveSettings();
+      }
+      for (const k of [...(S.settings.taskKVDirty || [])]) {
+        if (isTmp(k.slice(2))) continue; // projekt nie ma jeszcze identyfikatora z Google
+        const v = kvAll()[k], id = T.kvIds[k];
+        if (!v) { if (id) { try { await api.taskDelete(T.metaListId, id); } catch (e) { if (!(e instanceof ApiError && (e.status === 404 || e.status === 410))) throw e; } delete T.kvIds[k]; } }
+        else { const body = { notes: JSON.stringify(v) }; if (id) await api.taskPatch(T.metaListId, id, body); else T.kvIds[k] = (await api.taskCreate(T.metaListId, { title: k, ...body })).id; }
+        if (kvAll()[k] === v) S.settings.taskKVDirty = (S.settings.taskKVDirty || []).filter((x) => x !== k);
+        saveSettings();
+      }
+    } catch { /* spróbujemy przy następnej synchronizacji */ } finally { metaBusy = false; }
   }, ms);
+}
+function readKV(items, rev0) { // wpisy z Google; lokalne, jeszcze niewysłane zmiany mają pierwszeństwo
+  const next = {}, ids = {}, dirty = new Set(S.settings.taskKVDirty || []);
+  for (const x of [...items].sort((a, b) => String(a.updated || '').localeCompare(String(b.updated || '')))) {
+    if (x.deleted || !/^[pv]:/.test(x.title || '')) continue;
+    ids[x.title] = x.id; try { next[x.title] = JSON.parse(x.notes || '{}'); } catch { /* uszkodzony wpis */ }
+  }
+  T.kvIds = ids; if (rev0 !== metaRev) return;
+  for (const k of dirty) { if (kvAll()[k]) next[k] = kvAll()[k]; else delete next[k]; }
+  S.settings.taskKV = next; saveSettings();
 }
 function readMeta(raw) {
   try { const j = JSON.parse(raw || '{}'); return { pinned: Array.isArray(j.pinned) ? j.pinned.map(String) : [], archived: Array.isArray(j.archived) ? j.archived.map(String) : [], sort: j.sort, order: Array.isArray(j.order) ? j.order.map(String) : [] }; } catch { return { pinned: [], archived: [] }; }
@@ -184,6 +235,7 @@ let localRev = 0; // każda lokalna zmiana w kolejce: synchronizacja wie, że je
 function qpush(op) { op.qid = ++qseq; localRev++; T.queue.push(op); }
 const sameId = (op, id) => op.id === id;
 function remap(tmp, real) {
+  const keys = new Map(T.tasks.map((t) => [t, t.key]));
   for (const t of T.tasks) {
     if (t.id === tmp) { t.id = real; t.key = t.listId + SEP + real; t.raw = { ...t.raw, id: real }; }
     if (t.parent === tmp) { t.parent = real; t.raw = { ...t.raw, parent: real }; }
@@ -199,6 +251,9 @@ function remap(tmp, real) {
   }
   { const m = S.settings.taskMeta; // nowy projekt dostał prawdziwy identyfikator
     if (m && ['pinned', 'archived', 'order'].some((k) => m[k]?.includes(tmp))) { const f = (a) => (a || []).map((x) => (x === tmp ? real : x)); S.settings.taskMeta = { ...m, pinned: f(m.pinned), archived: f(m.archived), order: f(m.order) }; S.settings.taskMetaDirty = true; saveSettings(); pushMeta(); } }
+  { const swap = new Map(); for (const [t, k] of keys) if (t.key !== k) swap.set(keyHash(k), keyHash(t.key)); // ręczna kolejność pamięta zadania po skrócie identyfikatora
+    if (swap.size) for (const [k, v] of Object.entries(kvAll())) if (k.startsWith('v:') && v.order?.some((x) => swap.has(x))) kvSet(k, { order: v.order.map((x) => swap.get(x) || x) });
+    if (kvAll()['p:' + tmp]) { const v = kvAll()['p:' + tmp], m = { ...kvAll(), ['p:' + real]: v }; delete m['p:' + tmp]; S.settings.taskKV = m; S.settings.taskKVDirty = (S.settings.taskKVDirty || []).filter((x) => x !== 'p:' + tmp); kvDirty('p:' + real); } }
   for (const k of ['tasksList']) if (S.settings[k] === tmp) S.settings[k] = real;
 }
 function dropOps(pred) { T.queue = T.queue.filter((q) => !pred(q)); }
@@ -267,17 +322,19 @@ export function syncTasks({ force = false } = {}) {
     try {
       const f = await flushTasks();
       if (f.stalled || T.queue.some((q) => !blocked(q))) return;
-      const rev0 = localRev;
+      const rev0 = localRev, mrev0 = metaRev;
       const ls = await api.tasklists();
       const metaL = (ls.items || []).find((l) => l.title === META_TITLE && !nsOf(l.id));
       const lists = (ls.items || []).filter((l) => l.title !== META_TITLE);
       const isStale = (id) => nsOf(id) !== '' && (ls.stale || []).includes(nsOf(id)); // konto czeka na logowanie: jego listy zostają z pamięci
       T.metaListId = metaL ? metaL.id : null; T.metaTaskId = null;
       if (metaL) {
-        const mr = await api.tasks(metaL.id); const mt = (mr.items || []).find((x) => !x.deleted);
-        if (mt) { T.metaTaskId = mt.id; if (!S.settings.taskMetaDirty) { S.settings.taskMeta = readMeta(mt.notes); saveSettings(); } }
+        const mr = await api.tasks(metaL.id); const mt = (mr.items || []).find((x) => !x.deleted && !/^[pv]:/.test(x.title || ''));
+        readKV(mr.items || [], mrev0);
+        if (mt) { T.metaTaskId = mt.id; if (!S.settings.taskMetaDirty && mrev0 === metaRev) { S.settings.taskMeta = readMeta(mt.notes); saveSettings(); } }
       }
-      if (S.settings.taskMetaDirty) pushMeta(0);
+      T.metaKnown = true;
+      if (S.settings.taskMetaDirty || S.settings.taskKVDirty?.length) pushMeta(0);
       const all = []; let i = 0;
       const worker = async () => { while (i < lists.length) { const l = lists[i++]; const r = await api.tasks(l.id); for (const raw of r.items || []) all.push({ listId: l.id, raw }); } };
       await Promise.all([worker(), worker(), worker()]);
@@ -303,7 +360,7 @@ export function syncTasks({ force = false } = {}) {
 
 // ---- operacje na zadaniach (od razu lokalnie, potem w kolejce) -----------------------------------------------------------------------------
 function rawFrom(t, ex) { // surowy obiekt zadania w formacie Google, z uwzględnieniem stopki
-  const raw = { ...t.raw, id: t.id, title: t.title, status: t.done ? 'completed' : 'needsAction', notes: composeNotes(t.notes, ex || { p: t.p, time: t.time, end: t.end, color: t.color, grad: t.grad, tags: t.tags, rep: t.rep, skip: t.done && t.skip }) };
+  const raw = { ...t.raw, id: t.id, title: t.title, status: t.done ? 'completed' : 'needsAction', notes: composeNotes(t.notes, ex || { p: t.p, time: t.time, end: t.end, color: t.color, grad: t.grad, tags: t.tags, rep: t.rep, head: t.head, skip: t.done && t.skip }) };
   if (!raw.notes) delete raw.notes;
   if (t.due != null) raw.due = dueIso(t.due); else delete raw.due;
   if (t.parent) raw.parent = t.parent; else delete raw.parent;
@@ -313,12 +370,12 @@ function lastSiblingId(listId, parent) {
   const sib = T.tasks.filter((x) => x.listId === listId && (x.parent || null) === (parent || null)).sort(bySibling);
   return sib.length ? sib[sib.length - 1].id : null;
 }
-export function createTask({ listId, title, notes = '', due = null, time = null, end = null, color = null, grad = null, p = 0, tags = [], rep = null, parent = null, done = false }) {
+export function createTask({ listId, title, notes = '', due = null, time = null, end = null, color = null, grad = null, p = 0, tags = [], rep = null, head = null, parent = null, done = false }) {
   const list = listById(listId) || T.lists[0];
   if (!list) throw new Error('Add a project (task list) first.');
   const par = parent ? taskById(list.id, parent) : null;
   if (par && par.parent) throw new Error('A subtask cannot have its own subtasks.');
-  const ex = { p, time, end, color, grad, tags, rep };
+  const ex = { p, time, end, color, grad, tags, rep, head: par ? null : head };
   const tmp = 'tmp_' + uid().slice(0, 12);
   const prev = lastSiblingId(list.id, par?.id);
   const raw = { id: tmp, title: title || '', status: done ? 'completed' : 'needsAction', updated: new Date().toISOString(), position: '99999999999999999999' };
@@ -334,7 +391,7 @@ export function createTask({ listId, title, notes = '', due = null, time = null,
 }
 // changes: title, notes, due (dzień|null), time, p, tags, rep, done, skip (done bez wykonania)
 export function updateTask(t, ch) {
-  const ex = { p: 'p' in ch ? ch.p : t.p, time: 'time' in ch ? ch.time : t.time, end: 'end' in ch ? ch.end : t.end, color: 'color' in ch ? ch.color : t.color, grad: 'grad' in ch ? ch.grad : t.grad, tags: 'tags' in ch ? ch.tags : t.tags, rep: 'rep' in ch ? ch.rep : t.rep };
+  const ex = { p: 'p' in ch ? ch.p : t.p, time: 'time' in ch ? ch.time : t.time, end: 'end' in ch ? ch.end : t.end, color: 'color' in ch ? ch.color : t.color, grad: 'grad' in ch ? ch.grad : t.grad, tags: 'tags' in ch ? ch.tags : t.tags, rep: 'rep' in ch ? ch.rep : t.rep, head: 'head' in ch ? ch.head : t.head };
   const was = { done: t.done, due: t.due, time: t.time, rep: t.rep };
   if ('title' in ch) t.title = ch.title;
   if ('notes' in ch) t.notes = ch.notes;
@@ -342,7 +399,7 @@ export function updateTask(t, ch) {
   if ('done' in ch) t.done = !!ch.done;
   t.skip = ex.skip = t.done && !!('skip' in ch ? ch.skip : was.done === t.done && t.skip);
   if (ex.time == null || ex.end == null || ex.end <= ex.time) ex.end = null;
-  Object.assign(t, { p: ex.p, time: ex.time, end: ex.end, color: ex.color, grad: ex.grad, tags: ex.tags, rep: ex.rep });
+  Object.assign(t, { p: ex.p, time: ex.time, end: ex.end, color: ex.color, grad: ex.grad, tags: ex.tags, rep: ex.rep, head: ex.head });
   const raw = rawFrom(t, ex);
   if (t.done) raw.completed = t.raw.completed || new Date().toISOString(); else delete raw.completed;
   t.raw = raw; t.completed = raw.completed ? Date.parse(raw.completed) : null;
@@ -373,7 +430,7 @@ export function nextOccurrence(t) {
 function spawnNext(t) {
   const n = nextOccurrence(t);
   if (!n) return null;
-  const nt = createTask({ listId: t.listId, title: t.title, notes: t.notes, due: n.day, time: t.time, end: t.end, color: t.color, grad: t.grad, p: t.p, tags: t.tags, rep: n.rule });
+  const nt = createTask({ listId: t.listId, title: t.title, notes: t.notes, due: n.day, time: t.time, end: t.end, color: t.color, grad: t.grad, p: t.p, tags: t.tags, rep: n.rule, head: t.head });
   toast('Next occurrence: ' + D.fmtDayShort(n.day));
   return nt;
 }
@@ -432,6 +489,19 @@ export function setParent(t, parentId) {
   changed(); scheduleFlush(40);
 }
 
+// Ręczna kolejność: zadanie główne ląduje zaraz po `after` albo tuż przed `before`
+export function moveTask(t, { after = null, before = null }) {
+  const order = topLevel(t.listId).filter((x) => x !== t);
+  let i = after ? order.indexOf(after) + 1 : before ? order.indexOf(before) : order.length; if (i < 0) i = order.length;
+  const prev = order[i - 1]?.id || null; order.splice(i, 0, t);
+  // lokalne pozycje do czasu, aż Google poda swoje
+  order.forEach((x, k) => { x.position = String(k + 1).padStart(20, '0'); x.raw = { ...x.raw, position: x.position }; });
+  const cr = T.queue.find((q) => q.type === 'tcreate' && q.tmp === t.id && !q.sending);
+  if (cr && !(prev && isTmp(prev))) cr.previous = prev;
+  else qpush({ type: 'tmove', listId: t.listId, id: t.id, parent: null, previous: prev });
+  changed(); scheduleFlush(40);
+}
+
 // ---- projekty (listy) -------------------------------------------------------------------------------------------------------------------------
 export function createList(title, account = '') {
   const tmp = 'tmp_' + uid().slice(0, 12);
@@ -455,6 +525,7 @@ export function deleteList(l) {
   T.lists = T.lists.filter((x) => x !== l);
   dropOps((q) => q.listId === l.id || q.tmp === l.id || (q.type.startsWith('l') && q.id === l.id));
   if (!cr) qpush({ type: 'ldelete', id: l.id });
+  if (kvAll()['p:' + l.id]) kvDrop('p:' + l.id);
   changed(); scheduleFlush(40);
 }
 export function setListColor(listId, hex) {

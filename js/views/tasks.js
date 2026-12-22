@@ -1,12 +1,14 @@
-import { sound } from '../sound.js?v=20261222135223';
+import { createSorter } from '../dragsort.js?v=20261222135820';
+import { askText } from '../panels.js?v=20261222135820';
+import { sound } from '../sound.js?v=20261222135820';
 // Widok „Zadania”: Dziś, Nadchodzące, Bez terminu oraz projekty (listy Google Tasks) z podzadaniami.
-import * as D from '../dates.js?v=20261222135223';
-import { S, saveSettings } from '../store.js?v=20261222135223';
-import { h, actionSheet, toast, ICON, confetti, onHold, wasHeld } from '../ui.js?v=20261222135223';
+import * as D from '../dates.js?v=20261222135820';
+import { S, saveSettings } from '../store.js?v=20261222135820';
+import { h, linkify, actionSheet, toast, ICON, confetti, onHold, wasHeld } from '../ui.js?v=20261222135820';
 import {
-  T, listById, childrenOf, topLevel, toggleDone, skipTask, updateTask, bucketOf, sortFlat, listColor, openCount, syncTasks, tasksEnabled, isArchived, isPinned, setPinned, setArchived, projSort, setProjSort, sortProjects,
-} from '../tasks.js?v=20261222135223';
-import { openTaskEditor, openListSheet, askDeleteProject, askClose, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261222135223';
+  T, listById, childrenOf, topLevel, toggleDone, skipTask, updateTask, bucketOf, sortFlat, listColor, openCount, syncTasks, tasksEnabled, isArchived, isPinned, setPinned, setArchived, projSort, setProjSort, sortProjects, kvGet, headsOf, headId, addHead, setHeads, moveTask, taskCmp, viewSort, sortsFor, setViewSort, setViewOrder,
+} from '../tasks.js?v=20261222135820';
+import { openTaskEditor, openListSheet, askDeleteProject, askClose, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261222135820';
 
 export const SMART = [['today', 'Today'], ['upcoming', 'Upcoming'], ['none', 'No date'], ['projects', 'Projects'], ['all', 'All tasks'], ['completed', 'Done']];
 
@@ -147,46 +149,100 @@ export function createTasksView(ctx) {
     setProjSort(v, v === 'manual' && !S.settings.taskMeta?.order?.length ? shownOrder() : null); paint(); scroller.scrollTop = 0;
     if (v === 'manual') toast('Drag the handle to reorder', { ms: 3000 });
   }
-  let pd = null; // przeciągany projekt
+  const sorter = createSorter(scroller);
   function dragHandle() {
     const g = h('span', { class: 'p-grip', 'aria-label': 'Drag to reorder', html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 8.5h14M5 12h14M5 15.5h14"/></svg>' });
     g.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); });
     g.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true }); // uchwyt nie uruchamia przesuwania w bok
-    const move = () => {
-      const y = pd.y - pd.y0 + scroller.scrollTop - pd.st0; pd.wrap.style.transform = `translateY(${y}px)`;
-      const mid = pd.top + pd.hh / 2 + y; let to = 0;
-      pd.items.forEach((it, i) => { if (i !== pd.from && it.top + it.hh / 2 < mid) to++; });
-      if (to !== pd.to) { pd.to = to; sound('pick'); }
-      pd.items.forEach((it, i) => { if (i === pd.from) return; const k = i > pd.from ? i - 1 : i; it.el.style.transform = i > pd.from && k < pd.to ? `translateY(${-pd.hh}px)` : i < pd.from && k >= pd.to ? `translateY(${pd.hh}px)` : ''; });
-    };
-    const loop = () => {
-      if (!pd) return; const r = scroller.getBoundingClientRect(); let d = 0;
-      if (pd.y < r.top + 50) d = -Math.ceil((r.top + 50 - pd.y) / 5); else if (pd.y > r.bottom - 60) d = Math.ceil((pd.y - r.bottom + 60) / 5);
-      if (d) { const b = scroller.scrollTop; scroller.scrollTop += Math.max(-14, Math.min(14, d)); if (scroller.scrollTop !== b) move(); }
-      pd.raf = requestAnimationFrame(loop);
-    };
+    let pid = null;
     g.addEventListener('pointerdown', (e) => {
-      if (pd || (e.pointerType === 'mouse' && e.button)) return; closeSwipe();
+      if (sorter.active || (e.pointerType === 'mouse' && e.button)) return; closeSwipe();
       const wrap = g.closest('.p-swipe'), els = [...wrap.parentElement.querySelectorAll('.p-swipe')];
-      const items = els.map((el) => ({ el, top: el.offsetTop, hh: el.offsetHeight })), from = els.indexOf(wrap);
-      pd = { wrap, items, from, to: from, top: items[from].top, hh: items[from].hh, y: e.clientY, y0: e.clientY, st0: scroller.scrollTop, id: e.pointerId };
-      try { g.setPointerCapture(e.pointerId); } catch { /* */ }
-      wrap.classList.add('drag'); wrap.parentElement.classList.add('sorting'); sound('lift'); pd.raf = requestAnimationFrame(loop);
+      pid = e.pointerId; try { g.setPointerCapture(pid); } catch { /* */ }
+      sorter.start({ el: wrap, els, y: e.clientY, done: (from, to) => {
+        if (from !== to) {
+          const sec = els.map((x) => x.dataset.swipe), [id] = sec.splice(from, 1); sec.splice(to, 0, id);
+          // podmieniamy kolejność tylko w tej sekcji; projekty spoza ekranu (np. zwinięte archiwum) zostają na swoich miejscach
+          const all = sortProjects(T.lists).map((l) => l.id), set = new Set(sec); let i = 0;
+          setProjSort('manual', all.map((x) => (set.has(x) ? sec[i++] : x)));
+        }
+        paint();
+      } });
     });
-    g.addEventListener('pointermove', (e) => { if (!pd || e.pointerId !== pd.id) return; pd.y = e.clientY; move(); });
-    const end = (ok) => (e) => {
-      if (!pd || e.pointerId !== pd.id) return; const p = pd; pd = null; cancelAnimationFrame(p.raf);
-      if (ok) sound('drop');
-      if (ok && p.to !== p.from) {
-        const sec = p.items.map((it) => it.el.dataset.swipe), [id] = sec.splice(p.from, 1); sec.splice(p.to, 0, id);
-        // podmieniamy kolejność tylko w tej sekcji; projekty spoza ekranu (np. zwinięte archiwum) zostają na swoich miejscach
-        const all = sortProjects(T.lists).map((l) => l.id), set = new Set(sec); let i = 0;
-        setProjSort('manual', all.map((x) => (set.has(x) ? sec[i++] : x)));
-      }
-      paint();
-    };
+    g.addEventListener('pointermove', (e) => { if (e.pointerId === pid) sorter.move(e.clientY); });
+    const end = (ok) => (e) => { if (e.pointerId !== pid) return; pid = null; sorter.end(ok); };
     g.addEventListener('pointerup', end(true)); g.addEventListener('pointercancel', end(false));
     return g;
+  }
+
+  // ---- sortowanie zadań na liście, nagłówki w projekcie (jak w Things 3) ----
+  const SORT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14M4.5 15.5L8 19l3.5-3.5M16 19V5M12.5 8.5L16 5l3.5 3.5"/></svg>';
+  const sortName = (v, k) => ({ date: v === 'none' ? 'Priority' : v === 'completed' ? 'Date done' : 'Due date', project: 'Project', az: 'Name A–Z', za: 'Name Z–A', sub: 'Most subtasks', manual: 'Manual' })[k];
+  function sortTasksBtn(v) {
+    return h('button', { type: 'button', class: 'p-sort', id: 't-tsort', onclick: async () => {
+      const cur = viewSort(v), k = await actionSheet({ title: 'Sort tasks', actions: sortsFor(v).map((x) => ({ label: x === cur ? `✓ ${sortName(v, x)}` : sortName(v, x), value: x })) });
+      if (!k || k === cur) return;
+      if (k === 'manual' && !listById(v) && !kvGet('v:' + v).order?.length) setViewOrder(v, [...scroller.querySelectorAll('.t-fam')].map((x) => x.dataset.fam)); else setViewSort(v, k);
+      paint(); if (k === 'manual') toast('Hold a task to move it', { ms: 3000 });
+    } }, h('span', { class: 'p-sort-i', html: SORT_ICON }), sortName(v, viewSort(v)));
+  }
+  const bar = (v, left) => h('div', { class: 't-bar' }, left || h('span'), sortTasksBtn(v));
+  // przytrzymanie zadania w trybie Manual na liście z różnych projektów (w obrębie jednej grupy)
+  function holdInView(v, wrap) {
+    sorter.hold(wrap, (y) => {
+      const els = [...wrap.parentElement.querySelectorAll(':scope > .t-fam')];
+      return sorter.start({ el: wrap, els, y, done: (from, to) => {
+        if (from !== to) {
+          const sec = els.map((x) => x.dataset.fam), [k] = sec.splice(from, 1); sec.splice(to, 0, k);
+          const all = [...scroller.querySelectorAll('.t-fam')].map((x) => x.dataset.fam), set = new Set(sec); let i = 0;
+          setViewOrder(v, all.map((x) => (set.has(x) ? sec[i++] : x)));
+        }
+        paint();
+      } });
+    }, { skip: '.t-check, .t-fold' });
+  }
+  // wiersz listy zbiorczej; w Manual da się go przenieść
+  const viewRow = (v, t, opts, kids = []) => { const w = h('div', { class: 't-fam', 'data-fam': t.key }); family(w, t, kids, opts); if (viewSort(v) === 'manual' && !t.done) holdInView(v, w); return w; };
+  const byProject = (v, items, mk) => sortProjects(T.lists).map((l) => { const its = items.filter((t) => t.listId === l.id); return its.length ? h('section', { class: 't-sec' }, h('button', { type: 'button', class: 'th-head proj', onclick: () => setSel(l.id) }, h('i', { style: { background: listColor(l.id) } }), h('span', { class: 'th-t' }, l.title), h('span', { class: 'th-c' }, '›')), its.map(mk)) : null; }).filter(Boolean);
+
+  async function headMenu(l, hd) {
+    const v = await actionSheet({ title: hd.t, actions: [{ label: 'Add task', value: 'add' }, { label: 'Rename', value: 'ren' }, { label: 'Delete heading', value: 'del', style: 'destructive' }] });
+    if (v === 'add') openTaskEditor(ctx, { listId: l.id, preset: { head: hd.id } });
+    if (v === 'ren') { const t = await askText({ title: 'Rename heading', label: 'Heading', value: hd.t, max: 80 }); if (t) { setHeads(l.id, headsOf(l.id).map((x) => (x.id === hd.id ? { ...x, t } : x))); paint(); } }
+    if (v === 'del') { const was = headsOf(l.id); setHeads(l.id, was.filter((x) => x.id !== hd.id)); paint(); toast('Heading deleted, tasks kept', { ms: 5000, action: { label: 'Undo', fn: () => { setHeads(l.id, was); paint(); } } }); }
+  }
+  function projectBody(l, openTops) {
+    const heads = headsOf(l.id), manual = viewSort(l.id) === 'manual', cmp = taskCmp(l.id);
+    const box = h('div', { class: 't-heads' });
+    const mk = (t) => {
+      const w = h('div', { class: 't-fam', 'data-fam': t.key }); family(w, t, childrenOf(t)); if (!manual || t.done) return w;
+      sorter.hold(w, (y) => {
+        const els = [...box.querySelectorAll('.t-fam, .th-head')];
+        return sorter.start({ el: w, els, y, done: (from, to) => {
+          if (from !== to) {
+            const o = els.filter((x) => x !== w); o.splice(to, 0, w);
+            let k = to - 1; while (k >= 0 && !o[k].dataset.head) k--;
+            const head = k >= 0 ? o[k].dataset.head : null, get = (x) => (x?.dataset.fam ? T.tasks.find((q) => q.key === x.dataset.fam) : null);
+            const cur = get(w), after = get(o[to - 1]), before = get(o[to + 1]);
+            if (cur) { if (after || before) moveTask(cur, { after, before }); if (headId(cur) !== head) updateTask(cur, { head }); }
+          }
+          paint();
+        } });
+      }, { skip: '.t-check, .t-fold' });
+      return w;
+    };
+    const part = (id) => openTops.filter((t) => headId(t) === id).sort((a, b) => (a.done - b.done) || cmp(a, b)).map(mk);
+    box.append(h('section', { class: 't-sec' }, part(null)));
+    for (const hd of heads) {
+      const row = h('div', { class: 'th-head', role: 'button', tabindex: '0', 'data-head': hd.id, onclick: () => headMenu(l, hd), onkeydown: (e) => { if (e.key === 'Enter') headMenu(l, hd); } }, h('span', { class: 'th-t' }, hd.t), h('span', { class: 'th-m', 'aria-hidden': 'true' }, '•••'));
+      const sec = h('section', { class: 't-sec th-sec', 'data-sec': hd.id }, row, part(hd.id));
+      sorter.hold(row, (y) => { // nagłówek przenosi się razem ze swoimi zadaniami
+        const els = [...box.querySelectorAll('.th-sec')];
+        return sorter.start({ el: sec, els, y, done: (from, to) => { if (from !== to) { const a = [...headsOf(l.id)], [x] = a.splice(from, 1); a.splice(to, 0, x); setHeads(l.id, a); } paint(); } });
+      });
+      box.append(sec);
+    }
+    return box;
   }
 
   function statusCard() {
@@ -211,13 +267,8 @@ export function createTasksView(ctx) {
     if (open) for (const c of kids) box.append(taskRow(ctx, c, { indent: true }));
   }
 
-  function group(title, items, opts = {}) {
-    if (!items.length) return null;
-    return h('section', { class: 't-sec' }, h('div', { class: 'ag-day sticky t-sechead' }, title, h('span', {}, String(items.length))), items.map((t) => taskRow(ctx, t, opts)));
-  }
-
   function paint() {
-    if (pd) return; // w trakcie przeciągania lista stoi
+    if (sorter.active) return; // w trakcie przeciągania lista stoi
     const keep = scroller.scrollTop;
     paintChips();
     scroller.replaceChildren();
@@ -231,12 +282,13 @@ export function createTasksView(ctx) {
     const cur = sel(), t0 = today();
     if (cur === 'today') {
       // zrobione na dziś zostają w planie dnia (przyciemnione, z ptaszkiem)
-      const items = live().filter((t) => t.due != null && (t.done ? t.due === t0 : t.due <= t0)).sort((a, b) => (a.done - b.done) || sortFlat(a, b));
+      const cmp = taskCmp(cur), items = live().filter((t) => t.due != null && (t.done ? t.due === t0 : t.due <= t0)).sort((a, b) => (a.done - b.done) || cmp(a, b));
       const parents = new Map(T.tasks.map((t) => [t.listId + t.id, t]));
       const opts = { showList: true };
       const late = items.filter((t) => t.due < t0), td = items.filter((t) => t.due === t0);
       const nOpen = (a) => a.filter((t) => !t.done).length;
-      const mk = (a) => a.map((t) => taskRow(ctx, t, { ...opts, parent: t.parent ? parents.get(t.listId + t.parent) : null }));
+      const mk = (a) => a.map((t) => viewRow(cur, t, { ...opts, parent: t.parent ? parents.get(t.listId + t.parent) : null }));
+      if (items.length) scroller.append(bar(cur));
       if (late.length) scroller.append(h('section', { class: 't-sec' }, h('div', { class: 'ag-day sticky t-sechead late' }, 'Overdue', h('span', {}, String(late.length))), mk(late)));
       if (td.length) scroller.append(h('section', { class: 't-sec' }, h('div', { class: 'ag-day sticky t-sechead' }, 'Today', h('span', {}, String(nOpen(td)))), mk(td)));
       if (!items.length) scroller.append(h('div', { class: 'empty big', id: 't-empty' }, 'Nothing for today.'));
@@ -246,23 +298,25 @@ export function createTasksView(ctx) {
       const all = new Map(T.tasks.map((t) => [t.listId + t.id, t]));
       const kids = new Map(); const tops = [];
       for (const t of items) { const k = t.parent && t.listId + t.parent; if (k && ids.has(k)) kids.set(k, [...(kids.get(k) || []), t]); else tops.push(t); }
-      const sec = h('section', { class: 't-sec' });
-      for (const t of tops.sort(sortFlat)) {
-        family(sec, t, (kids.get(t.listId + t.id) || []).sort(sortFlat), { showList: true, parent: t.parent ? all.get(t.listId + t.parent) : null });
-      }
-      scroller.append(items.length ? sec : h('div', { class: 'empty big', id: 't-empty' }, 'All done.'));
+      if (items.length) scroller.append(bar(cur));
+      const cmp = taskCmp(cur), byP = viewSort(cur) === 'project';
+      const mk = (t) => viewRow(cur, t, { showList: !byP, parent: t.parent ? all.get(t.listId + t.parent) : null }, (kids.get(t.listId + t.id) || []).sort(sortFlat));
+      tops.sort(cmp);
+      if (byP) scroller.append(...byProject(cur, tops, mk)); else if (items.length) scroller.append(h('section', { class: 't-sec' }, tops.map(mk)));
+      if (!items.length) scroller.append(h('div', { class: 'empty big', id: 't-empty' }, 'All done.'));
     } else if (cur === 'upcoming') {
-      const items = open().filter((t) => t.due != null && t.due > t0).sort(sortFlat);
+      const cmp = taskCmp(cur), items = open().filter((t) => t.due != null && t.due > t0).sort((a, b) => (a.due - b.due) || cmp(a, b));
+      if (items.length) scroller.append(bar(cur));
       let last = null, sec = null;
       for (const t of items) {
         if (t.due !== last) { last = t.due; sec = h('section', { class: 't-sec' }, h('div', { class: 'ag-day sticky t-sechead' }, h('div', { class: 'one-ln' }, h('b', {}, D.relDayLabel(t.due) ? D.relDayLabel(t.due) + ', ' : ''), D.fmtDayShort(t.due, true)))); scroller.append(sec); }
-        sec.append(taskRow(ctx, t, { showList: true, noDate: true })); // data jest w nagłówku dnia
+        sec.append(viewRow(cur, t, { showList: true, noDate: true })); // data jest w nagłówku dnia
       }
       if (!items.length) scroller.append(h('div', { class: 'empty big', id: 't-empty' }, 'No tasks with a future due date.'));
     } else if (cur === 'none') {
-      const items = open().filter((t) => t.due == null).sort(sortFlat);
-      const g = group('No due date', items, { showList: true });
-      if (g) scroller.append(g); else scroller.append(h('div', { class: 'empty big', id: 't-empty' }, 'Everything has a due date.'));
+      const items = open().filter((t) => t.due == null).sort(taskCmp(cur)), byP = viewSort(cur) === 'project', mk = (t) => viewRow(cur, t, { showList: !byP });
+      if (items.length) scroller.append(bar(cur), ...(byP ? byProject(cur, items, mk) : [h('section', { class: 't-sec' }, items.map(mk))]));
+      else scroller.append(h('div', { class: 'empty big', id: 't-empty' }, 'Everything has a due date.'));
     } else if (cur === 'projects') {
       const manual = projSort() === 'manual';
       const sortBtn = h('button', { type: 'button', class: 'p-sort', id: 't-sort', onclick: pickSort }, h('span', { class: 'p-sort-i', html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14M4.5 15.5L8 19l3.5-3.5M16 19V5M12.5 8.5L16 5l3.5 3.5"/></svg>' }), SORTS.find(([k]) => k === projSort())[1]);
@@ -283,6 +337,9 @@ export function createTasksView(ctx) {
       }
     } else if (cur === 'completed') {
       const items = T.tasks.filter((t) => t.done).sort((a, b) => (b.completed || b.updated || 0) - (a.completed || a.updated || 0)).slice(0, 300);
+      const vs = viewSort(cur), dd = (t) => { const ms = t.completed || t.updated || 0; return ms ? D.dayOf(ms) : 0; };
+      if (vs !== 'date') { const cmp = taskCmp(cur); items.sort((a, b) => (dd(b) - dd(a)) || cmp(a, b)); }
+      if (items.length) scroller.append(bar(cur));
       const parents = new Map(T.tasks.map((t) => [t.listId + t.id, t]));
       let last = null, sec = null;
       for (const t of items) {
@@ -301,17 +358,18 @@ export function createTasksView(ctx) {
       const arch = isArchived(l.id), pin = isPinned(l.id);
       scroller.append(h('button', { type: 'button', class: 'p-back', id: 't-back', onclick: () => setSel('projects') }, '‹ Projects'));
       scroller.append(h('div', { class: 't-lhead' }, h('i', { style: { background: listColor(l.id) } }), h('h2', {}, l.title), h('span', { class: 'muted' }, arch ? 'Archived' : `${openCount(l.id)} to do`)));
+      const desc = kvGet('p:' + l.id).desc;
+      if (desc) scroller.append(h('div', { class: 'p-desc', role: 'button', tabindex: '0', onclick: (e) => { if (!e.target.closest('a')) openListSheet(ctx, l, () => paint()); } }, linkify(desc)));
       scroller.append(h('div', { class: 'p-actions' },
         arch ? null : h('button', { class: 'pill-btn', id: 't-pin', onclick: () => { setPinned(l.id, !pin); toast(pin ? 'Unpinned' : 'Pinned'); paint(); } }, pin ? 'Unpin' : 'Pin'),
         h('button', { class: 'pill-btn', id: 't-archive', onclick: () => { setArchived(l.id, !arch); toast(arch ? 'Restored from archive' : 'Moved to archive'); if (!arch) setSel('projects'); else paint(); } }, arch ? 'Restore' : 'Archive'),
         h('button', { class: 'pill-btn', id: 't-list-edit', onclick: () => openListSheet(ctx, l, () => paint()) }, 'Edit')));
+      scroller.append(bar(cur, h('button', { type: 'button', class: 'p-sort th-add', id: 't-addhead', onclick: async () => { const t = await askText({ title: 'New heading', label: 'Heading', ok: 'Add', max: 80 }); if (t) { addHead(l.id, t); paint(); } } }, h('span', { class: 'p-sort-i', html: ICON.plus }), 'Heading')));
       const tops = topLevel(l.id);
       const recent = Date.now() - 86400000;
       const keepDone = (t) => t.done && ((t.completed || 0) > recent || t.due === t0); // zrobione w ostatniej dobie zostają na liście
       const openTops = tops.filter((t) => !t.done || keepDone(t)).sort((a, b) => a.done - b.done), doneTops = tops.filter((t) => t.done && !keepDone(t));
-      const sec = h('section', { class: 't-sec' });
-      for (const t of openTops) family(sec, t, childrenOf(t));
-      if (openTops.length) scroller.append(sec); else scroller.append(h('div', { class: 'empty big', id: 't-empty' }, tops.length ? 'All done.' : 'This project is empty. Tap + to add a task.'));
+      if (openTops.length || headsOf(l.id).length) scroller.append(projectBody(l, openTops)); else scroller.append(h('div', { class: 'empty big', id: 't-empty' }, tops.length ? 'All done.' : 'This project is empty. Tap + to add a task.'));
       if (doneTops.length) {
         scroller.append(h('button', { class: 'ag-more t-donetoggle', id: 't-done-toggle', onclick: () => { showDone = !showDone; paint(); } }, `${showDone ? 'Hide' : 'Show'} completed (${doneTops.length})`));
         if (showDone) { const ds = h('section', { class: 't-sec' }); for (const t of doneTops) family(ds, t, childrenOf(t)); scroller.append(ds); }

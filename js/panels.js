@@ -1,13 +1,13 @@
-import { accounts, canAdd, nsOf, needsSignIn, grouped, addAccount, signInAccount, removeAccount } from './accounts.js?v=20261222135223';
-import { sound, setSoundOn } from './sound.js?v=20261222135223';
+import { accounts, canAdd, nsOf, needsSignIn, grouped, addAccount, signInAccount, removeAccount } from './accounts.js?v=20261222135820';
+import { sound, setSoundOn } from './sound.js?v=20261222135820';
 // Panele: wyszukiwarka, kalendarze, ustawienia.
-import * as D from './dates.js?v=20261222135223';
-import { S, subscribe, calById, calSets, activeSet, createSet, applySet, renameSet, deleteSet, dropAccount, createCalendar, editCalendar, removeCalendar, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261222135223';
-import { h, sheet, actionSheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent, TEXT_SIZES, applyTextScale } from './ui.js?v=20261222135223';
-import { support, requestPermission } from './notify.js?v=20261222135223';
-import * as db from './db.js?v=20261222135223';
-import { searchTasks, syncEverything, tasksEnabled, T, listById, setListInCalendar, listColor, activeLists, dropAccountTasks } from './tasks.js?v=20261222135223';
-import { dueLabel, openListSheet } from './tasksheets.js?v=20261222135223';
+import * as D from './dates.js?v=20261222135820';
+import { S, subscribe, calById, calSets, activeSet, createSet, applySet, renameSet, deleteSet, dropAccount, createCalendar, editCalendar, removeCalendar, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261222135820';
+import { h, sheet, actionSheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent, TEXT_SIZES, applyTextScale } from './ui.js?v=20261222135820';
+import { support, requestPermission } from './notify.js?v=20261222135820';
+import * as db from './db.js?v=20261222135820';
+import { searchTasks, syncEverything, tasksEnabled, T, listById, setListInCalendar, listColor, activeLists, dropAccountTasks } from './tasks.js?v=20261222135820';
+import { dueLabel, openListSheet } from './tasksheets.js?v=20261222135820';
 
 // ---- wyszukiwarka ---------------------------------------------------------------------------------------
 export function openSearch(ctx) {
@@ -67,11 +67,11 @@ export function openSearch(ctx) {
 }
 
 // ---- kalendarze --------------------------------------------------------------------------------------------
-export function askText({ title, label, value = '', ok = 'Save' }) {
+export function askText({ title, label, value = '', ok = 'Save', max = 30 }) {
   return new Promise((resolve) => {
     let v = value, done = false;
     const fin = (x) => { if (done) return; done = true; s.close(); resolve(x); };
-    const input = h('input', { type: 'text', id: 'ask-text', value, placeholder: label, 'aria-label': label, autocomplete: 'off', autocapitalize: 'sentences', maxlength: '30', enterkeyhint: 'done', oninput: (e) => { v = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); if (v.trim()) fin(v.trim()); } } });
+    const input = h('input', { type: 'text', id: 'ask-text', value, placeholder: label, 'aria-label': label, autocomplete: 'off', autocapitalize: 'sentences', maxlength: String(max), enterkeyhint: 'done', oninput: (e) => { v = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); if (v.trim()) fin(v.trim()); } } });
     const s = sheet({ title, cls: 'compact', body: h('div', { class: 'editor' }, h('div', { class: 'card' }, h('div', { class: 'row' }, input))), left: { label: 'Cancel', onClick: () => fin(null) }, right: { label: ok, onClick: () => { if (v.trim()) fin(v.trim()); }, attrs: { id: 'ask-ok' } }, onClose: () => { if (!done) { done = true; resolve(null); } } });
     setTimeout(() => input.focus(), 320);
   });

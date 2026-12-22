@@ -1,16 +1,16 @@
-import { grouped, multi, accounts } from './accounts.js?v=20261222135223';
-import { taskToEvent } from './convert.js?v=20261222135223';
-import { sound } from './sound.js?v=20261222135223';
+import { grouped, multi, accounts } from './accounts.js?v=20261222135820';
+import { taskToEvent } from './convert.js?v=20261222135820';
+import { sound } from './sound.js?v=20261222135820';
 // Arkusze zadań: edytor zadania (z podzadaniami), szybkie dodawanie, edycja projektu.
-import * as D from './dates.js?v=20261222135223';
-import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti, onHold, wasHeld } from './ui.js?v=20261222135223';
-import { timeBtn } from './timepick.js?v=20261222135223';
-import { S, saveSettings } from './store.js?v=20261222135223';
-import { describeRule } from './rrule.js?v=20261222135223';
+import * as D from './dates.js?v=20261222135820';
+import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti, onHold, wasHeld } from './ui.js?v=20261222135820';
+import { timeBtn } from './timepick.js?v=20261222135820';
+import { S, saveSettings } from './store.js?v=20261222135820';
+import { describeRule } from './rrule.js?v=20261222135820';
 import {
   T, listById, taskById, childrenOf, topLevel, createTask, updateTask, deleteTask, toggleDone, changeList, setParent, createList, renameList, deleteList,
-  setListInCalendar, setListColor, PALETTE, cleanTag, parseTaskText, listColor, UNDO_MS, openCount, isArchived, activeLists,
-} from './tasks.js?v=20261222135223';
+  setListInCalendar, setListColor, PALETTE, cleanTag, parseTaskText, listColor, UNDO_MS, openCount, isArchived, activeLists, headsOf, headId, kvGet, kvSet,
+} from './tasks.js?v=20261222135820';
 
 export function swatches(current, onPick, { allowDefault = true, idp = 'sw' } = {}) {
   const box = h('div', { class: 'swatches', id: idp });
@@ -50,8 +50,8 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
   const isNew = !task;
   const sel = S.settings.tasksList;
   const dr = task
-    ? { title: task.title, notes: task.notes, listId: task.listId, parentId: task.parent, due: task.due, time: task.time, end: task.end ?? null, color: task.color ?? null, grad: task.grad ?? null, p: task.p, tags: [...task.tags], rep: task.rep, done: task.done, skip: task.skip }
-    : { title: '', notes: '', listId: listId || (listById(sel) ? sel : (activeLists()[0] || T.lists[0]).id), parentId, due: sel === 'today' && !preset ? D.today() : null, time: null, end: null, color: null, grad: null, p: 0, tags: [], rep: null, done: false, ...(preset || {}) };
+    ? { title: task.title, notes: task.notes, listId: task.listId, parentId: task.parent, due: task.due, time: task.time, end: task.end ?? null, color: task.color ?? null, grad: task.grad ?? null, p: task.p, tags: [...task.tags], rep: task.rep, head: headId(task), done: task.done, skip: task.skip }
+    : { title: '', notes: '', listId: listId || (listById(sel) ? sel : (activeLists()[0] || T.lists[0]).id), parentId, due: sel === 'today' && !preset ? D.today() : null, time: null, end: null, color: null, grad: null, p: 0, tags: [], rep: null, head: null, done: false, ...(preset || {}) };
   if (!listById(dr.listId)) dr.listId = T.lists[0].id;
   const err = h('div', { class: 'form-err', role: 'alert' });
   const hasKids = !isNew && childrenOf(task).length > 0;
@@ -76,14 +76,16 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
   function renderProj() {
     projCard.replaceChildren();
     const dot = h('i', { class: 'dot sm', style: { background: listColor(dr.listId) } });
-    const listSel = h('select', { id: 'tf-list', onchange: (e) => { dr.listId = e.target.value; dr.parentId = null; renderProj(); } },
+    const listSel = h('select', { id: 'tf-list', onchange: (e) => { dr.listId = e.target.value; dr.parentId = null; dr.head = null; renderProj(); } },
       grouped(h, T.lists.filter((l) => !isArchived(l.id) || l.id === dr.listId), (l) => l.id, (l) => h('option', { value: l.id, selected: l.id === dr.listId }, l.title)));
     projCard.append(h('div', { class: 'row' }, h('label', { for: 'tf-list' }, 'Project'), h('div', { class: 'inl' }, dot, listSel)));
+    if (headsOf(dr.listId).length && !dr.parentId) projCard.append(h('div', { class: 'row' }, h('label', { for: 'tf-head' }, 'Heading'),
+      h('select', { id: 'tf-head', onchange: (e) => { dr.head = e.target.value || null; } }, h('option', { value: '' }, 'None'), headsOf(dr.listId).map((x) => h('option', { value: x.id, selected: x.id === dr.head }, x.t)))));
     if (!(task && !task.parent && hasKids) && !(task && dr.listId !== task.listId)) {
       const cands = topLevel(dr.listId).filter((x) => x !== task && !x.done);
       if (cands.length || dr.parentId) {
         projCard.append(h('div', { class: 'row' }, h('label', { for: 'tf-parent' }, 'Subtask of'),
-          h('select', { id: 'tf-parent', onchange: (e) => { dr.parentId = e.target.value || null; } },
+          h('select', { id: 'tf-parent', onchange: (e) => { dr.parentId = e.target.value || null; if (dr.parentId) dr.head = null; renderProj(); } },
             h('option', { value: '' }, 'None (top-level task)'), cands.map((x) => h('option', { value: x.id, selected: x.id === dr.parentId }, x.title || '(No title)')))));
       }
     }
@@ -160,10 +162,10 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
     const time = dr.due != null ? dr.time : null, end = time != null ? dr.end : null, rep = dr.due != null ? dr.rep : null;
     let made = null;
     try {
-      if (isNew) made = createTask({ listId: dr.listId, title: t, notes: dr.notes, due: dr.due, time, end, color: dr.color, grad: dr.grad, p: dr.p, tags: tg, rep, parent: dr.parentId, done: dr.done });
+      if (isNew) made = createTask({ listId: dr.listId, title: t, notes: dr.notes, due: dr.due, time, end, color: dr.color, grad: dr.grad, p: dr.p, tags: tg, rep, head: dr.head, parent: dr.parentId, done: dr.done });
       else {
-        updateTask(task, { title: t, notes: dr.notes, due: dr.due, time, end, color: dr.color, grad: dr.grad, p: dr.p, tags: tg, rep, done: dr.done, skip: !!dr.skip });
-        if (dr.listId !== task.listId) { if (!task.parent) { const nt = changeList(task, dr.listId); if (S.settings.tasksList === task.listId) void nt; } }
+        updateTask(task, { title: t, notes: dr.notes, due: dr.due, time, end, color: dr.color, grad: dr.grad, p: dr.p, tags: tg, rep, head: dr.head, done: dr.done, skip: !!dr.skip });
+        if (dr.listId !== task.listId) { if (!task.parent) { const nt = changeList(task, dr.listId); if (dr.head) updateTask(nt, { head: dr.head }); } }
         else if ((dr.parentId || null) !== (task.parent || null)) setParent(task, dr.parentId);
       }
     } catch (e) { err.textContent = e.message; return; }
@@ -252,9 +254,12 @@ export function openListSheet(ctx, list = null, onDone = null) {
   let name = list ? list.title : '', account = '';
   let color = list ? (S.settings.listColors?.[list.id] || null) : null;
   const input = growTitle({ id: 'pl-name', placeholder: 'Project name', autocomplete: 'off', enterkeyhint: 'done', oninput: (e) => { name = e.target.value; } }, name, () => save());
+  let desc = list ? (kvGet('p:' + list.id).desc || '') : ''; const desc0 = desc;
+  const descBox = notesField({ id: 'pl-desc', placeholder: 'Description', rows: 3, maxlength: '4000' }, desc, (v) => { desc = v; });
   const inCal = !isNew && !(S.settings.hiddenTaskLists || []).includes(list.id);
   const body = h('div', { class: 'editor' },
     h('div', { class: 'card' }, h('div', { class: 'row' }, input)),
+    h('div', { class: 'card' }, descBox),
     isNew && multi() ? h('div', { class: 'card' }, h('div', { class: 'row' }, h('label', { for: 'pl-acct' }, 'Account'), h('select', { id: 'pl-acct', onchange: (e) => { account = e.target.value; } }, accounts().map((x) => h('option', { value: x.ns }, x.email))))) : null,
     h('div', { class: 'card' }, h('div', { class: 'row col-row' }, h('label', {}, 'Color'), swatches(color, (c) => { color = c; }, { idp: 'pl-color' }))),
     !isNew ? h('div', { class: 'card' }, h('div', { class: 'row' }, h('label', { for: 'pl-cal' }, 'Show due dates in calendar'), sw(inCal, async (v) => { await setListInCalendar(list.id, v); await saveSettings(); }, 'pl-cal'))) : null,
@@ -264,7 +269,8 @@ export function openListSheet(ctx, list = null, onDone = null) {
   function save() {
     const t = name.trim();
     if (!t) { toast('Enter a project name', { kind: 'error' }); input.focus(); return; }
-    if (isNew) { const l = createList(t, account); S.settings.tasksList = l.id; saveSettings(); if (color) setListColor(l.id, color); } else { renameList(list, t); if ((S.settings.listColors?.[list.id] || null) !== color) setListColor(list.id, color); }
+    const putDesc = (id) => { if (desc.trim() !== desc0.trim()) kvSet('p:' + id, { desc: desc.trim() }); };
+    if (isNew) { const l = createList(t, account); putDesc(l.id); S.settings.tasksList = l.id; saveSettings(); if (color) setListColor(l.id, color); } else { putDesc(list.id); renameList(list, t); if ((S.settings.listColors?.[list.id] || null) !== color) setListColor(list.id, color); }
     s.close(); onDone?.();
   }
   const s = sheet({ title: isNew ? 'New project' : 'Project', body, cls: 'compact', left: { label: 'Cancel', onClick: (a) => a.close() }, right: { label: isNew ? 'Add' : 'Save', onClick: save, attrs: { id: 'pl-save' } } });

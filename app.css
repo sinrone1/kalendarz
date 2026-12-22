@@ -861,4 +861,14 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text !i
 /* sortowanie projektów */
 .p-sort { display: inline-flex; align-items: center; gap: 4px; margin: -8px -8px -8px 0; padding: 10px 8px; border: 0; background: none; color: var(--blue); font: inherit; } .t-sechead .p-sort-i { display: inline-flex; color: var(--blue); } .p-sort-i svg { width: 18px; height: 18px; }
 .p-grip { flex: none; align-self: stretch; width: 52px; margin: -8px -16px -8px 0; display: flex; align-items: center; justify-content: center; color: var(--t3); touch-action: none; cursor: grab; } .p-grip svg { width: 24px; height: 24px; }
-.t-sec:has(.p-swipe) { position: relative; } .sorting .p-swipe { transition: transform .2s ease; } .sorting .p-swipe.drag { transition: none; z-index: 5; overflow: visible; } .p-swipe.drag .p-row { box-shadow: 0 6px 22px rgba(0, 0, 0, .22); border-bottom-color: transparent; }
+/* układanie palcem (projekty, zadania, nagłówki) */
+.sorting .p-swipe, .sorting .t-fam, .sorting .th-head, .sorting .th-sec { transition: transform .2s ease; } .sorting .drag { transition: none !important; position: relative; z-index: 5; overflow: visible; background: var(--appbg); box-shadow: 0 6px 22px rgba(0, 0, 0, .22); } .sorting .t-row:active { background: none; }
+.t-fam, .th-head { -webkit-touch-callout: none; }
+/* pasek nad listą zadań: sortowanie, dodanie nagłówka */
+.t-bar { display: flex; justify-content: space-between; align-items: center; padding: 4px 16px 2px; min-height: 40px; font-size: 1rem; font-weight: 500; } .t-bar .p-sort { margin: 0 -8px; font-weight: 500; } .t-bar .p-sort-i { display: inline-flex; }
+/* nagłówki w projekcie, jak w Things 3 */
+.th-head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin: 0; padding: 18px 16px 7px; border: 0; border-bottom: 1px solid var(--sep); background: none; color: var(--blue); font: inherit; font-size: 1.0588rem; font-weight: 700; text-align: left; cursor: pointer; }
+.th-head .th-t { flex: 1; min-width: 0; overflow-wrap: anywhere; } .th-head .th-m, .th-head .th-c { flex: none; color: var(--t3); font-size: 0.8235rem; letter-spacing: 1px; } .th-head .th-c { font-size: 1.2941rem; line-height: 1; }
+.th-head.proj { color: var(--t1); } .th-head.proj i { width: 12px; height: 12px; border-radius: 50%; flex: none; } .th-head:active { opacity: .6; } .sorting .th-head:active { opacity: 1; }
+.p-desc { padding: 0 16px 12px; font-size: 0.9412rem; font-weight: 500; line-height: 1.35; color: var(--t2); white-space: pre-wrap; overflow-wrap: anywhere; } .p-actions { flex-wrap: wrap; }
+.editor #pl-name { min-height: 0; }
