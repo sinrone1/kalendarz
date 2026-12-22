@@ -1,20 +1,20 @@
-import { createSorter } from '../dragsort.js?v=20261222151006';
-import { askText } from '../panels.js?v=20261222151006';
-import { sound } from '../sound.js?v=20261222151006';
+import { createSorter } from '../dragsort.js?v=20261222151332';
+import { askText } from '../panels.js?v=20261222151332';
+import { sound } from '../sound.js?v=20261222151332';
 // Widok „Zadania”: Dziś, Nadchodzące, Bez terminu oraz projekty (listy Google Tasks) z podzadaniami.
-import * as D from '../dates.js?v=20261222151006';
-import { S, saveSettings } from '../store.js?v=20261222151006';
-import { h, createFader, glideFrom, linkify, actionSheet, toast, ICON, confetti, onHold, wasHeld } from '../ui.js?v=20261222151006';
+import * as D from '../dates.js?v=20261222151332';
+import { S, saveSettings } from '../store.js?v=20261222151332';
+import { h, createFader, glideFrom, linkify, actionSheet, toast, ICON, confetti, onHold, wasHeld } from '../ui.js?v=20261222151332';
 import {
-  T, listById, childrenOf, topLevel, toggleDone, skipTask, updateTask, bucketOf, sortFlat, listColor, openCount, syncTasks, tasksEnabled, isArchived, isPinned, setPinned, setArchived, projSort, setProjSort, sortProjects, kvGet, headsOf, headId, addHead, setHeads, moveTask, taskCmp, viewSort, sortsFor, setViewSort, setViewOrder,
-} from '../tasks.js?v=20261222151006';
-import { openTaskEditor, openListSheet, askDeleteProject, askClose, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261222151006';
+  T, listById, childrenOf, topLevel, toggleDone, skipTask, updateTask, bucketOf, sortFlat, listColor, openCount, syncTasks, tasksEnabled, isArchived, isPinned, setPinned, setArchived, projSort, setProjSort, sortProjects, kvGet, headsOf, headId, addHead, setHeads, moveTask, taskCmp, viewSort, sortsFor, setViewSort, setViewOrder, isLate, shownDay,
+} from '../tasks.js?v=20261222151332';
+import { openTaskEditor, openListSheet, askDeleteProject, askClose, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261222151332';
 
 export const SMART = [['today', 'Today'], ['upcoming', 'Upcoming'], ['none', 'No date'], ['projects', 'Projects'], ['all', 'All tasks'], ['completed', 'Done']];
 
 export function taskRow(ctx, t, { showList = false, indent = false, parent = null, noDate = false, fold = null } = {}) {
   const today = D.today();
-  const late = !t.done && t.due != null && t.due < today;
+  const late = isLate(t), old = late && t.due < today; // po terminie: „dziś”, na czerwono, z pierwotną datą
   const pc = t.p ? PRIO_COLOR[t.p] : null;
   const check = h('button', {
     type: 'button', class: `t-check ${t.done ? 'on' : ''} ${t.skip ? 'skip' : ''}`, 'aria-label': t.done ? 'Mark as not done' : 'Mark as done', 'aria-pressed': String(t.done),
@@ -47,7 +47,7 @@ export function taskRow(ctx, t, { showList = false, indent = false, parent = nul
   });
   const kids = t.parent ? [] : childrenOf(t);
   const meta = [];
-  if (t.due != null && !noDate) meta.push(h('span', { class: `m due ${late ? 'late' : ''}` }, dueLabel(t.due, today) + (t.time != null ? ' ' + D.fmtTime(t.time) + (t.end != null ? '–' + D.fmtTime(t.end) : '') : '')));
+  if (t.due != null && !noDate) meta.push(h('span', { class: `m due ${late ? 'late' : ''}` }, (old ? `Due today · from ${D.fmtDayShort(t.due, D.ymd(t.due).y !== D.ymd(today).y).replace(/^\S+ /, '')}` : dueLabel(t.due, today)) + (t.time != null ? ' ' + D.fmtTime(t.time) + (t.end != null ? '–' + D.fmtTime(t.end) : '') : '')));
   else if (t.time != null) meta.push(h('span', { class: 'm' }, D.fmtTime(t.time) + (t.end != null ? '–' + D.fmtTime(t.end) : '')));
   if (t.rep) meta.push(h('span', { class: 'm ic', title: 'Repeats', html: ICON.repeat }));
   if (t.p) meta.push(h('span', { class: 'm prio', title: 'Priority: ' + PRIO[t.p][1].toLowerCase(), style: { color: pc }, html: ICON.flag }));
@@ -320,10 +320,10 @@ export function createTasksView(ctx) {
     const cur = sel(), t0 = today();
     if (cur === 'today') {
       // zrobione na dziś zostają w planie dnia (przyciemnione, z ptaszkiem)
-      const cmp = taskCmp(cur), items = live().filter((t) => t.due != null && (t.done ? t.due === t0 : t.due <= t0)).sort((a, b) => (a.done - b.done) || cmp(a, b));
+      const cmp = taskCmp(cur), items = live().filter((t) => t.due != null && (t.done ? shownDay(t) === t0 : t.due <= t0)).sort((a, b) => (a.done - b.done) || cmp(a, b));
       const parents = new Map(T.tasks.map((t) => [t.listId + t.id, t]));
       const opts = { showList: true };
-      const late = items.filter((t) => t.due < t0), td = items.filter((t) => t.due === t0);
+      const late = items.filter((t) => !t.done && t.due < t0), td = items.filter((t) => t.done || t.due === t0);
       const nOpen = (a) => a.filter((t) => !t.done).length;
       const mk = (a) => a.map((t) => viewRow(cur, t, { ...opts, parent: t.parent ? parents.get(t.listId + t.parent) : null }));
       if (items.length) scroller.append(bar(cur));

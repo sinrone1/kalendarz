@@ -1,13 +1,13 @@
-import { needsSignIn, nsOf } from './accounts.js?v=20261222151006';
+import { needsSignIn, nsOf } from './accounts.js?v=20261222151332';
 // Zadania: Google Tasks (listy = projekty, podzadania, termin jako sama data) + pola, których Google nie ma
 // (priorytet, godzina, tagi, powtarzanie), zapisywane w stopce notatki zadania: "[kal: p3 t17:30 #dom r:FREQ=WEEKLY]".
 // Zmiany działają offline: są zapisywane lokalnie od razu i wysyłane w kolejności, gdy wróci łączność.
-import * as D from './dates.js?v=20261222151006';
-import { api, ApiError } from './api.js?v=20261222151006';
-import * as db from './db.js?v=20261222151006';
-import { S, emit, bus, uid, syncAll, saveSettings, captureSet, noteNew, keyHash } from './store.js?v=20261222151006';
-import { parseQuick } from './parser.js?v=20261222151006';
-import { parseRule, expandDays } from './rrule.js?v=20261222151006';
+import * as D from './dates.js?v=20261222151332';
+import { api, ApiError } from './api.js?v=20261222151332';
+import * as db from './db.js?v=20261222151332';
+import { S, emit, bus, uid, syncAll, saveSettings, captureSet, noteNew, keyHash } from './store.js?v=20261222151332';
+import { parseQuick } from './parser.js?v=20261222151332';
+import { parseRule, expandDays } from './rrule.js?v=20261222151332';
 
 export const T = { lists: [], tasks: [], queue: [], status: 'idle', syncing: false, lastSync: 0, loaded: false, message: '', kvIds: {}, metaKnown: false };
 export const SEP = '\u0001';
@@ -79,6 +79,7 @@ export function treeOf(listId) {
   for (const t of topLevel(listId)) { out.push(t); out.push(...childrenOf(t)); }
   return out;
 }
+const LATE_COLOR = '#ff3b30';
 export const tasksEnabled = () => S.settings.tasksOn !== false;
 export const openCount = (listId) => T.tasks.filter((t) => t.listId === listId && !t.done).length;
 
@@ -196,21 +197,35 @@ export async function initTasks() {
   T.tasks.forEach((t) => { t.seq = ++seqN; });
   T.loaded = true;
   rebuildEvents();
+  setInterval(tickLate, 20000); document.addEventListener('visibilitychange', () => { if (!document.hidden) tickLate(); });
 }
 
 // ---- zadania w kalendarzu (pseudo-wydarzenia całodniowe) --------------------------------------------------------------------------
+// Niezrobione zadanie po terminie „przechodzi” na dziś: widać je dzisiaj na czerwono, ale prawdziwy termin zostaje w Google bez zmian.
+export const isLate = (t, today = D.today(), min = D.nowMin()) => !t.done && t.due != null && (t.due < today || (t.due === today && t.time != null && (t.end ?? t.time) <= min));
+// dzień, w którym zadanie jest pokazywane: spóźnione dziś, a zrobione po terminie w dniu zrobienia
+export function shownDay(t, today = D.today()) {
+  if (t.due == null) return null;
+  if (!t.done) return Math.max(t.due, today);
+  return t.completed ? Math.max(t.due, D.dayOf(t.completed)) : t.due;
+}
+let lateSig = '';
+const lateNow = () => { const d = D.today(), m = D.nowMin(); let n = 0; for (const t of T.tasks) if (isLate(t, d, m)) n++; return `${d}|${n}`; };
+export function tickLate() { const s = lateNow(); if (s !== lateSig) { lateSig = s; rebuildEvents(); emit('data'); emit('tasks'); } } // minęła godzina albo północ
 export function rebuildEvents() {
+  lateSig = lateNow(); const today = D.today(), nowM = D.nowMin();
   const evs = [], timed = [];
   if (tasksEnabled() && S.settings.showTasks !== false) {
     const hidden = new Set(S.settings.hiddenTaskLists || []);
     for (const t of T.tasks) {
       if (t.due == null || hidden.has(t.listId) || !listById(t.listId) || isArchived(t.listId)) continue;
+      const late = isLate(t, today, nowM), day = shownDay(t, today), moved = day !== t.due;
       const ev = {
-        key: 'task' + SEP + t.key, id: t.id, calId: 'tasks:' + t.listId, raw: {}, allDay: true, title: t.title, location: '', notes: '', colorId: null, recurringId: null,
-        status: 'confirmed', meet: null, s: t.due, e: t.due + 1, startDay: t.due, endDay: t.due, declined: false, task: t, done: t.done, color: t.color || listColor(t.listId), grad: t.color && t.grad ? `${t.color.slice(1)}-${t.grad}` : null,
+        late, key: 'task' + SEP + t.key, id: t.id, calId: 'tasks:' + t.listId, raw: {}, allDay: true, title: t.title, location: '', notes: '', colorId: null, recurringId: null,
+        status: 'confirmed', meet: null, s: day, e: day + 1, startDay: day, endDay: day, declined: false, task: t, done: t.done, color: late ? LATE_COLOR : t.color || listColor(t.listId), grad: !late && t.color && t.grad ? `${t.color.slice(1)}-${t.grad}` : null,
         prefix: t.done ? '✓ ' : '○ ',
       };
-      if (t.time == null) { evs.push(ev); continue; }
+      if (t.time == null || moved) { evs.push(ev); continue; } // godzina z minionego dnia: na dziś trafia do belki „all day”
       // zadanie z godziną: leży na siatce godzinowej (bez końca: półgodzinny blok)
       const s = D.msAt(t.due, t.time), e = D.msAt(t.due, t.end != null ? t.end : Math.min(1440, t.time + 30));
       const te = { ...ev, allDay: false, s, e, startDay: t.due, endDay: t.due, noEnd: t.end == null };

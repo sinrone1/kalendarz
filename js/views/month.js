@@ -1,9 +1,9 @@
-import { sound } from '../sound.js?v=20261222151006';
+import { sound } from '../sound.js?v=20261222151332';
 // Widok miesiąca: siatka 6×7 (poniedziałek pierwszy) + lista wydarzeń zaznaczonego dnia pod spodem.
-import * as D from '../dates.js?v=20261222151006';
-import { S, dayData, agendaForDay, evColor, calById, calName } from '../store.js?v=20261222151006';
-import { listById } from '../tasks.js?v=20261222151006';
-import { h, createFader, taskDot, bindPointer, rgba, lighten } from '../ui.js?v=20261222151006';
+import * as D from '../dates.js?v=20261222151332';
+import { S, dayData, agendaForDay, evColor, calById, calName } from '../store.js?v=20261222151332';
+import { listById } from '../tasks.js?v=20261222151332';
+import { h, createFader, taskDot, bindPointer, rgba, lighten } from '../ui.js?v=20261222151332';
 
 export function agendaRow(ctx, item, day) {
   const { ev } = item;
@@ -19,7 +19,7 @@ export function agendaRow(ctx, item, day) {
   return h('button', { class: `ag-row ${ev.task ? 'task' : ''} ${ev.done ? 'done' : ''}`, dataset: { key: ev.key }, onclick: () => ctx.openEvent(ev) },
     h('div', { class: 'when' }, when), h('i', { class: 'bar', style: { background: c } }),
     h('div', { class: 'what' }, h('div', { class: 'tt' }, ev.task?.p && !ev.done ? taskDot(ev) : null, ev.title || '(No title)'),
-      h('div', { class: 'sub' }, ev.task ? (listById(ev.task.listId)?.title || '') : [ev.location, calName(cal)].filter(Boolean).join(' · '))),
+      h('div', { class: 'sub' }, ev.task ? [ev.late && ev.task.due < day ? h('span', { class: 'late-t' }, `Due today · from ${D.fmtDayShort(ev.task.due).replace(/^\S+ /, '')}`) : ev.late ? h('span', { class: 'late-t' }, 'Due today') : null, ev.late ? ' · ' : null, listById(ev.task.listId)?.title || ''] : [ev.location, calName(cal)].filter(Boolean).join(' · '))),
     ev.recurringId ? h('span', { class: 'rep', title: 'Recurring' }, '↻') : null);
 }
 

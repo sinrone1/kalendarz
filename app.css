@@ -886,3 +886,4 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text !i
 .t-row .t-check { align-self: flex-start; margin-top: calc((1.3rem - 24px) / 2); } .t-row .t-main { align-self: flex-start; }
 /* tak samo w oknach edycji: kółko i emoji przy pierwszej linii tytułu */
 .task-editor .row.tl, .card > .row.ev-tl { align-items: flex-start; } .task-editor .row.tl .t-check { align-self: flex-start; margin: calc(0.7647rem - 2px) 0 0; } .task-editor .row.tl .emo-btn, .row.ev-tl .emo-btn { margin-top: calc(0.7647rem - 10px); }
+.late-t { color: var(--red); }
