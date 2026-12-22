@@ -1,16 +1,16 @@
-import { grouped, multi, accounts } from './accounts.js?v=20261222122856';
-import { taskToEvent } from './convert.js?v=20261222122856';
-import { sound } from './sound.js?v=20261222122856';
+import { grouped, multi, accounts } from './accounts.js?v=20261222123056';
+import { taskToEvent } from './convert.js?v=20261222123056';
+import { sound } from './sound.js?v=20261222123056';
 // Arkusze zadań: edytor zadania (z podzadaniami), szybkie dodawanie, edycja projektu.
-import * as D from './dates.js?v=20261222122856';
-import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti, onHold, wasHeld } from './ui.js?v=20261222122856';
-import { timeBtn } from './timepick.js?v=20261222122856';
-import { S, saveSettings } from './store.js?v=20261222122856';
-import { describeRule } from './rrule.js?v=20261222122856';
+import * as D from './dates.js?v=20261222123056';
+import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti, onHold, wasHeld } from './ui.js?v=20261222123056';
+import { timeBtn } from './timepick.js?v=20261222123056';
+import { S, saveSettings } from './store.js?v=20261222123056';
+import { describeRule } from './rrule.js?v=20261222123056';
 import {
   T, listById, taskById, childrenOf, topLevel, createTask, updateTask, deleteTask, toggleDone, changeList, setParent, createList, renameList, deleteList,
   setListInCalendar, setListColor, PALETTE, cleanTag, parseTaskText, listColor, UNDO_MS, openCount, isArchived, activeLists,
-} from './tasks.js?v=20261222122856';
+} from './tasks.js?v=20261222123056';
 
 export function swatches(current, onPick, { allowDefault = true, idp = 'sw' } = {}) {
   const box = h('div', { class: 'swatches', id: idp });

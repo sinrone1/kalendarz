@@ -814,3 +814,5 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text !i
 .ev.pin .tx { min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .drag-time, .ev.task .drag-time, .chip.task .drag-time { color: #fff !important; }
 .ev.pin.one .tx { display: block; white-space: nowrap; text-overflow: ellipsis; }
+/* dymek z godziną przy przeciąganiu: zawsze ciemne tło i biały tekst, niezależnie od koloru wydarzenia, zadania i motywu */
+:root body .drag-time.drag-time.drag-time { background: #1c1c1e !important; color: #fff !important; text-shadow: none !important; opacity: 1 !important; }
