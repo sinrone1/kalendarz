@@ -1,14 +1,14 @@
-import { sound } from '../sound.js?v=20261222125242';
+import { sound } from '../sound.js?v=20261222125727';
 // Widok „Zadania”: Dziś, Nadchodzące, Bez terminu oraz projekty (listy Google Tasks) z podzadaniami.
-import * as D from '../dates.js?v=20261222125242';
-import { S, saveSettings } from '../store.js?v=20261222125242';
-import { h, toast, ICON, confetti, onHold, wasHeld } from '../ui.js?v=20261222125242';
+import * as D from '../dates.js?v=20261222125727';
+import { S, saveSettings } from '../store.js?v=20261222125727';
+import { h, toast, ICON, confetti, onHold, wasHeld } from '../ui.js?v=20261222125727';
 import {
   T, listById, childrenOf, topLevel, toggleDone, skipTask, updateTask, bucketOf, sortFlat, listColor, openCount, syncTasks, tasksEnabled, isArchived, isPinned, setPinned, setArchived,
-} from '../tasks.js?v=20261222125242';
-import { openTaskEditor, openListSheet, askClose, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261222125242';
+} from '../tasks.js?v=20261222125727';
+import { openTaskEditor, openListSheet, askClose, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261222125727';
 
-export const SMART = [['today', 'Today'], ['upcoming', 'Upcoming'], ['none', 'No date'], ['projects', 'Projects'], ['completed', 'Done']];
+export const SMART = [['all', 'All tasks'], ['today', 'Today'], ['upcoming', 'Upcoming'], ['none', 'No date'], ['projects', 'Projects'], ['completed', 'Done']];
 
 export function taskRow(ctx, t, { showList = false, indent = false, parent = null } = {}) {
   const today = D.today();
@@ -72,6 +72,7 @@ export function createTasksView(ctx) {
   let archOpen = false;
   const today = () => D.today();
   const counts = () => ({
+    all: open().length,
     today: open().filter((t) => t.due != null && t.due <= today()).length,
     upcoming: open().filter((t) => t.due != null && t.due > today()).length,
     none: open().filter((t) => t.due == null).length,
@@ -133,6 +134,18 @@ export function createTasksView(ctx) {
       if (late.length) scroller.append(h('section', { class: 't-sec' }, h('div', { class: 'ag-day sticky t-sechead late' }, 'Overdue', h('span', {}, String(late.length))), mk(late)));
       if (td.length) scroller.append(h('section', { class: 't-sec' }, h('div', { class: 'ag-day sticky t-sechead' }, 'Today', h('span', {}, String(nOpen(td)))), mk(td)));
       if (!items.length) scroller.append(h('div', { class: 'empty big', id: 't-empty' }, 'Nothing for today.'));
+    } else if (cur === 'all') {
+      // wszystko do zrobienia ze wszystkich projektów na jednej liście: najpierw z terminem, potem bez; podzadania pod swoim zadaniem
+      const items = open(), ids = new Map(items.map((t) => [t.listId + t.id, t]));
+      const all = new Map(T.tasks.map((t) => [t.listId + t.id, t]));
+      const kids = new Map(); const tops = [];
+      for (const t of items) { const k = t.parent && t.listId + t.parent; if (k && ids.has(k)) kids.set(k, [...(kids.get(k) || []), t]); else tops.push(t); }
+      const sec = h('section', { class: 't-sec' });
+      for (const t of tops.sort(sortFlat)) {
+        sec.append(taskRow(ctx, t, { showList: true, parent: t.parent ? all.get(t.listId + t.parent) : null }));
+        for (const k of (kids.get(t.listId + t.id) || []).sort(sortFlat)) sec.append(taskRow(ctx, k, { indent: true }));
+      }
+      scroller.append(items.length ? sec : h('div', { class: 'empty big', id: 't-empty' }, 'All done.'));
     } else if (cur === 'upcoming') {
       const items = open().filter((t) => t.due != null && t.due > t0).sort(sortFlat);
       let last = null, sec = null;
