@@ -880,3 +880,5 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text !i
 .kb .sheet-root .sheet.full { box-shadow: 0 0 0 100vh var(--s1); }
 /* belka „all day”: linia pokazuje miejsce, w które trafi przenoszona pozycja */
 .ad-line { position: fixed; z-index: 58; height: 3px; margin-top: -1.5px; border-radius: 2px; background: var(--blue); pointer-events: none; }
+/* przejścia między listami zadań */
+.page.tasks { overflow: hidden; } .t-scroll { background: var(--appbg); } .t-old { position: absolute; left: 0; right: 0; flex: none; pointer-events: none; z-index: 1; } .t-over { z-index: 2; box-shadow: -10px 0 30px rgba(0, 0, 0, .14); }

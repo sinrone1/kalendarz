@@ -1,4 +1,4 @@
-import { sound, soundForToast } from './sound.js?v=20261222143031';
+import { sound, soundForToast } from './sound.js?v=20261222143700';
 // Drobne narzędzia UI: tworzenie DOM, ikony, arkusze (bottom sheets), toasty, gesty wspólne.
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
@@ -87,6 +87,14 @@ export function createFader() {
       try { const o = getComputedStyle(el).opacity, a = el.animate([{ opacity: 0 }, { opacity: o }], { duration: FADE, easing: 'ease-out' }); a.currentTime = now - at; } catch { /* bez animacji */ } // kolejne odrysowanie w trakcie nie przerywa rozjaśniania
     }
     seen = next;
+  };
+}
+// Wiersze, które po odrysowaniu wypadły w innym miejscu, dojeżdżają tam płynnie (sortowanie, zwijanie, odhaczenie, archiwum).
+export function glideFrom(els, idOf) {
+  const was = new Map(); for (const el of els) { const y = el.getBoundingClientRect().top; if (y > -200 && y < innerHeight + 200) was.set(idOf(el)[0], y); }
+  return (now) => {
+    const mv = []; for (const el of now) { const y0 = was.get(idOf(el)[0]); if (y0 == null) continue; const dy = y0 - el.getBoundingClientRect().top; if (Math.abs(dy) > 1) mv.push([el, dy]); }
+    for (const [el, dy] of mv) try { el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 400, easing: 'cubic-bezier(.3, .6, .2, 1)' }); } catch { /* */ }
   };
 }
 // płynna zmiana wysokości, żeby dochodzące wiersze nie przestawiały reszty ekranu skokiem
@@ -317,7 +325,7 @@ export function emojiButton(initial, onChange) {
     const s = sheet({ title: 'Emoji', tall: true, cls: 'emoji-sheet', body: h('div', {}, h('div', { class: 'emo-top' }, search, cats), list),
       left: { label: 'Cancel', onClick: (a) => a.close() }, right: cur ? { label: 'Remove', onClick: (a) => { set(''); a.close(); }, attrs: { id: 'emo-remove' } } : null });
     let groups;
-    try { groups = (await import('./emoji-data.js?v=20261222143031')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
+    try { groups = (await import('./emoji-data.js?v=20261222143700')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
     catch { list.replaceChildren(h('div', { class: 'muted emo-loading' }, 'Could not load emoji. Check the connection.')); return; }
     const sections = [];
     const renderAll = () => {

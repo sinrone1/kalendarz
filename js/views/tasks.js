@@ -1,14 +1,14 @@
-import { createSorter } from '../dragsort.js?v=20261222143031';
-import { askText } from '../panels.js?v=20261222143031';
-import { sound } from '../sound.js?v=20261222143031';
+import { createSorter } from '../dragsort.js?v=20261222143700';
+import { askText } from '../panels.js?v=20261222143700';
+import { sound } from '../sound.js?v=20261222143700';
 // Widok „Zadania”: Dziś, Nadchodzące, Bez terminu oraz projekty (listy Google Tasks) z podzadaniami.
-import * as D from '../dates.js?v=20261222143031';
-import { S, saveSettings } from '../store.js?v=20261222143031';
-import { h, createFader, linkify, actionSheet, toast, ICON, confetti, onHold, wasHeld } from '../ui.js?v=20261222143031';
+import * as D from '../dates.js?v=20261222143700';
+import { S, saveSettings } from '../store.js?v=20261222143700';
+import { h, createFader, glideFrom, linkify, actionSheet, toast, ICON, confetti, onHold, wasHeld } from '../ui.js?v=20261222143700';
 import {
   T, listById, childrenOf, topLevel, toggleDone, skipTask, updateTask, bucketOf, sortFlat, listColor, openCount, syncTasks, tasksEnabled, isArchived, isPinned, setPinned, setArchived, projSort, setProjSort, sortProjects, kvGet, headsOf, headId, addHead, setHeads, moveTask, taskCmp, viewSort, sortsFor, setViewSort, setViewOrder,
-} from '../tasks.js?v=20261222143031';
-import { openTaskEditor, openListSheet, askDeleteProject, askClose, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261222143031';
+} from '../tasks.js?v=20261222143700';
+import { openTaskEditor, openListSheet, askDeleteProject, askClose, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261222143700';
 
 export const SMART = [['today', 'Today'], ['upcoming', 'Upcoming'], ['none', 'No date'], ['projects', 'Projects'], ['all', 'All tasks'], ['completed', 'Done']];
 
@@ -73,7 +73,34 @@ export function createTasksView(ctx) {
   let showDone = false;
 
   const sel = () => { const v = S.settings.tasksList || 'today'; return SMART.some(([k]) => k === v) || listById(v) ? v : 'today'; };
-  const setSel = (v) => { S.settings.tasksList = v; saveSettings(); showDone = false; swOpen = null; paint(); scroller.scrollTop = 0; ctx.chrome?.(); };
+  const NAV = ['projects', 'today', 'upcoming', 'none', 'all', 'completed'], navAt = (v) => Math.max(0, NAV.indexOf(v));
+  const setSel = (v) => {
+    const cur = sel(), inP = !!listById(cur), toP = !!listById(v);
+    if (v === cur) { scroller.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    const kind = toP ? 'push' : inP && v === 'projects' ? 'pop' : 'side', dir = navAt(v) >= navAt(inP ? 'projects' : cur) ? 1 : -1;
+    sound(kind === 'push' ? 'into' : kind === 'pop' ? 'back' : 'chip' + navAt(v));
+    const leave = pageTurn(kind, dir);
+    S.settings.tasksList = v; saveSettings(); showDone = false; swOpen = null; paint(); scroller.scrollTop = 0; ctx.chrome?.(); leave();
+  };
+  // przejście między listami: wejście w projekt wsuwa go z prawej (powrót odwrotnie), a zmiana pastylki delikatnie przesuwa listę w jej stronę
+  let turn = null;
+  function pageTurn(kind, dir) {
+    turn?.();
+    const old = scroller.cloneNode(false), top = scroller.scrollTop; old.removeAttribute('id'); old.classList.add('t-old'); old.setAttribute('aria-hidden', 'true');
+    Object.assign(old.style, { top: `${scroller.offsetTop}px`, height: `${scroller.offsetHeight}px` });
+    old.append(...scroller.childNodes); scroller.after(old); old.scrollTop = top;
+    return () => {
+      const far = 'cubic-bezier(.32, .72, .2, 1)', run = (n, a, b, ms, easing, delay = 0) => n.animate([a, b], { duration: ms, delay, easing, fill: 'both' }); let as = [];
+      const x = (v, o = 1) => ({ transform: `translateX(${v})`, opacity: o });
+      try {
+        if (kind === 'push') { scroller.classList.add('t-over'); as = [run(scroller, x('100%'), x('0'), 480, far), run(old, x('0'), x('-28%', .35), 480, far)]; }
+        else if (kind === 'pop') { old.classList.add('t-over'); as = [run(old, x('0'), x('100%'), 480, far), run(scroller, x('-28%', .35), x('0'), 480, far)]; }
+        else as = [run(old, x('0'), x(`${-36 * dir}px`, 0), 130, 'ease-in'), run(scroller, x(`${56 * dir}px`, 0), x('0'), 360, far, 70)];
+      } catch { /* bez animacji */ }
+      const end = () => { if (turn !== end) return; turn = null; clearTimeout(tm); for (const a of as) a.cancel(); old.remove(); scroller.classList.remove('t-over'); };
+      const tm = setTimeout(end, kind === 'side' ? 440 : 490); turn = end;
+    };
+  }
   const open = () => T.tasks.filter((t) => !t.done && !isArchived(t.listId));
   const live = () => T.tasks.filter((t) => !isArchived(t.listId));
   let archOpen = false;
@@ -96,7 +123,10 @@ export function createTasksView(ctx) {
     const proj = h('button', { type: 'button', class: `t-chip proj ${projOn ? 'on' : ''}`, 'data-list': 'projects', 'aria-pressed': String(projOn), onclick: () => setSel('projects') }, h('span', { class: 'pi', html: ICON.folder }), (SMART.find(([k]) => k === 'projects') || [0, 'Projects'])[1]);
     chips.replaceChildren(proj, h('span', { class: 't-sep' }), ...SMART.filter(([k]) => k !== 'projects').map(([k, l]) => chip(k, l, c[k])));
     const on = chips.querySelector('.t-chip.on');
-    if (on) { const l = on.offsetLeft - 16; if (Math.abs(chips.scrollLeft - l) > chips.clientWidth) chips.scrollLeft = l; }
+    if (on && chips.clientWidth) { // wybrana pastylka zawsze w całości na ekranie
+      const a = on.offsetLeft - 16, b = on.offsetLeft + on.offsetWidth + 16 - chips.clientWidth, x = chips.scrollLeft; const to = a < x ? a : b > x ? b : x;
+      if (Math.abs(to - x) > 1) requestAnimationFrame(() => chips.scrollTo({ left: to, behavior: 'smooth' }));
+    }
   }
 
   // przesunięcie wiersza projektu: w prawo odsłania po lewej Archive, w lewo po prawej Delete
@@ -144,7 +174,7 @@ export function createTasksView(ctx) {
   async function pickSort() {
     closeSwipe(); const cur = projSort();
     const v = await actionSheet({ title: 'Sort projects', actions: SORTS.map(([k, l]) => ({ label: k === cur ? `✓ ${l}` : l, value: k })) });
-    if (!v || v === cur) return;
+    if (!v || v === cur) return; sound('sort');
     // pierwszy raz ręcznie: startujemy od kolejności, którą widać teraz
     setProjSort(v, v === 'manual' && !S.settings.taskMeta?.order?.length ? shownOrder() : null); paint(); scroller.scrollTop = 0;
     if (v === 'manual') toast('Drag the handle to reorder', { ms: 3000 });
@@ -181,7 +211,7 @@ export function createTasksView(ctx) {
   function sortTasksBtn(v) {
     return h('button', { type: 'button', class: 'p-sort', id: 't-tsort', onclick: async () => {
       const cur = viewSort(v), k = await actionSheet({ title: 'Sort tasks', actions: sortsFor(v).map((x) => ({ label: x === cur ? `✓ ${sortName(v, x)}` : sortName(v, x), value: x })) });
-      if (!k || k === cur) return;
+      if (!k || k === cur) return; sound('sort');
       if (k === 'manual' && !listById(v) && !kvGet('v:' + v).order?.length) setViewOrder(v, [...scroller.querySelectorAll('.t-fam')].map((x) => x.dataset.fam)); else setViewSort(v, k);
       paint(); if (k === 'manual') toast('Hold a task to move it', { ms: 3000 });
     } }, h('span', { class: 'p-sort-i', html: SORT_ICON }), sortName(v, viewSort(v)));
@@ -262,16 +292,19 @@ export function createTasksView(ctx) {
   // zadanie główne i, jeśli rozwinięte, jego podzadania
   function family(box, t, kids, opts = {}) {
     const k = t.listId + '/' + t.id, open = unfolded.has(k);
-    const toggle = () => { if (open) unfolded.delete(k); else unfolded.add(k); try { localStorage.setItem('kal.unfolded', JSON.stringify([...unfolded].slice(-300))); } catch { /* bez zapisu */ } paint(); };
+    const toggle = () => { sound(open ? 'fold' : 'unfold'); if (open) unfolded.delete(k); else unfolded.add(k); try { localStorage.setItem('kal.unfolded', JSON.stringify([...unfolded].slice(-300))); } catch { /* bez zapisu */ } paint(); };
     box.append(taskRow(ctx, t, { ...opts, fold: kids.length ? { open, toggle } : null }));
     if (open) for (const c of kids) box.append(taskRow(ctx, c, { indent: true }));
   }
 
   const fade = createFader();
   function paint() {
-    paintNow();
-    fade(scroller.querySelectorAll('.t-row, .p-swipe, .th-head, .p-desc'), (e) => (e.dataset.key ? [e.dataset.key, 't|' + e.querySelector('.t-title')?.textContent] : [`${e.className.split(' ')[0]}|${e.dataset.swipe || e.dataset.head || e.textContent}`, e.classList.contains('p-swipe') ? 'p|' + e.querySelector('.p-name')?.textContent : '']), sel());
+    const els = () => scroller.querySelectorAll('.t-row, .p-swipe, .th-head, .p-desc'), glide = sel() === painted && !sorter.active && performance.now() - sorter.ended > 150 ? glideFrom(els(), idOf) : null; // po ułożeniu palcem wiersze są już na miejscu
+    paintNow(); painted = sel(); glide?.(els());
+    fade(els(), idOf, sel());
   }
+  let painted = null;
+  const idOf = (e) => (e.dataset.key ? [e.dataset.key, 't|' + e.querySelector('.t-title')?.textContent] : [`${e.className.split(' ')[0]}|${e.dataset.swipe || e.dataset.head || e.textContent}`, e.classList.contains('p-swipe') ? 'p|' + e.querySelector('.p-name')?.textContent : '']);
   function paintNow() {
     if (sorter.active) return; // w trakcie przeciągania lista stoi
     const keep = scroller.scrollTop;

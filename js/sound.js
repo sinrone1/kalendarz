@@ -62,6 +62,13 @@ const SOUNDS = {
   delete: () => tap(300, { vol: 1, dur: 0.07, click: 0.2, bright: 1200 }),                       // głuche stuknięcie
   error: () => { tap(280, { vol: 1, dur: 0.06, click: 0.2, bright: 1000 }); tap(280, { at: 0.1, vol: 1, dur: 0.06, click: 0.2, bright: 1000 }); }, // dwa głuche
   pick: () => tap(760, { vol: 0.5, dur: 0.025, click: 0.4 }),                                    // najkrótsze, przy złapaniu
+  // przejścia w zadaniach: w głąb projektu dwa miękkie tony w górę z krótkim łuszem, powrót to samo w dół
+  into: () => { whoosh({ dur: 0.22, vol: 0.45, from: 500, to: 1900 }); tap(430, { vol: 0.5, dur: 0.05, click: 0.15 }); tap(645, { at: 0.085, vol: 0.45, dur: 0.07, click: 0.1 }); },
+  back: () => { whoosh({ dur: 0.2, vol: 0.35, from: 1700, to: 500 }); tap(600, { vol: 0.45, dur: 0.05, click: 0.15 }); tap(400, { at: 0.085, vol: 0.45, dur: 0.07, click: 0.1 }); },
+  unfold: () => { tap(520, { vol: 0.4, dur: 0.03, click: 0.2 }); tap(700, { at: 0.045, vol: 0.35, dur: 0.035, click: 0.1 }); },
+  fold: () => { tap(640, { vol: 0.4, dur: 0.03, click: 0.2 }); tap(470, { at: 0.045, vol: 0.35, dur: 0.035, click: 0.1 }); },
+  sort: () => [0, 1, 2].forEach((i) => tap(460 + i * 90, { at: i * 0.045, vol: 0.35, dur: 0.03, click: 0.25 })),   // szybkie przetasowanie
+  chip0: view(420), chip1: view(460), chip2: view(500), chip3: view(545), chip4: view(590), chip5: view(640),
   // widoki: to samo tapnięcie, minimalnie wyższe im dalej w prawo na pasku
   view_day: view(400), view_days3: view(440), view_week: view(480), view_month: view(525), view_agenda: view(575), view_tasks: view(630),
 };
@@ -73,6 +80,7 @@ export function soundForToast(msg, kind) {
   const m = String(msg || '');
   if (/^Done$/.test(m) || /^Syncing|^Re-downloading|^Session/.test(m)) return;
   if (/deleted/i.test(m)) return sound('delete');
+  if (/archived/i.test(m)) return sound('fold');
   if (/restored/i.test(m)) return sound('undo');
   if (/^(Added|Task added|Converted)/.test(m)) return sound('add');
   if (/saved|moved|scheduled|changed|^Next occurrence/i.test(m)) return Date.now() - dropAt < 1200 ? undefined : sound('ok');

@@ -1,9 +1,10 @@
 // Układanie wierszy palcem: podniesiony element idzie za palcem, reszta rozsuwa się i robi mu miejsce.
-import { sound } from './sound.js?v=20261222143031';
+import { sound } from './sound.js?v=20261222143700';
 export function createSorter(scroller) {
   let d = null;
   const api = {
     get active() { return !!d; },
+    ended: -1e9, // kiedy ostatnio odłożono element
     // els: elementy w kolejności na ekranie; el: podnoszony; done(from, to): wywołane po odłożeniu (także bez zmiany miejsca)
     start({ el, els, y, min = 0, done }) {
       if (d) return false;
@@ -13,7 +14,7 @@ export function createSorter(scroller) {
     },
     move(y) { if (d) { d.y = y; place(); } },
     end(ok) {
-      if (!d) return; const p = d; d = null; cancelAnimationFrame(p.raf);
+      if (!d) return; const p = d; d = null; api.ended = performance.now(); cancelAnimationFrame(p.raf);
       scroller.classList.remove('sorting'); p.el.classList.remove('drag'); for (const it of p.items) it.el.style.transform = '';
       if (ok) sound('drop'); p.done(ok ? p.from : -1, ok ? p.to : -1);
     },
