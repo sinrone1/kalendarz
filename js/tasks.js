@@ -1,13 +1,13 @@
-import { needsSignIn, nsOf } from './accounts.js?v=20261222130552';
+import { needsSignIn, nsOf } from './accounts.js?v=20261222131143';
 // Zadania: Google Tasks (listy = projekty, podzadania, termin jako sama data) + pola, których Google nie ma
 // (priorytet, godzina, tagi, powtarzanie), zapisywane w stopce notatki zadania: "[kal: p3 t17:30 #dom r:FREQ=WEEKLY]".
 // Zmiany działają offline: są zapisywane lokalnie od razu i wysyłane w kolejności, gdy wróci łączność.
-import * as D from './dates.js?v=20261222130552';
-import { api, ApiError } from './api.js?v=20261222130552';
-import * as db from './db.js?v=20261222130552';
-import { S, emit, bus, uid, syncAll, saveSettings, captureSet, noteNew } from './store.js?v=20261222130552';
-import { parseQuick } from './parser.js?v=20261222130552';
-import { parseRule, expandDays } from './rrule.js?v=20261222130552';
+import * as D from './dates.js?v=20261222131143';
+import { api, ApiError } from './api.js?v=20261222131143';
+import * as db from './db.js?v=20261222131143';
+import { S, emit, bus, uid, syncAll, saveSettings, captureSet, noteNew } from './store.js?v=20261222131143';
+import { parseQuick } from './parser.js?v=20261222131143';
+import { parseRule, expandDays } from './rrule.js?v=20261222131143';
 
 export const T = { lists: [], tasks: [], queue: [], status: 'idle', syncing: false, lastSync: 0, loaded: false, message: '' };
 export const SEP = '\u0001';
@@ -227,7 +227,7 @@ export function flushTasks() {
         if (e instanceof ApiError && e.transient) { if (e.offline) S.online = false; return { stalled: true }; }
         T.queue = T.queue.filter((q) => q !== op);
         T.lastError = `${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} · ${op.type === 'tcreate' ? 'add' : op.type === 'tpatch' ? 'save' : op.type === 'tdelete' ? 'delete' : 'move'} “${op.body?.title || ''}”: ${e.status || ''} ${e.message}`.trim();
-        toast(`Could not save the task: ${e.message}`, { kind: 'error', ms: 9000 });
+        toast(`${op.type === 'ldelete' ? 'Could not delete the project' : op.type[0] === 'l' ? 'Could not save the project' : 'Could not save the task'}: ${e.message}`, { kind: 'error', ms: 9000 });
         T.needResync = true;
       }
       persist();
@@ -436,6 +436,7 @@ export function renameList(l, title) {
 }
 export function deleteList(l) {
   const cr = T.queue.find((q) => q.type === 'lcreate' && q.tmp === l.id);
+  S.settings.listColors = { ...Object.fromEntries(T.lists.map((x) => [x.id, listColor(x.id)])), ...(S.settings.listColors || {}) }; delete S.settings.listColors[l.id]; saveSettings(); // domyślne kolory idą po kolejności: bez tego pozostałe projekty zmieniłyby kolor
   T.tasks = T.tasks.filter((t) => t.listId !== l.id);
   T.lists = T.lists.filter((x) => x !== l);
   dropOps((q) => q.listId === l.id || q.tmp === l.id || (q.type.startsWith('l') && q.id === l.id));

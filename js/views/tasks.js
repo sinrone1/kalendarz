@@ -1,12 +1,12 @@
-import { sound } from '../sound.js?v=20261222130552';
+import { sound } from '../sound.js?v=20261222131143';
 // Widok „Zadania”: Dziś, Nadchodzące, Bez terminu oraz projekty (listy Google Tasks) z podzadaniami.
-import * as D from '../dates.js?v=20261222130552';
-import { S, saveSettings } from '../store.js?v=20261222130552';
-import { h, toast, ICON, confetti, onHold, wasHeld } from '../ui.js?v=20261222130552';
+import * as D from '../dates.js?v=20261222131143';
+import { S, saveSettings } from '../store.js?v=20261222131143';
+import { h, toast, ICON, confetti, onHold, wasHeld } from '../ui.js?v=20261222131143';
 import {
   T, listById, childrenOf, topLevel, toggleDone, skipTask, updateTask, bucketOf, sortFlat, listColor, openCount, syncTasks, tasksEnabled, isArchived, isPinned, setPinned, setArchived,
-} from '../tasks.js?v=20261222130552';
-import { openTaskEditor, openListSheet, askClose, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261222130552';
+} from '../tasks.js?v=20261222131143';
+import { openTaskEditor, openListSheet, askDeleteProject, askClose, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261222131143';
 
 export const SMART = [['all', 'All tasks'], ['today', 'Today'], ['upcoming', 'Upcoming'], ['none', 'No date'], ['projects', 'Projects'], ['completed', 'Done']];
 
@@ -71,7 +71,7 @@ export function createTasksView(ctx) {
   let showDone = false;
 
   const sel = () => { const v = S.settings.tasksList || 'today'; return SMART.some(([k]) => k === v) || listById(v) ? v : 'today'; };
-  const setSel = (v) => { S.settings.tasksList = v; saveSettings(); showDone = false; paint(); scroller.scrollTop = 0; ctx.chrome?.(); };
+  const setSel = (v) => { S.settings.tasksList = v; saveSettings(); showDone = false; swOpen = null; paint(); scroller.scrollTop = 0; ctx.chrome?.(); };
   const open = () => T.tasks.filter((t) => !t.done && !isArchived(t.listId));
   const live = () => T.tasks.filter((t) => !isArchived(t.listId));
   let archOpen = false;
@@ -96,6 +96,45 @@ export function createTasksView(ctx) {
     const on = chips.querySelector('.t-chip.on');
     if (on) { const l = on.offsetLeft - 16; if (Math.abs(chips.scrollLeft - l) > chips.clientWidth) chips.scrollLeft = l; }
   }
+
+  // przesunięcie wiersza projektu w bok odsłania Archive i Delete
+  let swOpen = null; // { id, dir }: który wiersz jest odsłonięty (przetrwa odświeżenie listy)
+  const SW = 176;
+  function closeSwipe() { if (!swOpen) return; swOpen = null; for (const r of scroller.querySelectorAll('.p-swipe')) { r._x?.(0); } }
+  function setArch(l, on) {
+    swOpen = null; setArchived(l.id, on); paint();
+    toast(on ? 'Project archived' : 'Restored from archive', { ms: 4000, action: { label: 'Undo', fn: () => { setArchived(l.id, !on); paint(); } } });
+  }
+  function swipeRow(l, row) {
+    const arch = isArchived(l.id);
+    const acts = (side) => { const a = h('button', { type: 'button', class: 'sw-b arch', 'data-act': 'archive', tabindex: '-1', onclick: () => setArch(l, !arch) }, h('span', { html: arch ? ICON.refresh : ICON.box }), arch ? 'Restore' : 'Archive');
+      const d = h('button', { type: 'button', class: 'sw-b del', 'data-act': 'delete', tabindex: '-1', onclick: async () => { if (await askDeleteProject(l, { archive: arch ? null : () => setArch(l, true) })) paint(); closeSwipe(); } }, h('span', { html: ICON.trash }), 'Delete');
+      return h('div', { class: `sw-acts ${side}` }, side === 'l' ? [d, a] : [a, d]); };
+    const L = acts('l'), R = acts('r'), wrap = h('div', { class: 'p-swipe', 'data-swipe': l.id }, L, R, row);
+    const put = (x, anim = true) => { row.style.transition = anim ? '' : 'none'; row.style.transform = x ? `translateX(${x}px)` : ''; L.style.visibility = x > 0 ? 'visible' : ''; R.style.visibility = x < 0 ? 'visible' : ''; };
+    wrap._x = put;
+    let sx = 0, sy = 0, x0 = 0, x = 0, mode = null, skip = false;
+    row.addEventListener('touchstart', (e) => {
+      skip = false; if (e.touches.length !== 1) { mode = null; return; }
+      if (swOpen && swOpen.id !== l.id) { closeSwipe(); skip = true; }
+      sx = e.touches[0].clientX; sy = e.touches[0].clientY; x0 = x = swOpen?.id === l.id ? swOpen.dir * SW : 0; mode = 'wait';
+    }, { passive: true });
+    row.addEventListener('touchmove', (e) => {
+      if (!mode) return; const dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
+      if (mode === 'wait') { if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) { mode = null; return; } if (Math.abs(dx) < 8) return; mode = 'swipe'; skip = true; }
+      e.preventDefault(); x = x0 + dx; const over = Math.abs(x) - SW; if (over > 0) x = Math.sign(x) * (SW + over * .25); put(x, false);
+    }, { passive: false });
+    const end = () => {
+      if (mode !== 'swipe') { mode = null; return; } mode = null;
+      const dir = Math.sign(x), opened = x0 !== 0 && Math.sign(x0) === dir;
+      if (Math.abs(x) > (opened ? SW * .7 : SW * .3)) { swOpen = { id: l.id, dir }; put(dir * SW); } else { swOpen = null; put(0); }
+    };
+    row.addEventListener('touchend', end); row.addEventListener('touchcancel', end);
+    row.addEventListener('click', (e) => { if (skip || swOpen) { e.stopImmediatePropagation(); e.preventDefault(); if (!skip) closeSwipe(); skip = false; } }, { capture: true });
+    if (swOpen?.id === l.id) put(swOpen.dir * SW, false);
+    return wrap;
+  }
+  scroller.addEventListener('scroll', () => { if (swOpen && !document.querySelector('.sheet')) closeSwipe(); }, { passive: true });
 
   function statusCard() {
     if (T.status === 'scope') {
@@ -171,10 +210,10 @@ export function createTasksView(ctx) {
       const g = group('No due date', items, { showList: true });
       if (g) scroller.append(g); else scroller.append(h('div', { class: 'empty big', id: 't-empty' }, 'Everything has a due date.'));
     } else if (cur === 'projects') {
-      const row = (l) => h('button', { type: 'button', class: 'p-row', 'data-list': l.id, onclick: () => setSel(l.id) },
+      const row = (l) => swipeRow(l, h('button', { type: 'button', class: 'p-row', 'data-list': l.id, onclick: () => setSel(l.id) },
         h('i', { style: { background: listColor(l.id) } }), h('span', { class: 'p-name' }, l.title),
         isPinned(l.id) ? h('span', { class: 'p-pin', 'aria-label': 'Pinned', html: ICON.flag }) : null,
-        h('em', {}, String(openCount(l.id) || '')), h('span', { class: 'p-chev' }, '›'));
+        h('em', {}, String(openCount(l.id) || '')), h('span', { class: 'p-chev' }, '›')));
       const act = T.lists.filter((l) => !isArchived(l.id));
       const pinned = act.filter((l) => isPinned(l.id));
       const rest = act.filter((l) => !isPinned(l.id)).sort((a, b) => a.title.localeCompare(b.title, 'pl'));

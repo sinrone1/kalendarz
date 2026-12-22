@@ -1,16 +1,16 @@
-import { grouped, multi, accounts } from './accounts.js?v=20261222130552';
-import { taskToEvent } from './convert.js?v=20261222130552';
-import { sound } from './sound.js?v=20261222130552';
+import { grouped, multi, accounts } from './accounts.js?v=20261222131143';
+import { taskToEvent } from './convert.js?v=20261222131143';
+import { sound } from './sound.js?v=20261222131143';
 // Arkusze zadań: edytor zadania (z podzadaniami), szybkie dodawanie, edycja projektu.
-import * as D from './dates.js?v=20261222130552';
-import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti, onHold, wasHeld } from './ui.js?v=20261222130552';
-import { timeBtn } from './timepick.js?v=20261222130552';
-import { S, saveSettings } from './store.js?v=20261222130552';
-import { describeRule } from './rrule.js?v=20261222130552';
+import * as D from './dates.js?v=20261222131143';
+import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti, onHold, wasHeld } from './ui.js?v=20261222131143';
+import { timeBtn } from './timepick.js?v=20261222131143';
+import { S, saveSettings } from './store.js?v=20261222131143';
+import { describeRule } from './rrule.js?v=20261222131143';
 import {
   T, listById, taskById, childrenOf, topLevel, createTask, updateTask, deleteTask, toggleDone, changeList, setParent, createList, renameList, deleteList,
   setListInCalendar, setListColor, PALETTE, cleanTag, parseTaskText, listColor, UNDO_MS, openCount, isArchived, activeLists,
-} from './tasks.js?v=20261222130552';
+} from './tasks.js?v=20261222131143';
 
 export function swatches(current, onPick, { allowDefault = true, idp = 'sw' } = {}) {
   const box = h('div', { class: 'swatches', id: idp });
@@ -234,6 +234,18 @@ export function openTaskQuickAdd(ctx, { listId = null, text = '' } = {}) {
   return s;
 }
 
+// usunięcie projektu razem z zadaniami, zawsze z potwierdzeniem; z listy projektów można zamiast tego wybrać archiwum
+export async function askDeleteProject(list, { archive = null } = {}) {
+  const n = T.tasks.filter((t) => t.listId === list.id).length;
+  const v = await actionSheet({ title: `Delete “${list.title}”?`, message: n ? `${n} ${n === 1 ? 'task' : 'tasks'} will also be deleted from Google Tasks. This cannot be undone.` : 'The project will be deleted from Google Tasks. This cannot be undone.',
+    actions: [{ label: n ? 'Delete project and tasks' : 'Delete project', value: 'del', style: 'destructive' }, ...(archive ? [{ label: 'Archive instead', value: 'arch' }] : [])] });
+  if (v === 'arch') { archive(); return false; }
+  if (v !== 'del') return false;
+  const cur = listById(list.id); if (!cur) return false; // lista mogła się odświeżyć, gdy pytanie było otwarte
+  deleteList(cur); if (S.settings.tasksList === cur.id) { S.settings.tasksList = 'today'; saveSettings(); }
+  toast('Project deleted'); return true;
+}
+
 // ---- projekt -----------------------------------------------------------------------------------------------------------------------
 export function openListSheet(ctx, list = null, onDone = null) {
   const isNew = !list;
@@ -247,11 +259,7 @@ export function openListSheet(ctx, list = null, onDone = null) {
     h('div', { class: 'card' }, h('div', { class: 'row col-row' }, h('label', {}, 'Color'), swatches(color, (c) => { color = c; }, { idp: 'pl-color' }))),
     !isNew ? h('div', { class: 'card' }, h('div', { class: 'row' }, h('label', { for: 'pl-cal' }, 'Show due dates in calendar'), sw(inCal, async (v) => { await setListInCalendar(list.id, v); await saveSettings(); }, 'pl-cal'))) : null,
     !isNew ? h('button', { class: 'btn danger wide', id: 'pl-del', onclick: async () => {
-      const n = T.tasks.filter((t) => t.listId === list.id).length;
-      const v = await actionSheet({ title: `Delete project “${list.title}”?`, message: n ? `${n} ${n === 1 ? 'task' : 'tasks'} will also be deleted. This cannot be undone.` : 'This cannot be undone.', actions: [{ label: 'Delete project', value: 'del', style: 'danger' }] });
-      if (v !== 'del') return;
-      deleteList(list); if (S.settings.tasksList === list.id) { S.settings.tasksList = 'today'; saveSettings(); }
-      s.close(); toast('Project deleted'); onDone?.();
+      if (await askDeleteProject(list)) { s.close(); onDone?.(); }
     } }, h('span', { html: ICON.trash }), 'Delete project') : null);
   function save() {
     const t = name.trim();

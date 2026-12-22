@@ -841,3 +841,8 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text !i
 /* zwijanie podzadań */
 .t-fold { flex: none; align-self: stretch; width: 48px; min-height: 44px; margin: -10px -16px -10px 0; padding: 0; border: 0; background: none; color: var(--t2); display: flex; align-items: center; justify-content: center; }
 .t-fold svg { width: 22px; height: 22px; transition: transform .2s ease; } .t-fold.open svg { transform: rotate(180deg); }
+/* projekty: przesunięcie w bok odsłania Archive i Delete */
+.p-swipe { position: relative; overflow: hidden; } .p-swipe .p-row { position: relative; z-index: 1; background: var(--appbg); touch-action: pan-y; transition: transform .25s cubic-bezier(.2, .8, .2, 1); -webkit-touch-callout: none; }
+.sw-acts { position: absolute; top: 0; bottom: 0; width: 176px; display: flex; visibility: hidden; } .sw-acts.l { left: 0; } .sw-acts.r { right: 0; }
+.sw-b { flex: 1; border: 0; color: #fff; font: inherit; font-size: 13px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; } .sw-b svg { width: 20px; height: 20px; display: block; }
+.sw-b.arch { background: #6e6e73; } .sw-b.del { background: #e0342b; }
