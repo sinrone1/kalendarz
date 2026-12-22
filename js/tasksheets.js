@@ -1,17 +1,17 @@
-import { grouped, multi, accounts } from './accounts.js?v=20261222151332';
-import { taskToEvent } from './convert.js?v=20261222151332';
-import { sound } from './sound.js?v=20261222151332';
+import { grouped, multi, accounts } from './accounts.js?v=20261222170635';
+import { taskToEvent } from './convert.js?v=20261222170635';
+import { sound } from './sound.js?v=20261222170635';
 // Arkusze zadań: edytor zadania (z podzadaniami), szybkie dodawanie, edycja projektu.
-import * as D from './dates.js?v=20261222151332';
-import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti, onHold, wasHeld } from './ui.js?v=20261222151332';
-import { timeBtn } from './timepick.js?v=20261222151332';
-import { S, saveSettings } from './store.js?v=20261222151332';
-import { ruleToState, composeRule, repeatRows } from './repeat.js?v=20261222151332';
-import { describeRule } from './rrule.js?v=20261222151332';
+import * as D from './dates.js?v=20261222170635';
+import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti, onHold, wasHeld } from './ui.js?v=20261222170635';
+import { timeBtn } from './timepick.js?v=20261222170635';
+import { S, saveSettings } from './store.js?v=20261222170635';
+import { ruleToState, composeRule, repeatRows } from './repeat.js?v=20261222170635';
+import { describeRule } from './rrule.js?v=20261222170635';
 import {
   T, listById, taskById, childrenOf, topLevel, createTask, updateTask, deleteTask, toggleDone, changeList, setParent, createList, renameList, deleteList,
   setListInCalendar, setListColor, PALETTE, cleanTag, parseTaskText, listColor, UNDO_MS, openCount, isArchived, activeLists, headsOf, headId, kvGet, kvSet,
-} from './tasks.js?v=20261222151332';
+} from './tasks.js?v=20261222170635';
 
 export function swatches(current, onPick, { allowDefault = true, idp = 'sw' } = {}) {
   const box = h('div', { class: 'swatches', id: idp });

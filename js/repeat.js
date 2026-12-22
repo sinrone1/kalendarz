@@ -1,7 +1,7 @@
 // Powtarzanie: wspólny formularz dla wydarzeń i zadań (gotowe opcje + Custom: co N dni, tygodni, miesięcy, lat).
-import * as D from './dates.js?v=20261222151332';
-import { h } from './ui.js?v=20261222151332';
-import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261222151332';
+import * as D from './dates.js?v=20261222170635';
+import { h } from './ui.js?v=20261222170635';
+import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261222170635';
 
 const ORD = ['first', 'second', 'third', 'fourth', 'fifth'];
 // który to z kolei taki dzień tygodnia w miesiącu; last: ostatni taki, eom: ostatni dzień miesiąca

@@ -482,15 +482,15 @@ textarea.f-title, .card textarea.f-title { min-height: 0; }
 
 /* rozproszony czarny cień 10%: pod paskiem całodniowym (albo pod nagłówkiem dni, gdy pasek jest pusty) i nad dolnym paskiem widoków */
 .grid .allday, .grid .wk-head { position: relative; }
-.grid .allday:not(.empty) { z-index: 6; box-shadow: 0 12px 48px -8px rgba(0, 0, 0, .1); border-bottom-color: transparent; }
-.grid:has(.allday.empty) .wk-head { z-index: 6; box-shadow: 0 12px 48px -8px rgba(0, 0, 0, .1); }
+.grid .allday:not(.empty) { z-index: 6; box-shadow: var(--edge-down); border-bottom-color: transparent; }
+.grid:has(.allday.empty) .wk-head { z-index: 6; box-shadow: var(--edge-down); }
 .grid .allday:not(.empty), .grid .wk-head { background: var(--bg); }
-#tabs { position: relative; z-index: 20; box-shadow: 0 -12px 48px -8px rgba(0, 0, 0, .1); border-top-color: transparent; }
+#tabs { position: relative; z-index: 20; box-shadow: var(--edge-up); border-top-color: transparent; }
 
 /* ten sam cień pod górną częścią w Agenda, Tasks i w widoku dnia bez wydarzeń całodniowych */
 #topbar { position: relative; background: var(--bg); }
-body[data-view="agenda"] #topbar, body[data-view="day"]:has(.allday.empty) #topbar { z-index: 6; box-shadow: 0 12px 48px -8px rgba(0, 0, 0, .1); }
-.tasks .t-chips { position: relative; z-index: 6; background: var(--bg); box-shadow: 0 12px 48px -8px rgba(0, 0, 0, .1); }
+body[data-view="agenda"] #topbar, body[data-view="day"]:has(.allday.empty) #topbar { z-index: 6; box-shadow: var(--edge-down); }
+.tasks .t-chips { position: relative; z-index: 6; background: var(--bg); box-shadow: var(--edge-down); }
 
 /* Agenda i Tasks: teksty nadrzędne (tytuły, nagłówki dni i sekcji, godzina startu) 17 pt, podrzędne 16 pt, wszystko grubość 500 */
 .ag-row .tt, .t-title, .ag-day, .t-sechead, .ag-row .when b, .ag-row .when { font-size: 1rem; font-weight: 500; }
@@ -887,3 +887,8 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text !i
 /* tak samo w oknach edycji: kółko i emoji przy pierwszej linii tytułu */
 .task-editor .row.tl, .card > .row.ev-tl { align-items: flex-start; } .task-editor .row.tl .t-check { align-self: flex-start; margin: calc(0.7647rem - 2px) 0 0; } .task-editor .row.tl .emo-btn, .row.ev-tl .emo-btn { margin-top: calc(0.7647rem - 10px); }
 .late-t { color: var(--red); }
+/* cień pod belką „all day”, nagłówkiem i nad dolnym paskiem; w ciemnym motywie dużo mocniejszy, bo słabego na czerni nie widać */
+:root { --edge-down: 0 10px 26px 2px rgba(0, 0, 0, .9), 0 3px 10px rgba(0, 0, 0, .8); --edge-up: 0 -12px 48px -8px rgba(0, 0, 0, .1); }
+:root[data-theme="light"] { --edge-down: 0 12px 48px -8px rgba(0, 0, 0, .1); }
+/* agenda i listy mają tuż pod nagłówkiem tekst, więc tam cień krótszy, żeby go nie przyciemniał */
+:root:not([data-theme="light"]) :is(#topbar, .t-chips) { --edge-down: 0 4px 14px rgba(0, 0, 0, .55); }
