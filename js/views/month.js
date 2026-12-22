@@ -1,9 +1,9 @@
-import { sound } from '../sound.js?v=20261222141559';
+import { sound } from '../sound.js?v=20261222142049';
 // Widok miesiąca: siatka 6×7 (poniedziałek pierwszy) + lista wydarzeń zaznaczonego dnia pod spodem.
-import * as D from '../dates.js?v=20261222141559';
-import { S, dayData, agendaForDay, evColor, calById, calName } from '../store.js?v=20261222141559';
-import { listById } from '../tasks.js?v=20261222141559';
-import { h, taskDot, bindPointer, rgba, lighten } from '../ui.js?v=20261222141559';
+import * as D from '../dates.js?v=20261222142049';
+import { S, dayData, agendaForDay, evColor, calById, calName } from '../store.js?v=20261222142049';
+import { listById } from '../tasks.js?v=20261222142049';
+import { h, createFader, taskDot, bindPointer, rgba, lighten } from '../ui.js?v=20261222142049';
 
 export function agendaRow(ctx, item, day) {
   const { ev } = item;
@@ -33,10 +33,12 @@ export function createMonth(ctx, anchor) {
   el.append(head, grid); // bez listy dnia pod siatką: miesiąc zajmuje cały ekran, lista jest w zakładce Agenda
   let lpTimer = null;
 
-  function paint() {
+  const fade = createFader(); let fit = 0; // ile wierszy mieści się w dniu; zmiana układu to nie nowe dane
+  function paint() { paintNow(); fade(grid.querySelectorAll('.pill:not(.more)'), (e) => [`${e.closest('.cell').dataset.day}|${e.textContent}`], fit); }
+  function paintNow() {
     const sel = ctx.cursor(), today = D.today();
     const cellH = grid.clientHeight ? grid.clientHeight / 6 : 62;
-    const max = Math.max(1, Math.floor((cellH - 22) / 13));
+    const max = Math.max(1, Math.floor((cellH - 22) / 13)); fit = max;
     grid.replaceChildren();
     for (const d of days) {
       const dd = dayData(d);

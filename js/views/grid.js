@@ -1,10 +1,10 @@
-import { sound } from '../sound.js?v=20261222141559';
+import { sound } from '../sound.js?v=20261222142049';
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261222141559';
-import { eventImageUrl, imageUrlNow } from '../api.js?v=20261222141559';
-import { setAllDayOrder } from '../tasks.js?v=20261222141559';
-import { S, adSorter, adHash, adOrder, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261222141559';
-import { h, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261222141559';
+import * as D from '../dates.js?v=20261222142049';
+import { eventImageUrl, imageUrlNow } from '../api.js?v=20261222142049';
+import { setAllDayOrder } from '../tasks.js?v=20261222142049';
+import { S, adSorter, adHash, adOrder, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261222142049';
+import { h, createFader, easeHeight, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261222142049';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -151,7 +151,7 @@ export function createGrid(ctx, mode, anchor) {
     if (ev.bgImage) { // obraz tła: od razu z pamięci, inaczej dociągany w tle
       node.classList.add('has-img');
       const put = (u) => { if (u) node.style.backgroundImage = `linear-gradient(rgba(0,0,0,.28), rgba(0,0,0,.5)), url("${u}")`; };
-      const now = imageUrlNow(ev.bgImage); if (now) put(now); else eventImageUrl(ev.bgImage).then(put);
+      const now = imageUrlNow(ev.bgImage); if (now) put(now); else eventImageUrl(ev.bgImage).then((u) => { put(u); if (u) try { node.animate([{ opacity: .25 }, {}], { duration: 500, easing: 'ease-out' }); } catch { /* */ } });
     }
     return node;
   }
@@ -166,7 +166,13 @@ export function createGrid(ctx, mode, anchor) {
       h('span', { class: 'ct' }, ev.task ? taskDot(ev) : null, ev.title || '(No title)'));
   }
 
+  const fade = createFader(); const born = performance.now();
   function paint() {
+    const h0 = performance.now() - born > 400 ? allday.getBoundingClientRect().height : 0;
+    paintNow(); if (h0) easeHeight(allday, h0);
+    fade([...colEls.flatMap((c) => [...c.querySelectorAll('.ev')]), ...allday.querySelectorAll('.chip')], (e) => { const day = e.parentElement.dataset.day || ''; return [`${day}|${e.dataset.key}`, `${day}|${e.textContent}`]; });
+  }
+  function paintNow() {
     if (dragging || (g && g.node && g.mode === 'pending')) { dirty = true; return; }
     dirty = false;
     // całodniowe
@@ -562,6 +568,7 @@ export function createGrid(ctx, mode, anchor) {
   paint();
   return {
     el, paint, scroller, kind: mode, anchor,
+    adHeight: () => allday.getBoundingClientRect().height, adFrom: (h0) => easeHeight(allday, h0),
     getScroll: () => scroller.scrollTop, setScroll: (v) => { scroller.scrollTop = v; },
     strip, slideBy(dx) { for (const e of stripEls) { e.style.transition = 'none'; e.style.transform = `translateX(calc(${-SP}% + ${dx}px))`; } pinTitles(); },
     colW: () => (stripEls[0] ? stripEls[0].parentElement.clientWidth / SN : 0),

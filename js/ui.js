@@ -1,4 +1,4 @@
-import { sound, soundForToast } from './sound.js?v=20261222141559';
+import { sound, soundForToast } from './sound.js?v=20261222142049';
 // Drobne narzędzia UI: tworzenie DOM, ikony, arkusze (bottom sheets), toasty, gesty wspólne.
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
@@ -71,6 +71,29 @@ export const ICON = {
   vv.addEventListener('resize', later); vv.addEventListener('scroll', later);
   document.addEventListener('focusin', () => setTimeout(later, 350)); document.addEventListener('focusout', () => setTimeout(later, 350));
 })();
+
+// Łagodne pojawianie się: to, co doszło po czasie (z Google, z innego urządzenia), wchodzi przez krótkie rozjaśnienie.
+// Wywoływane po każdym odrysowaniu; pierwsze odrysowanie i rzeczy już widoczne pokazują się od razu.
+const FADE = 550;
+export function createFader() {
+  let seen = null, scope0; const t = new Map();
+  return (els, idOf, scope = '') => { // idOf(el) -> [klucz, opis]; opis chroni przed mignięciem, gdy pozycja dostaje z Google nowy identyfikator
+    const now = performance.now(), next = new Set(), first = !seen || scope !== scope0; scope0 = scope;
+    for (const el of els) {
+      const [k, sig] = idOf(el); next.add(k); if (sig) next.add('s:' + sig);
+      if (!first && !seen.has(k) && !(sig && seen.has('s:' + sig))) t.set(k, now);
+      const at = t.get(k); if (at == null) continue;
+      if (now - at > FADE) { t.delete(k); continue; }
+      try { const o = getComputedStyle(el).opacity, a = el.animate([{ opacity: 0 }, { opacity: o }], { duration: FADE, easing: 'ease-out' }); a.currentTime = now - at; } catch { /* bez animacji */ } // kolejne odrysowanie w trakcie nie przerywa rozjaśniania
+    }
+    seen = next;
+  };
+}
+// płynna zmiana wysokości, żeby dochodzące wiersze nie przestawiały reszty ekranu skokiem
+export function easeHeight(el, h0) {
+  el._ease?.cancel(); el._ease = null; const h1 = el.offsetHeight; if (!h0 || !h1 || Math.abs(h1 - h0) < 3) return;
+  try { el._ease = el.animate([{ height: `${h0}px`, maxHeight: `${h0}px`, overflow: 'hidden' }, { height: `${h1}px`, maxHeight: `${h1}px`, overflow: 'hidden' }], { duration: 320, easing: 'cubic-bezier(.3, .6, .25, 1)' }); } catch { /* */ }
+}
 
 let zTop = 100;
 const overlays = () => document.getElementById('overlays');
@@ -294,7 +317,7 @@ export function emojiButton(initial, onChange) {
     const s = sheet({ title: 'Emoji', tall: true, cls: 'emoji-sheet', body: h('div', {}, h('div', { class: 'emo-top' }, search, cats), list),
       left: { label: 'Cancel', onClick: (a) => a.close() }, right: cur ? { label: 'Remove', onClick: (a) => { set(''); a.close(); }, attrs: { id: 'emo-remove' } } : null });
     let groups;
-    try { groups = (await import('./emoji-data.js?v=20261222141559')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
+    try { groups = (await import('./emoji-data.js?v=20261222142049')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
     catch { list.replaceChildren(h('div', { class: 'muted emo-loading' }, 'Could not load emoji. Check the connection.')); return; }
     const sections = [];
     const renderAll = () => {

@@ -1,8 +1,8 @@
 // Widok agendy: ciągła lista dni z wydarzeniami, doładowywana podczas przewijania.
-import * as D from '../dates.js?v=20261222141559';
-import { S, agendaForDay, ensureRange } from '../store.js?v=20261222141559';
-import { h } from '../ui.js?v=20261222141559';
-import { agendaRow } from './month.js?v=20261222141559';
+import * as D from '../dates.js?v=20261222142049';
+import { S, agendaForDay, ensureRange } from '../store.js?v=20261222142049';
+import { h, createFader } from '../ui.js?v=20261222142049';
+import { agendaRow } from './month.js?v=20261222142049';
 
 export function createAgenda(ctx, anchor) {
   const el = h('div', { class: 'page agenda' });
@@ -10,7 +10,9 @@ export function createAgenda(ctx, anchor) {
   el.append(scroller);
   let from = anchor, to = anchor + 30;
   ensureRange(from - 1, to);
-  function paint() {
+  const fade = createFader();
+  function paint() { paintNow(); fade(scroller.querySelectorAll('.ag-day, .ag-row'), (e) => { const d = e.parentElement.dataset.day; return e.classList.contains('ag-day') ? [`h|${d}`] : [`${d}|${e.dataset.key}`, `${d}|${e.textContent}`]; }); }
+  function paintNow() {
     const keepBottom = scroller.scrollHeight - scroller.scrollTop;
     const today = D.today();
     scroller.replaceChildren();
