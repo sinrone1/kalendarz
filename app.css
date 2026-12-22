@@ -856,3 +856,5 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text !i
 .strip-opt { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 0 18px 0 14px; border: 0; background: none; color: var(--t1); font: inherit; font-size: 1rem; font-weight: 600; white-space: nowrap; } .strip-opt + .strip-opt { border-top: .5px solid var(--sep2); }
 .strip-opt i { display: inline-flex; } .strip-opt.on { color: var(--blue); } .strip-opt.hot, .strip-opt:active { background: var(--s1); }
 #tabs button[data-view="days3"] { touch-action: none; -webkit-touch-callout: none; }
+/* kropka przy ikonie, którą można przytrzymać */
+#tabs button[data-view="days3"] .i { position: relative; } #tabs button[data-view="days3"] .i::after { content: ''; position: absolute; top: 0; right: -6px; width: 6px; height: 6px; border-radius: 50%; background: var(--blue); }
