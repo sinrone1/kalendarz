@@ -1,20 +1,21 @@
-import { expired } from './accounts.js?v=20261222132653';
-import { sound, setSoundOn } from './sound.js?v=20261222132653';
+import { expired } from './accounts.js?v=20261222133602';
+import { sound, setSoundOn } from './sound.js?v=20261222133602';
 // Start aplikacji, nawigacja (widoki, daty, gesty przesunięcia), synchronizacja w tle.
-import * as D from './dates.js?v=20261222132653';
-import { api } from './api.js?v=20261222132653';
-import { S, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, calSets, activeSet, flush, ensureRange } from './store.js?v=20261222132653';
-import { h, $, $$, ICON, bindPointer, lock, toast, rgba, applyTheme, applyAccent, applyTextScale } from './ui.js?v=20261222132653';
-import { createGrid } from './views/grid.js?v=20261222132653';
-import { createMonth } from './views/month.js?v=20261222132653';
-import { createAgenda } from './views/agenda.js?v=20261222132653';
-import { createTasksView } from './views/tasks.js?v=20261222132653';
-import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261222132653';
-import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261222132653';
-import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261222132653';
-import { openSearch, openCalendars, openSettings, connectAccount } from './panels.js?v=20261222132653';
-import { initNotify, bodyText } from './notify.js?v=20261222132653';
-import { newDraft } from './store.js?v=20261222132653';
+import * as D from './dates.js?v=20261222133602';
+import { api } from './api.js?v=20261222133602';
+import { S, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, calSets, activeSet, flush, ensureRange } from './store.js?v=20261222133602';
+import { h, $, $$, ICON, onHold, wasHeld, bindPointer, lock, toast, rgba, applyTheme, applyAccent, applyTextScale } from './ui.js?v=20261222133602';
+import { createGrid, stripN } from './views/grid.js?v=20261222133602';
+import { setStripIcon, stripIcon } from './chrome.js?v=20261222133602';
+import { createMonth } from './views/month.js?v=20261222133602';
+import { createAgenda } from './views/agenda.js?v=20261222133602';
+import { createTasksView } from './views/tasks.js?v=20261222133602';
+import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261222133602';
+import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261222133602';
+import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261222133602';
+import { openSearch, openCalendars, openSettings, connectAccount } from './panels.js?v=20261222133602';
+import { initNotify, bodyText } from './notify.js?v=20261222133602';
+import { newDraft } from './store.js?v=20261222133602';
 
 const host = $('#view'), strip = $('#strip'), titleText = $('#titleText'), subtitle = $('#subtitle'), statusChip = $('#status');
 const st = { view: 'day', cursor: D.today(), inst: null, busy: false };
@@ -80,7 +81,7 @@ window.__kal = { ctx, st, S, T, sync: syncEverything }; // diagnostyka i testy e
 // ---- widoki ---------------------------------------------------------------------------------------------------
 const makeInst = (kind, anchor) => kind === 'tasks' ? createTasksView(ctx) : kind === 'day' || kind === 'days3' || kind === 'week' ? createGrid(ctx, kind, anchor) : kind === 'month' ? createMonth(ctx, anchor) : createAgenda(ctx, anchor);
 const stepOf = (kind, cursor, dir) => kind === 'day' ? cursor + dir : kind === 'days3' ? cursor + dir : kind === 'week' ? cursor + 7 * dir : D.addMonths(cursor, dir);
-const rangeOf = (kind, c) => kind === 'day' ? [c - 1, c + 1] : kind === 'days3' ? [c - 2, c + 5] : kind === 'week' ? [D.weekStart(c) - 7, D.weekStart(c) + 14] : [D.monthStart(c) - 7, D.addMonths(c, 1) + 7];
+const rangeOf = (kind, c) => kind === 'day' ? [c - 1, c + 1] : kind === 'days3' ? [c - 2, c + stripN() + 2] : kind === 'week' ? [D.weekStart(c) - 7, D.weekStart(c) + 14] : [D.monthStart(c) - 7, D.addMonths(c, 1) + 7];
 
 function show(kind, cursor, dir = 0) {
   const old = st.inst;
@@ -136,7 +137,7 @@ function updateChrome() {
   if (st.view === 'tasks') titleText.textContent = 'Tasks';
   else { const yr = document.createElement('span'); yr.className = 'yr'; yr.textContent = ` ${y}`; titleText.replaceChildren(D.MONTHS[mo - 1], yr); }
   titleText.dataset.full = `${D.MONTHS[mo - 1]} ${y}`;
-  subtitle.textContent = st.view === 'tasks' ? (T.lists.length ? `${T.tasks.filter((t) => !t.done).length} to do` : '') : st.view === 'days3' ? (() => { const a = D.ymd(st.cursor), b = D.ymd(st.cursor + 2); return a.mo === b.mo ? `${a.d}–${b.d} ${D.MONTHS_GEN[b.mo - 1]}` : `${a.d} ${D.MONTHS_GEN[a.mo - 1].slice(0, 3)} – ${b.d} ${D.MONTHS_GEN[b.mo - 1].slice(0, 3)}`; })() : st.view === 'day' ? `${D.fmtDayLong(st.cursor)} · wk ${D.isoWeek(st.cursor)}` : st.view === 'week' ? `Week ${D.isoWeek(st.cursor)} · ${D.ymd(D.weekStart(st.cursor)).d}–${D.ymd(D.weekStart(st.cursor) + 6).d} ${D.MONTHS_GEN[D.ymd(D.weekStart(st.cursor) + 6).mo - 1].slice(0, 3)}` : '';
+  subtitle.textContent = st.view === 'tasks' ? (T.lists.length ? `${T.tasks.filter((t) => !t.done).length} to do` : '') : st.view === 'days3' ? (() => { const a = D.ymd(st.cursor), b = D.ymd(st.cursor + stripN() - 1); return a.mo === b.mo ? `${a.d}–${b.d} ${D.MONTHS_GEN[b.mo - 1]}` : `${a.d} ${D.MONTHS_GEN[a.mo - 1].slice(0, 3)} – ${b.d} ${D.MONTHS_GEN[b.mo - 1].slice(0, 3)}`; })() : st.view === 'day' ? `${D.fmtDayLong(st.cursor)} · wk ${D.isoWeek(st.cursor)}` : st.view === 'week' ? `Week ${D.isoWeek(st.cursor)} · ${D.ymd(D.weekStart(st.cursor)).d}–${D.ymd(D.weekStart(st.cursor) + 6).d} ${D.MONTHS_GEN[D.ymd(D.weekStart(st.cursor) + 6).mo - 1].slice(0, 3)}` : '';
   const set = activeSet(); if (set && set !== calSets()[0] && st.view !== 'tasks') subtitle.replaceChildren(h('b', { class: 'set-name' }, set.name), subtitle.textContent ? ' · ' + subtitle.textContent : '');
   for (const b of $$('#tabs button')) b.setAttribute('aria-selected', String(b.dataset.view === st.view));
   strip.hidden = st.view !== 'day';
@@ -241,7 +242,28 @@ fab.addEventListener('click', () => {
   document.body.append(fabMenu); fab.classList.add('open');
 });
 titleText.addEventListener('click', () => { if (st.view !== 'tasks') goToday(); }); // stays in the current view, no pop-up calendar
-for (const b of $$('#tabs button')) b.addEventListener('click', () => { if (st.view !== b.dataset.view) sound('view_' + b.dataset.view); setView(b.dataset.view); });
+for (const b of $$('#tabs button')) b.addEventListener('click', () => { if (wasHeld(b)) return; if (st.view !== b.dataset.view) sound('view_' + b.dataset.view); setView(b.dataset.view); });
+// przytrzymanie ikony kilku dni: wybór 2, 3 albo 4 kolumn; można puścić palec i stuknąć albo zjechać na opcję bez odrywania
+const stripBtn = $('#tabs [data-view="days3"]');
+let stripMenu = null;
+function closeStripMenu() { if (!stripMenu) return; const m = stripMenu; stripMenu = null; m.classList.add('out'); setTimeout(() => m.remove(), 180); }
+function syncStripBtn() { setStripIcon(stripN()); stripBtn.setAttribute('aria-label', `${stripN()} days`); }
+function pickStrip(n) {
+  closeStripMenu();
+  if (st.view === 'days3' && n === stripN()) return;
+  sound('view_days3'); S.settings.stripDays = n; S.settings.view = 'days3'; saveSettings(); syncStripBtn(); show('days3', st.cursor, 0);
+}
+onHold(stripBtn, () => {
+  closeStripMenu(); sound('pick');
+  const r = stripBtn.getBoundingClientRect();
+  const box = h('div', { class: 'strip-pop', role: 'menu', style: { bottom: `${innerHeight - r.top + 8}px`, left: `${Math.max(10, r.left + r.width / 2 - 56)}px` } },
+    [2, 3, 4].map((n) => h('button', { type: 'button', role: 'menuitemradio', class: `strip-opt ${n === stripN() ? 'on' : ''}`, 'data-n': n, 'aria-checked': String(n === stripN()), onclick: () => pickStrip(n) }, h('i', { html: stripIcon(n) }), h('span', {}, `${n} days`))));
+  stripMenu = h('div', { class: 'strip-menu' }, h('div', { class: 'fab-scrim', onpointerdown: (e) => { e.currentTarget.dataset.own = '1'; }, onclick: (e) => { if (e.currentTarget.dataset.own) closeStripMenu(); } }), box);
+  document.body.append(stripMenu);
+}, 350);
+const optAt = (e) => (stripMenu ? document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.strip-opt') : null);
+stripBtn.addEventListener('pointermove', (e) => { if (!stripMenu) return; const o = optAt(e); for (const b of stripMenu.querySelectorAll('.strip-opt')) b.classList.toggle('hot', b === o); });
+stripBtn.addEventListener('pointerup', (e) => { const o = optAt(e); if (o) pickStrip(+o.dataset.n); });
 window.addEventListener('kal:textsize', () => { if (['day', 'days3', 'week'].includes(st.view)) ctx.rebuild(); });
 document.addEventListener('keydown', (e) => {
   if (e.target.closest?.('input,textarea,select') || document.querySelector('.sheet-root')) return;
@@ -329,7 +351,7 @@ async function startApp() {
 }
 async function boot() {
   await init();
-  applyTextScale(S.settings.textScale); applyTheme(S.settings.theme); applyAccent(S.settings.accent); setSoundOn(S.settings.sounds); ctx.rebuild?.();
+  syncStripBtn(); applyTextScale(S.settings.textScale); applyTheme(S.settings.theme); applyAccent(S.settings.accent); setSoundOn(S.settings.sounds); ctx.rebuild?.();
   if (!window.__kalAutoTheme) { window.__kalAutoTheme = 1; // kal-auto-theme: przełączenie systemu w trybie Auto
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (S.settings.theme === 'auto') { applyTheme('auto'); ctx.rebuild?.(); } }); }
   await initTasks();

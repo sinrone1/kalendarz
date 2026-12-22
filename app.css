@@ -849,3 +849,10 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text !i
 /* zrobione zadania na siatce kalendarza (dzień, 3 dni, tydzień, miesiąc) są w połowie przezroczyste; na listach tylko przekreślone */
 .ev.task.done:not(.ghost):not(.lifted), .grid .chip.task.done:not(.lifted), .cell .pill.task.done { opacity: .5; }
 .ag-row .when span { white-space: normal; }
+/* przytrzymanie ikony kilku dni: menu 2 / 3 / 4 kolumny */
+.strip-menu { position: fixed; inset: 0; z-index: 60; } .strip-pop { position: absolute; min-width: 150px; background: var(--bg); border-radius: 16px; overflow: hidden; box-shadow: 0 10px 34px rgba(0, 0, 0, .28), 0 0 0 .5px var(--sep); transform-origin: 56px 100%; animation: strip-in .22s cubic-bezier(.2, 1.3, .4, 1); }
+@keyframes strip-in { from { opacity: 0; transform: translateY(10px) scale(.85); } to { opacity: 1; transform: none; } }
+.strip-menu.out { opacity: 0; transition: opacity .18s ease; pointer-events: none; }
+.strip-opt { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 0 18px 0 14px; border: 0; background: none; color: var(--t1); font: inherit; font-size: 1rem; font-weight: 600; white-space: nowrap; } .strip-opt + .strip-opt { border-top: .5px solid var(--sep2); }
+.strip-opt i { display: inline-flex; } .strip-opt.on { color: var(--blue); } .strip-opt.hot, .strip-opt:active { background: var(--s1); }
+#tabs button[data-view="days3"] { touch-action: none; -webkit-touch-callout: none; }

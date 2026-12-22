@@ -1,9 +1,9 @@
-import { sound } from '../sound.js?v=20261222132653';
+import { sound } from '../sound.js?v=20261222133602';
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261222132653';
-import { eventImageUrl, imageUrlNow } from '../api.js?v=20261222132653';
-import { S, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261222132653';
-import { h, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261222132653';
+import * as D from '../dates.js?v=20261222133602';
+import { eventImageUrl, imageUrlNow } from '../api.js?v=20261222133602';
+import { S, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261222133602';
+import { h, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261222133602';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -40,16 +40,18 @@ function pinH(ev, colW, week, TS, max = 2) {
 const snap = (m) => Math.round(m / SNAP) * SNAP;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
+export const stripN = () => ([2, 3, 4].includes(S.settings.stripDays) ? S.settings.stripDays : 3); // ile dni pokazuje widok kilku dni
+
 export function createGrid(ctx, mode, anchor) {
   const TS = Math.min(2.4, Math.max(0.8, textScale())); // większy tekst systemowy = wyższe godziny, żeby tytuły się mieściły
   let HH = Math.round((S.settings.hourH || 96) * TS);
   let ppm = HH / 60;
   // widoczny zakres godzin (Settings > Day starts / Day ends); wydarzenia poza nim dalej istnieją, siatka ich po prostu nie pokazuje
   let H0 = Math.max(0, Math.min(23, S.settings.dayStart ?? 0)), H1 = Math.max(H0 + 1, Math.min(24, S.settings.dayEnd ?? 24));
-  const strip = mode === 'days3'; // 3 dni: pas 5 kolumn (po jednej zapasowej z każdej strony), przesuwany o jeden dzień
-  const days = mode === 'day' ? [anchor] : strip ? [anchor - 1, anchor, anchor + 1, anchor + 2, anchor + 3] : Array.from({ length: 7 }, (_, i) => D.weekStart(anchor) + i);
+  const strip = mode === 'days3', SN = stripN(), SP = 100 / (SN + 2); // 2, 3 albo 4 dni: pas kolumn (po jednej zapasowej z każdej strony), przesuwany o jeden dzień
+  const days = mode === 'day' ? [anchor] : strip ? Array.from({ length: SN + 2 }, (_, i) => anchor - 1 + i) : Array.from({ length: 7 }, (_, i) => D.weekStart(anchor) + i);
   const nd = days.length, LO = strip ? 1 : 0, HI = strip ? nd - 2 : nd - 1;
-  const vis = strip ? days.slice(1, 4) : days;
+  const vis = strip ? days.slice(1, SN + 1) : days;
   const stripEls = [];
   // tytuł paska wielodniowego: zawsze widoczny od lewej krawędzi obszaru dni, także w trakcie przesuwania (płynnie, bez skoku)
   function pinTitles() {
@@ -59,8 +61,8 @@ export function createGrid(ctx, mode, anchor) {
       c.style.paddingLeft = off > 0 ? `${off + 7}px` : '';
     }
   }
-  const clipOf = (inner) => { if (!strip) return inner; const s = h('div', { class: 'strip-in' }, inner); stripEls.push(s); return h('div', { class: 'clip' }, s); };
-  const el = h('div', { class: `page grid ${mode}` });
+  const clipOf = (inner) => { if (!strip) return inner; const s = h('div', { class: 'strip-in', style: { width: `${(SN + 2) / SN * 100}%`, transform: `translateX(${-SP}%)` } }, inner); stripEls.push(s); return h('div', { class: 'clip' }, s); };
+  const el = h('div', { class: `page grid ${mode} ${strip ? 'n' + SN : ''}` });
   const head = mode !== 'day' ? h('div', { class: 'wk-head' }, h('div', { class: 'gutter' }, h('span', { class: 'wk-num' }, 'wk ' + D.isoWeek(vis[0]))), clipOf(days.map((d) => h('button', { class: `wk-day ${d === D.today() ? 'today' : ''} ${mode === 'week' && d === ctx.cursor() ? 'sel' : ''}`, onclick: () => ctx.goDay(d), 'aria-label': D.fmtDayLong(d) }, h('span', { class: 'l' }, D.WD_SHORT[D.dow(d)].replace('.', '')), h('span', { class: 'n' }, D.ymd(d).d))))) : null;
   const allday = h('div', { class: 'allday' });
   const scroller = h('div', { class: 'scroller' });
@@ -539,11 +541,11 @@ export function createGrid(ctx, mode, anchor) {
   return {
     el, paint, scroller, kind: mode, anchor,
     getScroll: () => scroller.scrollTop, setScroll: (v) => { scroller.scrollTop = v; },
-    strip, slideBy(dx) { for (const e of stripEls) { e.style.transition = 'none'; e.style.transform = `translateX(calc(-20% + ${dx}px))`; } pinTitles(); },
-    colW: () => (stripEls[0] ? stripEls[0].parentElement.clientWidth / 3 : 0),
+    strip, slideBy(dx) { for (const e of stripEls) { e.style.transition = 'none'; e.style.transform = `translateX(calc(${-SP}% + ${dx}px))`; } pinTitles(); },
+    colW: () => (stripEls[0] ? stripEls[0].parentElement.clientWidth / SN : 0),
     settle(dir) { // dir: 1 = następny dzień, -1 = poprzedni, 0 = wróć
-      const w = stripEls[0] ? stripEls[0].parentElement.clientWidth / 3 : 0;
-      for (const e of stripEls) { e.style.transition = 'transform .5s cubic-bezier(.2,.8,.2,1)'; e.style.transform = `translateX(calc(-20% - ${dir * w}px))`; }
+      const w = stripEls[0] ? stripEls[0].parentElement.clientWidth / SN : 0;
+      for (const e of stripEls) { e.style.transition = 'transform .5s cubic-bezier(.2,.8,.2,1)'; e.style.transform = `translateX(calc(${-SP}% - ${dir * w}px))`; }
       const t0 = performance.now(); const loop = () => { pinTitles(); if (performance.now() - t0 < 540) requestAnimationFrame(loop); }; requestAnimationFrame(loop);
       return new Promise((res) => setTimeout(res, 515));
     },
