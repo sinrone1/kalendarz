@@ -1,16 +1,16 @@
-import { sound } from '../sound.js?v=20261222125903';
+import { sound } from '../sound.js?v=20261222130138';
 // Widok „Zadania”: Dziś, Nadchodzące, Bez terminu oraz projekty (listy Google Tasks) z podzadaniami.
-import * as D from '../dates.js?v=20261222125903';
-import { S, saveSettings } from '../store.js?v=20261222125903';
-import { h, toast, ICON, confetti, onHold, wasHeld } from '../ui.js?v=20261222125903';
+import * as D from '../dates.js?v=20261222130138';
+import { S, saveSettings } from '../store.js?v=20261222130138';
+import { h, toast, ICON, confetti, onHold, wasHeld } from '../ui.js?v=20261222130138';
 import {
   T, listById, childrenOf, topLevel, toggleDone, skipTask, updateTask, bucketOf, sortFlat, listColor, openCount, syncTasks, tasksEnabled, isArchived, isPinned, setPinned, setArchived,
-} from '../tasks.js?v=20261222125903';
-import { openTaskEditor, openListSheet, askClose, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261222125903';
+} from '../tasks.js?v=20261222130138';
+import { openTaskEditor, openListSheet, askClose, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261222130138';
 
 export const SMART = [['all', 'All tasks'], ['today', 'Today'], ['upcoming', 'Upcoming'], ['none', 'No date'], ['projects', 'Projects'], ['completed', 'Done']];
 
-export function taskRow(ctx, t, { showList = false, indent = false, parent = null } = {}) {
+export function taskRow(ctx, t, { showList = false, indent = false, parent = null, noDate = false } = {}) {
   const today = D.today();
   const late = !t.done && t.due != null && t.due < today;
   const pc = t.p ? PRIO_COLOR[t.p] : null;
@@ -45,7 +45,7 @@ export function taskRow(ctx, t, { showList = false, indent = false, parent = nul
   });
   const kids = t.parent ? [] : childrenOf(t);
   const meta = [];
-  if (t.due != null) meta.push(h('span', { class: `m due ${late ? 'late' : ''}` }, dueLabel(t.due, today) + (t.time != null ? ' ' + D.fmtTime(t.time) + (t.end != null ? '–' + D.fmtTime(t.end) : '') : '')));
+  if (t.due != null && !noDate) meta.push(h('span', { class: `m due ${late ? 'late' : ''}` }, dueLabel(t.due, today) + (t.time != null ? ' ' + D.fmtTime(t.time) + (t.end != null ? '–' + D.fmtTime(t.end) : '') : '')));
   else if (t.time != null) meta.push(h('span', { class: 'm' }, D.fmtTime(t.time) + (t.end != null ? '–' + D.fmtTime(t.end) : '')));
   if (t.rep) meta.push(h('span', { class: 'm ic', title: 'Repeats', html: ICON.repeat }));
   if (t.p) meta.push(h('span', { class: 'm prio', title: 'Priority: ' + PRIO[t.p][1].toLowerCase(), style: { color: pc }, html: ICON.flag }));
@@ -150,8 +150,8 @@ export function createTasksView(ctx) {
       const items = open().filter((t) => t.due != null && t.due > t0).sort(sortFlat);
       let last = null, sec = null;
       for (const t of items) {
-        if (t.due !== last) { last = t.due; sec = h('section', { class: 't-sec' }, h('div', { class: 'ag-day sticky t-sechead' }, h('b', {}, D.relDayLabel(t.due) ? D.relDayLabel(t.due) + ', ' : ''), D.fmtDayLong(t.due, D.ymd(t.due).y !== D.ymd(t0).y))); scroller.append(sec); }
-        sec.append(taskRow(ctx, t, { showList: true }));
+        if (t.due !== last) { last = t.due; sec = h('section', { class: 't-sec' }, h('div', { class: 'ag-day sticky t-sechead' }, h('div', { class: 'one-ln' }, h('b', {}, D.relDayLabel(t.due) ? D.relDayLabel(t.due) + ', ' : ''), D.fmtDayShort(t.due, true)))); scroller.append(sec); }
+        sec.append(taskRow(ctx, t, { showList: true, noDate: true })); // data jest w nagłówku dnia
       }
       if (!items.length) scroller.append(h('div', { class: 'empty big', id: 't-empty' }, 'No tasks with a future due date.'));
     } else if (cur === 'none') {
@@ -183,7 +183,7 @@ export function createTasksView(ctx) {
         const day = ms ? D.dayOf(ms) : null;
         if (day !== last) {
           last = day;
-          const lab = day == null ? 'Earlier' : (D.relDayLabel(day) || D.fmtDayLong(day, D.ymd(day).y !== D.ymd(t0).y));
+          const lab = day == null ? 'Earlier' : (D.relDayLabel(day) || D.fmtDayShort(day, true));
           sec = h('section', { class: 't-sec' }, h('div', { class: 'ag-day sticky t-sechead' }, lab)); scroller.append(sec);
         }
         sec.append(taskRow(ctx, t, { showList: true, parent: t.parent ? parents.get(t.listId + t.parent) : null }));

@@ -831,3 +831,10 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text !i
 .gbg { position: absolute; inset: 0; border-radius: inherit; z-index: -1; opacity: .6; pointer-events: none; }
 .ev.ad-drop { opacity: .5; }
 .see:not(.has-grad):not(.task-grad) > .gbg { left: 3px; border-top-left-radius: 0; border-bottom-left-radius: 0; } .week .see:not(.has-grad):not(.task-grad) > .gbg { left: 2px; }
+/* nagłówki dni i sekcji zawsze w jednej linii */
+.ag-day { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .one-ln { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* opis pod zadaniem też w jednej linii: gdy brakuje miejsca, skraca się nazwa projektu */
+.t-meta { flex-wrap: nowrap !important; min-width: 0; overflow: hidden; } .t-main { min-width: 0; } .t-meta .m { flex: none; white-space: nowrap; }
+.t-meta .m.list { flex: 0 1 auto; min-width: 3.2em; display: block; overflow: hidden; text-overflow: ellipsis; } .t-meta .m.list i { display: inline-block; vertical-align: middle; margin-right: 4px; }
+.t-meta .m.tag { flex: 0 1 auto; min-width: 2.4em; overflow: hidden; text-overflow: ellipsis; }
+.ag-row .when { min-width: 3.1em; white-space: nowrap; }

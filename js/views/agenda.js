@@ -1,8 +1,8 @@
 // Widok agendy: ciągła lista dni z wydarzeniami, doładowywana podczas przewijania.
-import * as D from '../dates.js?v=20261222125903';
-import { S, agendaForDay, ensureRange } from '../store.js?v=20261222125903';
-import { h } from '../ui.js?v=20261222125903';
-import { agendaRow } from './month.js?v=20261222125903';
+import * as D from '../dates.js?v=20261222130138';
+import { S, agendaForDay, ensureRange } from '../store.js?v=20261222130138';
+import { h } from '../ui.js?v=20261222130138';
+import { agendaRow } from './month.js?v=20261222130138';
 
 export function createAgenda(ctx, anchor) {
   const el = h('div', { class: 'page agenda' });
@@ -22,7 +22,7 @@ export function createAgenda(ctx, anchor) {
       any = any || items.length > 0;
       const rel = D.relDayLabel(d);
       const sec = h('section', { class: `ag-sec ${d === today ? 'today' : ''}`, dataset: { day: d } },
-        h('div', { class: 'ag-day sticky' }, h('b', {}, rel ? `${rel}, ` : ''), D.fmtDayLong(d, D.ymd(d).y !== D.ymd(today).y)));
+        h('div', { class: 'ag-day sticky' }, h('b', {}, rel ? `${rel}, ` : ''), D.fmtDayShort(d, true)));
       if (!items.length) sec.append(h('div', { class: 'empty' }, 'No events'));
       for (const it of items) sec.append(agendaRow(ctx, it, d));
       scroller.append(sec);

@@ -1,9 +1,9 @@
-import { sound } from '../sound.js?v=20261222125903';
+import { sound } from '../sound.js?v=20261222130138';
 // Widok miesiąca: siatka 6×7 (poniedziałek pierwszy) + lista wydarzeń zaznaczonego dnia pod spodem.
-import * as D from '../dates.js?v=20261222125903';
-import { S, dayData, agendaForDay, evColor, calById, calName } from '../store.js?v=20261222125903';
-import { listById } from '../tasks.js?v=20261222125903';
-import { h, taskDot, bindPointer, rgba, lighten } from '../ui.js?v=20261222125903';
+import * as D from '../dates.js?v=20261222130138';
+import { S, dayData, agendaForDay, evColor, calById, calName } from '../store.js?v=20261222130138';
+import { listById } from '../tasks.js?v=20261222130138';
+import { h, taskDot, bindPointer, rgba, lighten } from '../ui.js?v=20261222130138';
 
 export function agendaRow(ctx, item, day) {
   const { ev } = item;
@@ -57,7 +57,7 @@ export function createMonth(ctx, anchor) {
     // lista dnia
     list.replaceChildren();
     const rel = D.relDayLabel(sel);
-    list.append(h('div', { class: 'ag-day sticky' }, h('b', {}, rel ? `${rel}, ` : ''), D.fmtDayLong(sel, D.ymd(sel).y !== D.ymd(today).y)));
+    list.append(h('div', { class: 'ag-day sticky' }, h('b', {}, rel ? `${rel}, ` : ''), D.fmtDayShort(sel, true)));
     const items = agendaForDay(sel);
     if (!items.length) list.append(h('div', { class: 'empty' }, 'No events'));
     for (const it of items) list.append(agendaRow(ctx, it, sel));
