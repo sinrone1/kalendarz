@@ -1,14 +1,15 @@
-import { grouped } from './accounts.js?v=20261222145831';
-import { eventToTask } from './convert.js?v=20261222145831';
-import { tasksEnabled } from './tasks.js?v=20261222145831';
+import { grouped } from './accounts.js?v=20261222150843';
+import { eventToTask } from './convert.js?v=20261222150843';
+import { tasksEnabled } from './tasks.js?v=20261222150843';
 // Arkusze: szczegóły wydarzenia, edytor, szybkie dodawanie (język naturalny + dyktowanie), wybór zakresu serii.
-import * as D from './dates.js?v=20261222145831';
-import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261222145831';
-import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261222145831';
-import { parseQuick } from './parser.js?v=20261222145831';
-import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker } from './ui.js?v=20261222145831';
-import { placePhotoUrl, mapSnapshotUrl, shrinkImage, uploadImage, eventImageUrl, imageUrlNow } from './api.js?v=20261222145831';
-import { timeBtn } from './timepick.js?v=20261222145831';
+import * as D from './dates.js?v=20261222150843';
+import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261222150843';
+import { ruleToState, composeRule, repeatRows } from './repeat.js?v=20261222150843';
+import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261222150843';
+import { parseQuick } from './parser.js?v=20261222150843';
+import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker } from './ui.js?v=20261222150843';
+import { placePhotoUrl, mapSnapshotUrl, shrinkImage, uploadImage, eventImageUrl, imageUrlNow } from './api.js?v=20261222150843';
+import { timeBtn } from './timepick.js?v=20261222150843';
 
 export const remText = (m) => m === 0 ? 'At time of event' : m < 60 ? `${m} min before` : m < 1440 ? `${m / 60} h before` : m % 10080 === 0 ? `${m / 10080} ${m / 10080 === 1 ? 'week' : 'weeks'} before` : `${m / 1440} ${m / 1440 === 1 ? 'day' : 'days'} before`;
 export const REM_OPTIONS = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
@@ -88,45 +89,7 @@ export function openDetails(ctx, ev) {
   return s;
 }
 
-// ---- reguła powtarzania <-> stan formularza -------------------------------------------------------------------
-const PRESETS = [['none', 'Does not repeat'], ['daily', 'Every day'], ['weekdays', 'Weekdays (Mon–Fri)'], ['weekly', 'Every week'], ['biweekly', 'Every 2 weeks'], ['monthly', 'Every month'], ['yearly', 'Every year'], ['custom', 'Custom…']];
-export function ruleToState(rrule, startDay) {
-  const rs = { preset: 'none', interval: 1, freq: 'WEEKLY', byday: [], endMode: 'never', endDay: startDay + 90, count: 10, raw: null };
-  if (!rrule) return rs;
-  const r = parseRule(rrule);
-  rs.interval = r.interval; rs.freq = r.freq || 'WEEKLY';
-  if (r.count) { rs.endMode = 'count'; rs.count = r.count; } else if (r.until) { rs.endMode = 'until'; const ud = untilDay(r.until); if (isFinite(ud)) rs.endDay = ud; }
-  const exotic = r.bysetpos || (r.freq === 'MONTHLY' && (r.byday || (r.bymonthday && (r.bymonthday.length > 1 || r.bymonthday[0] !== D.ymd(startDay).d)))) || (r.freq === 'YEARLY' && (r.bymonth || r.bymonthday)) || !['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'].includes(r.freq) || Object.keys(r.raw).some((k) => !['FREQ', 'INTERVAL', 'COUNT', 'UNTIL', 'BYDAY', 'BYMONTHDAY', 'BYMONTH', 'BYSETPOS', 'WKST'].includes(k));
-  if (exotic) { rs.preset = 'raw'; rs.raw = rrule; return rs; }
-  const wd = r.byday ? r.byday.map((x) => D.RR_DAYS.indexOf(x)).filter((x) => x >= 0) : [];
-  rs.byday = wd.length ? wd : [D.dow(startDay)];
-  if (r.freq === 'DAILY' && r.interval === 1) rs.preset = 'daily';
-  else if (r.freq === 'WEEKLY' && r.interval === 1 && wd.length === 5 && [0, 1, 2, 3, 4].every((x) => wd.includes(x))) rs.preset = 'weekdays';
-  else if (r.freq === 'WEEKLY' && r.interval === 1 && wd.length <= 1 && (!wd.length || wd[0] === D.dow(startDay))) rs.preset = 'weekly';
-  else if (r.freq === 'WEEKLY' && r.interval === 2 && wd.length <= 1 && (!wd.length || wd[0] === D.dow(startDay))) rs.preset = 'biweekly';
-  else if (r.freq === 'MONTHLY' && r.interval === 1) rs.preset = 'monthly';
-  else if (r.freq === 'YEARLY' && r.interval === 1) rs.preset = 'yearly';
-  else rs.preset = 'custom';
-  return rs;
-}
-export function composeRule(rs, startDay, allDay) {
-  if (rs.preset === 'none') return null;
-  if (rs.preset === 'raw') return rs.raw;
-  let r;
-  switch (rs.preset) {
-    case 'daily': r = { freq: 'DAILY', interval: 1 }; break;
-    case 'weekdays': r = { freq: 'WEEKLY', interval: 1, byday: ['MO', 'TU', 'WE', 'TH', 'FR'] }; break;
-    case 'weekly': r = { freq: 'WEEKLY', interval: 1 }; break;
-    case 'biweekly': r = { freq: 'WEEKLY', interval: 2 }; break;
-    case 'monthly': r = { freq: 'MONTHLY', interval: 1 }; break;
-    case 'yearly': r = { freq: 'YEARLY', interval: 1 }; break;
-    default: r = { freq: rs.freq, interval: Math.max(1, rs.interval | 0 || 1) };
-      if (rs.freq === 'WEEKLY') { const days = (rs.byday.length ? rs.byday : [D.dow(startDay)]).slice().sort((a, b) => a - b); r.byday = days.map((i) => D.RR_DAYS[i]); }
-  }
-  if (rs.endMode === 'count') r.count = Math.max(1, rs.count | 0 || 1);
-  else if (rs.endMode === 'until') r.until = untilString(rs.endDay, allDay);
-  return buildRule(r);
-}
+export { ruleToState, composeRule };
 
 // ---- edytor ---------------------------------------------------------------------------------------------------------
 const sw = (checked, onChange, id) => h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked, id, onchange: (e) => onChange(e.target.checked) }), h('i'));
@@ -189,21 +152,7 @@ export function openEditor(ctx, { ev = null, draft = null, duplicateOf = null, h
     repCard.replaceChildren();
     if (recLoading) { repCard.append(h('div', { class: 'row' }, h('label', {}, 'Repeat'), h('span', { class: 'muted' }, 'Loading…'))); return; }
     if (recLocked) { repCard.append(h('div', { class: 'row' }, h('label', {}, 'Repeat'), h('span', { class: 'muted' }, 'Unavailable offline'))); return; }
-    const sel = h('select', { id: 'f-rep', onchange: (e) => { rs.preset = e.target.value; recTouched = true; if (rs.preset === 'custom' && !rs.byday.length) rs.byday = [D.dow(dr.startDay)]; renderRep(); } },
-      PRESETS.map(([v, l]) => h('option', { value: v, selected: rs.preset === v }, l)),
-      rs.preset === 'raw' ? h('option', { value: 'raw', selected: true }, describeRule(rs.raw)) : null);
-    repCard.append(h('div', { class: 'row' }, h('label', { for: 'f-rep' }, 'Repeat'), sel));
-    if (rs.preset === 'custom') {
-      repCard.append(h('div', { class: 'row' }, h('label', { for: 'f-int' }, 'Every'), h('div', { class: 'inl' },
-        h('input', { type: 'number', id: 'f-int', min: 1, max: 99, value: rs.interval, class: 'num', oninput: (e) => { rs.interval = Math.max(1, +e.target.value || 1); recTouched = true; } }),
-        h('select', { id: 'f-freq', onchange: (e) => { rs.freq = e.target.value; recTouched = true; renderRep(); } }, [['DAILY', 'days'], ['WEEKLY', 'weeks'], ['MONTHLY', 'months'], ['YEARLY', 'years']].map(([v, l]) => h('option', { value: v, selected: rs.freq === v }, l))))));
-      if (rs.freq === 'WEEKLY') repCard.append(h('div', { class: 'row wd' }, D.WD_LETTER.map((l, i) => h('button', { type: 'button', class: `wdb ${rs.byday.includes(i) ? 'on' : ''}`, 'aria-pressed': rs.byday.includes(i), 'aria-label': D.WD[i], onclick: (e) => { rs.byday = rs.byday.includes(i) ? rs.byday.filter((x) => x !== i) : [...rs.byday, i]; recTouched = true; e.currentTarget.classList.toggle('on'); e.currentTarget.setAttribute('aria-pressed', rs.byday.includes(i)); } }, l))));
-    }
-    if (rs.preset !== 'none') {
-      repCard.append(h('div', { class: 'row' }, h('label', { for: 'f-end-mode' }, 'End'), h('select', { id: 'f-end-mode', onchange: (e) => { rs.endMode = e.target.value; recTouched = true; renderRep(); } }, [['never', 'Never'], ['until', 'On date'], ['count', 'After a number of times']].map(([v, l]) => h('option', { value: v, selected: rs.endMode === v }, l)))));
-      if (rs.endMode === 'until') repCard.append(h('div', { class: 'row' }, h('label', { for: 'f-until' }, 'Last day'), h('input', { type: 'date', id: 'f-until', value: D.isoDate(rs.endDay), onchange: (e) => { if (e.target.value) { rs.endDay = D.dayFromIso(e.target.value); recTouched = true; } } })));
-      if (rs.endMode === 'count') repCard.append(h('div', { class: 'row' }, h('label', { for: 'f-count' }, 'Number of times'), h('input', { type: 'number', id: 'f-count', class: 'num', min: 1, max: 999, value: rs.count, oninput: (e) => { rs.count = Math.max(1, +e.target.value || 1); recTouched = true; } })));
-    }
+    repeatRows(repCard, rs, { idp: 'f', day: dr.startDay, allDay: dr.allDay, changed: () => { recTouched = true; }, redraw: renderRep });
   }
   function renderRem() {
     remCard.replaceChildren();

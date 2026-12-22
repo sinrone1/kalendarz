@@ -1,5 +1,5 @@
 // Minimalny RRULE: parsowanie, składanie, opis po polsku, rozwijanie (do testów mocka i liczenia COUNT).
-import { dow, dayOf, dayFromYmd, ymd, MONTHS_GEN, RR_DAYS, WD_ACC, msAt } from './dates.js?v=20261222145831';
+import { dow, dayOf, dayFromYmd, ymd, MONTHS_GEN, RR_DAYS, WD_ACC, msAt } from './dates.js?v=20261222150843';
 
 export function parseRule(str) {
   const s = String(str || '').replace(/^RRULE:/i, '');
@@ -126,8 +126,12 @@ export function describeRule(ruleStr) {
       base = iv === 1 ? 'Every week' : `Every ${iv} weeks`;
       if (wd) base += ' on ' + wd.map((x) => dayName(x)).join(', ');
     }
-  } else if (r.freq === 'MONTHLY') base = iv === 1 ? 'Every month' : `Every ${iv} months`;
-  else if (r.freq === 'YEARLY') base = iv === 1 ? 'Every year' : `Every ${iv} years`;
+  } else if (r.freq === 'MONTHLY') {
+    base = iv === 1 ? 'Every month' : `Every ${iv} months`;
+    const m = r.byday?.length === 1 && /^(-1|[1-5])([A-Z]{2})$/.exec(r.byday[0]);
+    if (m) base += ` on the ${m[1] === '-1' ? 'last' : ['first', 'second', 'third', 'fourth', 'fifth'][m[1] - 1]} ${dayName(m[2])}`;
+    else if (r.bymonthday?.length === 1) base += r.bymonthday[0] === -1 ? ' on the last day' : ` on day ${r.bymonthday[0]}`;
+  } else if (r.freq === 'YEARLY') base = iv === 1 ? 'Every year' : `Every ${iv} years`;
   else base = 'Custom rule';
   if (r.count) base += `, ${r.count} ${r.count === 1 ? 'time' : 'times'}`;
   else if (r.until) {

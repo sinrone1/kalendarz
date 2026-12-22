@@ -1,16 +1,17 @@
-import { grouped, multi, accounts } from './accounts.js?v=20261222145831';
-import { taskToEvent } from './convert.js?v=20261222145831';
-import { sound } from './sound.js?v=20261222145831';
+import { grouped, multi, accounts } from './accounts.js?v=20261222150843';
+import { taskToEvent } from './convert.js?v=20261222150843';
+import { sound } from './sound.js?v=20261222150843';
 // Arkusze zadań: edytor zadania (z podzadaniami), szybkie dodawanie, edycja projektu.
-import * as D from './dates.js?v=20261222145831';
-import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti, onHold, wasHeld } from './ui.js?v=20261222145831';
-import { timeBtn } from './timepick.js?v=20261222145831';
-import { S, saveSettings } from './store.js?v=20261222145831';
-import { describeRule } from './rrule.js?v=20261222145831';
+import * as D from './dates.js?v=20261222150843';
+import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti, onHold, wasHeld } from './ui.js?v=20261222150843';
+import { timeBtn } from './timepick.js?v=20261222150843';
+import { S, saveSettings } from './store.js?v=20261222150843';
+import { ruleToState, composeRule, repeatRows } from './repeat.js?v=20261222150843';
+import { describeRule } from './rrule.js?v=20261222150843';
 import {
   T, listById, taskById, childrenOf, topLevel, createTask, updateTask, deleteTask, toggleDone, changeList, setParent, createList, renameList, deleteList,
   setListInCalendar, setListColor, PALETTE, cleanTag, parseTaskText, listColor, UNDO_MS, openCount, isArchived, activeLists, headsOf, headId, kvGet, kvSet,
-} from './tasks.js?v=20261222145831';
+} from './tasks.js?v=20261222150843';
 
 export function swatches(current, onPick, { allowDefault = true, idp = 'sw' } = {}) {
   const box = h('div', { class: 'swatches', id: idp });
@@ -22,7 +23,6 @@ export function swatches(current, onPick, { allowDefault = true, idp = 'sw' } = 
 const SR = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
 export const PRIO = [['0', 'None'], ['1', 'Low'], ['2', 'Medium'], ['3', 'High']];
 export const PRIO_COLOR = { 1: '#0a84ff', 2: '#ff9f0a', 3: '#ff453a' };
-const REPEATS = [['', 'Does not repeat'], ['RRULE:FREQ=DAILY', 'Every day'], ['RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', 'Weekdays'], ['RRULE:FREQ=WEEKLY', 'Every week'], ['RRULE:FREQ=MONTHLY', 'Every month'], ['RRULE:FREQ=YEARLY', 'Every year']];
 const sw = (checked, onChange, id) => h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked, id, onchange: (e) => onChange(e.target.checked) }), h('i'));
 const parseTags = (s) => [...new Set(String(s || '').split(/[\s,]+/).map(cleanTag).filter(Boolean))];
 
@@ -90,10 +90,11 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
       }
     }
   }
+  let rs = ruleToState(dr.rep, dr.due ?? D.today());
   const dueCard = h('div', { class: 'card' });
   function renderDue() {
     dueCard.replaceChildren();
-    dueCard.append(h('div', { class: 'row' }, h('label', { for: 'tf-hasdue' }, 'Due date'), sw(dr.due != null, (v) => { dr.due = v ? (dr.due ?? D.today()) : null; if (!v) { dr.time = null; dr.end = null; dr.rep = null; } renderDue(); }, 'tf-hasdue')));
+    dueCard.append(h('div', { class: 'row' }, h('label', { for: 'tf-hasdue' }, 'Due date'), sw(dr.due != null, (v) => { dr.due = v ? (dr.due ?? D.today()) : null; if (!v) { dr.time = null; dr.end = null; dr.rep = null; rs = ruleToState(null, D.today()); } renderDue(); }, 'tf-hasdue')));
     if (dr.due != null) {
       dueCard.append(h('div', { class: 'row' }, h('label', { for: 'tf-due' }, 'Date'), h('input', { type: 'date', id: 'tf-due', value: D.isoDate(dr.due), onchange: (e) => { if (e.target.value) { dr.due = D.dayFromIso(e.target.value); renderDue(); } } })));
       dueCard.append(h('div', { class: 'row quick' }, [['Today', 0], ['Tomorrow', 1], ['In a week', 7]].map(([l, n]) => h('button', { type: 'button', class: 'pill-btn', 'data-add': n, onclick: () => { dr.due = D.today() + n; renderDue(); } }, l))));
@@ -112,9 +113,8 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
         timeBtn({ id: 'tf-end', minutes: dr.end, placeholder: 'Add end', title: 'End time', clearable: true,
           initial: () => Math.min(1435, dr.time + 60),
           onPick: (m) => { if (m != null && m <= dr.time) { toast('End must be after start', { kind: 'error' }); return false; } dr.end = m; renderDue(); } }))));
-      const cur = dr.rep && !REPEATS.some(([v]) => v === dr.rep) ? [[dr.rep, describeRule(dr.rep)]] : [];
-      dueCard.append(h('div', { class: 'row' }, h('label', { for: 'tf-rep' }, 'Repeat'),
-        h('select', { id: 'tf-rep', onchange: (e) => { dr.rep = e.target.value || null; } }, [...REPEATS, ...cur].map(([v, l]) => h('option', { value: v, selected: (dr.rep || '') === v }, l)))));
+      dr.rep = composeRule(rs, dr.due, true); // zmiana daty przestawia też np. „drugi wtorek”
+      repeatRows(dueCard, rs, { idp: 'tf', day: dr.due, changed: () => { dr.rep = composeRule(rs, dr.due, true); }, redraw: renderDue });
       dueCard.append(h('div', { class: 'row sub' }, h('span', { class: 'muted' }, 'Google Tasks stores only the date. Time and repeat work in this app and are saved in the task notes.')));
     }
   }
