@@ -1,7 +1,7 @@
 // Podpowiedzi miejsc w polu Location: najpierw miejsca z własnych wydarzeń, potem prawdziwa mapa.
 // Mapa: Photon (photon.komoot.io), wyszukiwarka OpenStreetMap robiona pod wpisywanie; bez klucza i bez konta.
-import { S, saveSettings } from './store.js?v=20261222193644';
-import { h, ICON } from './ui.js?v=20261222193644';
+import { S, saveSettings } from './store.js?v=20261222201407';
+import { h, ICON } from './ui.js?v=20261222201407';
 
 const API = 'https://photon.komoot.io/api/', cache = new Map();
 const fold = (s) => String(s || '').toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
@@ -80,4 +80,11 @@ export function placeSuggest(input, onPick) {
   input.addEventListener('focus', () => { if (!input.value.trim()) run(); setTimeout(() => input.scrollIntoView({ block: 'start', behavior: 'smooth' }), 420); });
   input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== input && !box.contains(document.activeElement)) hide(); }, 250));
   return box;
+}
+
+// w czym otwiera się adres z wydarzenia
+export const MAP_APPS = [['apple', 'Apple Maps'], ['google', 'Google Maps'], ['waze', 'Waze']];
+export function mapLink(q) {
+  const e = encodeURIComponent(q), k = S.settings.mapApp;
+  return k === 'google' ? `https://www.google.com/maps/search/?api=1&query=${e}` : k === 'waze' ? `https://waze.com/ul?q=${e}` : `https://maps.apple.com/?q=${e}`;
 }

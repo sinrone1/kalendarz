@@ -911,3 +911,4 @@ body[data-view="year"] #fab { display: none; } /* plus zasłaniałby grudzień *
 .pl-tx { flex: 1; min-width: 0; } .pl-tx b, .pl-tx small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pl-tx b { font-size: 1rem; font-weight: 600; } .pl-tx small { font-size: 0.8235rem; font-weight: 500; color: var(--t2); margin-top: 1px; }
 .pl-note { padding: 10px 14px; font-size: 0.8235rem; font-weight: 500; color: var(--t2); } .pl-note.by { padding: 6px 14px 8px; font-size: 0.6471rem; color: var(--t3); } .pl-near { justify-content: center; color: var(--blue); font-size: 0.9412rem; font-weight: 600; min-height: 46px; }
 #f-loc { scroll-margin-top: 14px; }
+.loc-a { color: inherit; text-decoration: none; }

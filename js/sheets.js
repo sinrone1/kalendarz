@@ -1,16 +1,16 @@
-import { grouped } from './accounts.js?v=20261222193644';
-import { eventToTask } from './convert.js?v=20261222193644';
-import { tasksEnabled } from './tasks.js?v=20261222193644';
+import { grouped } from './accounts.js?v=20261222201407';
+import { eventToTask } from './convert.js?v=20261222201407';
+import { tasksEnabled } from './tasks.js?v=20261222201407';
 // Arkusze: szczegóły wydarzenia, edytor, szybkie dodawanie (język naturalny + dyktowanie), wybór zakresu serii.
-import * as D from './dates.js?v=20261222193644';
-import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261222193644';
-import { placeSuggest } from './places.js?v=20261222193644';
-import { ruleToState, composeRule, repeatRows } from './repeat.js?v=20261222193644';
-import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261222193644';
-import { parseQuick } from './parser.js?v=20261222193644';
-import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker } from './ui.js?v=20261222193644';
-import { placePhotoUrl, mapSnapshotUrl, shrinkImage, uploadImage, eventImageUrl, imageUrlNow } from './api.js?v=20261222193644';
-import { timeBtn } from './timepick.js?v=20261222193644';
+import * as D from './dates.js?v=20261222201407';
+import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261222201407';
+import { placeSuggest, mapLink } from './places.js?v=20261222201407';
+import { ruleToState, composeRule, repeatRows } from './repeat.js?v=20261222201407';
+import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261222201407';
+import { parseQuick } from './parser.js?v=20261222201407';
+import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker } from './ui.js?v=20261222201407';
+import { placePhotoUrl, mapSnapshotUrl, shrinkImage, uploadImage, eventImageUrl, imageUrlNow } from './api.js?v=20261222201407';
+import { timeBtn } from './timepick.js?v=20261222201407';
 
 export const remText = (m) => m === 0 ? 'At time of event' : m < 60 ? `${m} min before` : m < 1440 ? `${m / 60} h before` : m % 10080 === 0 ? `${m / 10080} ${m / 10080 === 1 ? 'week' : 'weeks'} before` : `${m / 1440} ${m / 1440 === 1 ? 'day' : 'days'} before`;
 export const REM_OPTIONS = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
@@ -53,13 +53,13 @@ export function openDetails(ctx, ev) {
   const recRow = h('div', { class: 'row-i' }, h('span', { class: 'ic', html: ICON.repeat }), h('div', { class: 'txt' }, 'Recurring'));
   const rem = effectiveReminders(ev);
   const photo = h('div', { class: 'dt-photo', hidden: true });
-  const mapBox = h('a', { class: 'dt-map', hidden: true, target: '_blank', rel: 'noopener', href: ev.location ? `https://maps.apple.com/?q=${encodeURIComponent(ev.location)}` : '#' });
+  const mapBox = h('a', { class: 'dt-map', hidden: true, target: '_blank', rel: 'noopener', href: ev.location ? mapLink(ev.location) : '#' });
   const body = h('div', { class: 'details' },
     photo,
     h('div', { class: 'dt-title' }, h('i', { class: 'dot', style: { background: c } }), h('h2', {}, ev.title || '(No title)')),
     h('div', { class: 'dt-when' }, h('div', {}, l1), h('div', { class: 'sub' }, l2)),
     ev.recurringId ? recRow : null,
-    ev.location ? h('div', { class: 'row-i' }, h('span', { class: 'ic', html: ICON.pin }), h('div', { class: 'txt' }, ev.location), h('a', { class: 'pill-btn', href: `https://maps.apple.com/?q=${encodeURIComponent(ev.location)}`, target: '_blank', rel: 'noopener' }, 'Maps')) : null,
+    ev.location ? h('div', { class: 'row-i' }, h('span', { class: 'ic', html: ICON.pin }), h('a', { class: 'txt loc-a', href: mapLink(ev.location), target: '_blank', rel: 'noopener' }, ev.location), h('a', { class: 'pill-btn', href: mapLink(ev.location), target: '_blank', rel: 'noopener' }, 'Maps')) : null,
     mapBox,
     ev.meet ? h('div', { class: 'row-i' }, h('span', { class: 'ic', html: ICON.video }), h('div', { class: 'txt' }, 'Online meeting'), h('a', { class: 'pill-btn', href: ev.meet, target: '_blank', rel: 'noopener' }, 'Join')) : null,
     !ev.allDay && ev.travel ? h('div', { class: 'row-i' }, h('span', { class: 'ic', html: ICON.car }), h('div', { class: 'txt' }, `Leave at ${D.fmtTime(((D.minOf(ev.s) - ev.travel) % 1440 + 1440) % 1440)} · ${ev.travel < 60 ? ev.travel + ' min' : Math.floor(ev.travel / 60) + ' h' + (ev.travel % 60 ? ' ' + (ev.travel % 60) + ' min' : '')} travel`)) : null,

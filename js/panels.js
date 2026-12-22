@@ -1,13 +1,14 @@
-import { accounts, canAdd, nsOf, needsSignIn, grouped, addAccount, signInAccount, removeAccount } from './accounts.js?v=20261222193644';
-import { sound, setSoundOn } from './sound.js?v=20261222193644';
+import { accounts, canAdd, nsOf, needsSignIn, grouped, addAccount, signInAccount, removeAccount } from './accounts.js?v=20261222201407';
+import { sound, setSoundOn } from './sound.js?v=20261222201407';
 // Panele: wyszukiwarka, kalendarze, ustawienia.
-import * as D from './dates.js?v=20261222193644';
-import { S, subscribe, calById, calSets, activeSet, createSet, applySet, renameSet, deleteSet, dropAccount, createCalendar, editCalendar, removeCalendar, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261222193644';
-import { h, sheet, actionSheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent, TEXT_SIZES, applyTextScale, FONTS, applyFont } from './ui.js?v=20261222193644';
-import { support, requestPermission } from './notify.js?v=20261222193644';
-import * as db from './db.js?v=20261222193644';
-import { searchTasks, syncEverything, tasksEnabled, T, listById, setListInCalendar, listColor, activeLists, dropAccountTasks } from './tasks.js?v=20261222193644';
-import { dueLabel, openListSheet } from './tasksheets.js?v=20261222193644';
+import * as D from './dates.js?v=20261222201407';
+import { S, subscribe, calById, calSets, activeSet, createSet, applySet, renameSet, deleteSet, dropAccount, createCalendar, editCalendar, removeCalendar, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261222201407';
+import { MAP_APPS } from './places.js?v=20261222201407';
+import { h, sheet, actionSheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent, TEXT_SIZES, applyTextScale, FONTS, applyFont } from './ui.js?v=20261222201407';
+import { support, requestPermission } from './notify.js?v=20261222201407';
+import * as db from './db.js?v=20261222201407';
+import { searchTasks, syncEverything, tasksEnabled, T, listById, setListInCalendar, listColor, activeLists, dropAccountTasks } from './tasks.js?v=20261222201407';
+import { dueLabel, openListSheet } from './tasksheets.js?v=20261222201407';
 
 // ---- wyszukiwarka ---------------------------------------------------------------------------------------
 export function openSearch(ctx) {
@@ -252,6 +253,7 @@ export function openSettings(ctx) {
         return h('div', { class: 'row col font-row' }, h('div', { class: 'ts-head' }, h('span', {}, 'Font')), box);
       })(),
       h('div', { class: 'row' }, h('label', { for: 'set-sounds' }, 'Sounds'), h('label', { class: 'switch' }, h('input', { type: 'checkbox', id: 'set-sounds', checked: S.settings.sounds !== false, onchange: async (e) => { S.settings.sounds = e.target.checked; setSoundOn(e.target.checked); if (e.target.checked) sound('add'); await saveSettings(); } }), h('i'))),
+      h('div', { class: 'row' }, h('label', { for: 'set-maps' }, 'Open addresses in'), sel('set-maps', MAP_APPS, S.settings.mapApp || 'apple', async (v) => { S.settings.mapApp = v; await saveSettings(); })),
       h('div', { class: 'row' }, h('label', { for: 'set-daystart' }, 'Day starts'), sel('set-daystart', [[0,'00:00'],[1,'01:00'],[2,'02:00'],[3,'03:00'],[4,'04:00'],[5,'05:00'],[6,'06:00'],[7,'07:00'],[8,'08:00'],[9,'09:00'],[10,'10:00'],[11,'11:00'],[12,'12:00']], S.settings.dayStart ?? 0, async (v) => { S.settings.dayStart = +v; await saveSettings(); ctx.rebuild(); })),
       h('div', { class: 'row' }, h('label', { for: 'set-dayend' }, 'Day ends'), sel('set-dayend', [[13,'13:00'],[14,'14:00'],[15,'15:00'],[16,'16:00'],[17,'17:00'],[18,'18:00'],[19,'19:00'],[20,'20:00'],[21,'21:00'],[22,'22:00'],[23,'23:00'],[24,'00:00']], S.settings.dayEnd ?? 24, async (v) => { S.settings.dayEnd = +v; await saveSettings(); ctx.rebuild(); })),
       h('div', { class: 'row' }, h('label', { for: 'set-density' }, 'Hour height'), sel('set-density', [[64, 'Compact'], [80, 'Medium'], [96, 'Standard'], [120, 'Large']], S.settings.hourH, async (v) => { S.settings.hourH = +v; await saveSettings(); ctx.rebuild(); }))),
