@@ -54,6 +54,14 @@ function clank(at = 0, vol = 0.5, f = 520, dur = 0.32) {
   [[1, 1], [2.32, 0.6], [3.87, 0.42], [5.41, 0.25]].forEach(([k, v]) => { const o = a.createOscillator(), g = a.createGain(); o.type = 'triangle'; o.frequency.value = f * k; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol * v * 0.5, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + dur / Math.sqrt(k)); o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02); });
   tap(120, { at, vol: vol * 1.5, dur: 0.09, click: 0.5, bright: 3200 });
 }
+// Cyber: krótkie prostokątne bipy jak z interfejsu gry
+function blip(f, { at = 0, vol = 0.16, dur = 0.05, to = f } = {}) {
+  const a = ctx, t = a.currentTime + 0.005 + at, o = a.createOscillator(), g = a.createGain(), fl = a.createBiquadFilter();
+  o.type = 'square'; o.frequency.setValueAtTime(f, t); if (to !== f) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  fl.type = 'lowpass'; fl.frequency.value = 4200; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.003); g.gain.setValueAtTime(vol, t + dur * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(fl); fl.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.01);
+}
+const CYBER = { done: () => [523, 784, 1047, 1568].forEach((f, i) => blip(f, { at: i * 0.055, dur: i === 3 ? 0.13 : 0.05 })), drop: () => { dropAt = Date.now(); blip(620, { vol: 0.12, dur: 0.07, to: 210 }); }, lift: () => blip(300, { vol: 0.1, dur: 0.06, to: 720 }), delete: () => blip(420, { vol: 0.15, dur: 0.16, to: 70 }) };
 const IRON = { done: () => { clank(0, 0.5, 470); clank(0.11, 0.55, 610, 0.42); }, drop: () => { dropAt = Date.now(); clank(0, 0.28, 330, 0.18); } }; // własne dźwięki szablonu
 let dropAt = 0; // po odłożeniu klocka komunikat „Task moved” nie dokłada drugiego dźwięku
 const view = (f) => () => tap(f, { vol: 0.6, dur: 0.035, click: 0.3 });
@@ -79,7 +87,7 @@ const SOUNDS = {
   // widoki: to samo tapnięcie, minimalnie wyższe im dalej w prawo na pasku
   view_day: view(400), view_days3: view(440), view_week: view(480), view_month: view(525), view_year: view(550), view_agenda: view(575), view_tasks: view(630),
 };
-export function sound(name) { if (!on || !SOUNDS[name]) return; try { if (ac()) (document.documentElement.dataset.tpl === 'iron' && IRON[name] || SOUNDS[name])(); } catch { /* brak dźwięku to nie błąd */ } }
+export function sound(name) { if (!on || !SOUNDS[name]) return; try { if (ac()) ({ iron: IRON, cyber: CYBER }[document.documentElement.dataset.tpl]?.[name] || SOUNDS[name])(); } catch { /* brak dźwięku to nie błąd */ } }
 
 // dobór dźwięku do komunikatu (toast), żeby nie wpinać się w każde miejsce osobno
 export function soundForToast(msg, kind) {
