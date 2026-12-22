@@ -792,3 +792,7 @@ a.lnk, .notes a, .notes-view a { color: var(--blue); text-decoration: underline;
 /* jak w aplikacji: tekst interfejsu się nie zaznacza, tylko pola do pisania */
 html, body, body * { -webkit-user-select: none; user-select: none; }
 input, textarea, select, [contenteditable="true"] { -webkit-user-select: text !important; user-select: text !important; -webkit-touch-callout: default; }
+.conv-hint { color: var(--t2); font-size: 0.8235rem; font-weight: 500; line-height: 1.35; text-align: center; padding: 0 12px; }
+.dt-actions { flex-wrap: wrap; } .dt-actions .btn.full { flex: 1 0 100%; order: 3; }
+.conv-hint { margin: -4px 0 12px; }
+.editor .row .inl select { max-width: 100%; }

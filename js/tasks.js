@@ -1,12 +1,12 @@
 // Zadania: Google Tasks (listy = projekty, podzadania, termin jako sama data) + pola, których Google nie ma
 // (priorytet, godzina, tagi, powtarzanie), zapisywane w stopce notatki zadania: "[kal: p3 t17:30 #dom r:FREQ=WEEKLY]".
 // Zmiany działają offline: są zapisywane lokalnie od razu i wysyłane w kolejności, gdy wróci łączność.
-import * as D from './dates.js?v=20261222105652';
-import { api, ApiError } from './api.js?v=20261222105652';
-import * as db from './db.js?v=20261222105652';
-import { S, emit, bus, uid, syncAll, saveSettings } from './store.js?v=20261222105652';
-import { parseQuick } from './parser.js?v=20261222105652';
-import { parseRule, expandDays } from './rrule.js?v=20261222105652';
+import * as D from './dates.js?v=20261222111510';
+import { api, ApiError } from './api.js?v=20261222111510';
+import * as db from './db.js?v=20261222111510';
+import { S, emit, bus, uid, syncAll, saveSettings } from './store.js?v=20261222111510';
+import { parseQuick } from './parser.js?v=20261222111510';
+import { parseRule, expandDays } from './rrule.js?v=20261222111510';
 
 export const T = { lists: [], tasks: [], queue: [], status: 'idle', syncing: false, lastSync: 0, loaded: false, message: '' };
 export const SEP = '\u0001';

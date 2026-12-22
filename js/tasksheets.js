@@ -1,14 +1,15 @@
-import { sound } from './sound.js?v=20261222105652';
+import { taskToEvent } from './convert.js?v=20261222111510';
+import { sound } from './sound.js?v=20261222111510';
 // Arkusze zadań: edytor zadania (z podzadaniami), szybkie dodawanie, edycja projektu.
-import * as D from './dates.js?v=20261222105652';
-import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti, onHold, wasHeld } from './ui.js?v=20261222105652';
-import { timeBtn } from './timepick.js?v=20261222105652';
-import { S, saveSettings } from './store.js?v=20261222105652';
-import { describeRule } from './rrule.js?v=20261222105652';
+import * as D from './dates.js?v=20261222111510';
+import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti, onHold, wasHeld } from './ui.js?v=20261222111510';
+import { timeBtn } from './timepick.js?v=20261222111510';
+import { S, saveSettings } from './store.js?v=20261222111510';
+import { describeRule } from './rrule.js?v=20261222111510';
 import {
   T, listById, taskById, childrenOf, topLevel, createTask, updateTask, deleteTask, toggleDone, changeList, setParent, createList, renameList, deleteList,
   setListInCalendar, setListColor, PALETTE, cleanTag, parseTaskText, listColor, UNDO_MS, openCount, isArchived, activeLists,
-} from './tasks.js?v=20261222105652';
+} from './tasks.js?v=20261222111510';
 
 export function swatches(current, onPick, { allowDefault = true, idp = 'sw' } = {}) {
   const box = h('div', { class: 'swatches', id: idp });
@@ -43,7 +44,7 @@ export function askClose(title, { withDone = true } = {}) {
 }
 
 // ---- edytor zadania --------------------------------------------------------------------------------------------------------
-export function openTaskEditor(ctx, { task = null, listId = null, parentId = null, preset = null } = {}) {
+export function openTaskEditor(ctx, { task = null, listId = null, parentId = null, preset = null, heading = null, hint = null, onAdded = null } = {}) {
   if (!T.lists.length) { toast('No projects. Sync tasks or add a project.', { kind: 'error' }); return null; }
   const isNew = !task;
   const sel = S.settings.tasksList;
@@ -132,12 +133,14 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
   }
 
   const body = h('div', { class: 'editor task-editor' },
+    hint ? h('div', { class: 'conv-hint' }, hint) : null,
     h('div', { class: 'card' }, h('div', { class: 'row tl' }, check, emo.el, title)),
     h('div', { class: 'card' }, notes),
     projCard, dueCard,
     h('div', { class: 'card' }, h('div', { class: 'row col-row' }, h('label', {}, 'Priority'), prio), h('div', { class: 'row' }, h('label', { for: 'tf-tags' }, 'Tags'), tags), h('div', { class: 'row col-row' }, h('label', {}, 'Color'), colorPick)),
     gradientPicker(dr.color && dr.grad ? `${dr.color.slice(1)}-${dr.grad}` : null, (g) => { if (g) { const [a, b, d] = g.split('-'); dr.color = '#' + a; dr.grad = `${b}-${d}`; } else dr.grad = null; }, 'tf-grad'),
     subCard, err,
+    !isNew ? h('button', { class: 'btn wide', id: 'tf-toevent', onclick: () => { s.close('next'); setTimeout(() => taskToEvent(ctx, task, { ...dr, title: withEmoji(emo.get(), dr.title.trim()), tags: parseTags(tags.value) }), 240); } }, h('span', { html: ICON.cals }), 'Convert to event') : null,
     !isNew && !dr.skip ? h('button', { class: 'btn wide', id: 'tf-skip', onclick: () => dontDo(false) }, h('span', { html: ICON.close }), "Don't do") : null,
     !isNew ? h('button', { class: 'btn danger wide', id: 'tf-del', onclick: () => { const undo = deleteTask(task); s.close(); toast('Task deleted', { action: { label: 'Undo', fn: () => undo() }, ms: UNDO_MS }); } }, h('span', { html: ICON.trash }), 'Delete task') : null);
 
@@ -147,8 +150,9 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
     if (!t) { err.textContent = 'Enter a task title.'; title.focus(); return; }
     const tg = parseTags(tags.value);
     const time = dr.due != null ? dr.time : null, end = time != null ? dr.end : null, rep = dr.due != null ? dr.rep : null;
+    let made = null;
     try {
-      if (isNew) createTask({ listId: dr.listId, title: t, notes: dr.notes, due: dr.due, time, end, color: dr.color, grad: dr.grad, p: dr.p, tags: tg, rep, parent: dr.parentId, done: dr.done });
+      if (isNew) made = createTask({ listId: dr.listId, title: t, notes: dr.notes, due: dr.due, time, end, color: dr.color, grad: dr.grad, p: dr.p, tags: tg, rep, parent: dr.parentId, done: dr.done });
       else {
         updateTask(task, { title: t, notes: dr.notes, due: dr.due, time, end, color: dr.color, grad: dr.grad, p: dr.p, tags: tg, rep, done: dr.done, skip: !!dr.skip });
         if (dr.listId !== task.listId) { if (!task.parent) { const nt = changeList(task, dr.listId); if (S.settings.tasksList === task.listId) void nt; } }
@@ -156,11 +160,12 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
       }
     } catch (e) { err.textContent = e.message; return; }
     s.close();
+    if (made && onAdded) { onAdded(made); return; }
     toast(typeof msg === 'string' ? msg : isNew ? `Task added: ${t}` : 'Task saved');
   }
-  const s = sheet({ whoosh: true, title: isNew ? 'New task' : 'Task', body, tall: true, modal: true, cls: 'editor-sheet', left: { label: 'Cancel', onClick: (a) => a.close(), attrs: { id: 'tf-cancel' } }, right: { label: isNew ? 'Add' : 'Save', onClick: save, attrs: { id: 'tf-save' } } });
+  const s = sheet({ whoosh: true, title: heading || (isNew ? 'New task' : 'Task'), body, tall: true, modal: true, cls: 'editor-sheet', left: { label: 'Cancel', onClick: (a) => a.close(), attrs: { id: 'tf-cancel' } }, right: { label: isNew ? 'Add' : 'Save', onClick: save, attrs: { id: 'tf-save' } } });
   renderProj(); renderDue(); renderSubs();
-  if (isNew) setTimeout(() => title.focus(), 320);
+  if (isNew && !onAdded) setTimeout(() => title.focus(), 320);
   return s;
 }
 

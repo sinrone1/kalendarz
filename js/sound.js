@@ -63,6 +63,6 @@ export function soundForToast(msg, kind) {
   if (/^Done$/.test(m) || /^Syncing|^Re-downloading|^Session/.test(m)) return;
   if (/deleted/i.test(m)) return sound('delete');
   if (/restored/i.test(m)) return sound('undo');
-  if (/^(Added|Task added)/.test(m)) return sound('add');
+  if (/^(Added|Task added|Converted)/.test(m)) return sound('add');
   if (/saved|moved|scheduled|changed|^Next occurrence/i.test(m)) return sound('ok');
 }

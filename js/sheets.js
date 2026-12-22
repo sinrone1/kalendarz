@@ -1,11 +1,13 @@
+import { eventToTask } from './convert.js?v=20261222111510';
+import { tasksEnabled } from './tasks.js?v=20261222111510';
 // Arkusze: szczegóły wydarzenia, edytor, szybkie dodawanie (język naturalny + dyktowanie), wybór zakresu serii.
-import * as D from './dates.js?v=20261222105652';
-import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261222105652';
-import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261222105652';
-import { parseQuick } from './parser.js?v=20261222105652';
-import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker } from './ui.js?v=20261222105652';
-import { placePhotoUrl, mapSnapshotUrl, shrinkImage, uploadImage, eventImageUrl, imageUrlNow } from './api.js?v=20261222105652';
-import { timeBtn } from './timepick.js?v=20261222105652';
+import * as D from './dates.js?v=20261222111510';
+import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261222111510';
+import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261222111510';
+import { parseQuick } from './parser.js?v=20261222111510';
+import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker } from './ui.js?v=20261222111510';
+import { placePhotoUrl, mapSnapshotUrl, shrinkImage, uploadImage, eventImageUrl, imageUrlNow } from './api.js?v=20261222111510';
+import { timeBtn } from './timepick.js?v=20261222111510';
 
 export const remText = (m) => m === 0 ? 'At time of event' : m < 60 ? `${m} min before` : m < 1440 ? `${m / 60} h before` : m % 10080 === 0 ? `${m / 10080} ${m / 10080 === 1 ? 'week' : 'weeks'} before` : `${m / 1440} ${m / 1440 === 1 ? 'day' : 'days'} before`;
 export const REM_OPTIONS = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
@@ -63,6 +65,7 @@ export function openDetails(ctx, ev) {
     h('div', { class: 'row-i' }, h('i', { class: 'dot sm', style: { background: calById(ev.calId)?.backgroundColor || c } }), h('div', { class: 'txt' }, calName(cal) || ev.calId)),
     editable ? h('div', { class: 'dt-actions' },
       h('button', { class: 'btn', id: 'btn-dup', onclick: () => { s.close('next'); setTimeout(() => openEditor(ctx, { duplicateOf: ev }), 240); } }, h('span', { html: ICON.copy }), 'Duplicate'),
+      tasksEnabled() ? h('button', { class: 'btn full', id: 'btn-totask', onclick: () => eventToTask(ctx, ev, () => s.close('next')) }, h('span', { html: ICON.check }), 'Convert to task') : null,
       h('button', { class: 'btn danger', id: 'btn-del', onclick: async () => { if (await deleteFlow(ev, ctx)) s.close(); } }, h('span', { html: ICON.trash }), 'Delete')) : h('div', { class: 'ro-note' }, 'Read-only calendar'));
   const s = sheet({ whoosh: true,
     title: 'Details', body, tall: false,
@@ -127,7 +130,7 @@ export function composeRule(rs, startDay, allDay) {
 // ---- edytor ---------------------------------------------------------------------------------------------------------
 const sw = (checked, onChange, id) => h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked, id, onchange: (e) => onChange(e.target.checked) }), h('i'));
 
-export function openEditor(ctx, { ev = null, draft = null, duplicateOf = null } = {}) {
+export function openEditor(ctx, { ev = null, draft = null, duplicateOf = null, heading = null, hint = null, onAdded = null } = {}) {
   let dr, isNew = !ev;
   if (draft) dr = { ...draft, reminders: { ...draft.reminders, list: [...draft.reminders.list] } };
   else if (duplicateOf) { dr = draftFromEvent(duplicateOf); dr.id = null; dr.rrule = null; }
@@ -280,6 +283,7 @@ export function openEditor(ctx, { ev = null, draft = null, duplicateOf = null } 
   const notes = notesField({ id: 'f-notes', placeholder: 'Notes', rows: 4 }, dr.notes, (v) => { dr.notes = v; });
 
   const body = h('div', { class: 'editor' },
+    hint ? h('div', { class: 'conv-hint' }, hint) : null,
     h('div', { class: 'card' }, h('div', { class: 'row tl ev-tl' }, emo.el, title)),
     timeCard, repCard,
     h('div', { class: 'card' }, h('div', { class: 'row' }, h('label', { for: 'f-cal' }, 'Calendar'), h('div', { class: 'inl' }, dot, calSel)), h('div', { class: 'row' }, h('span', { class: 'ic', html: ICON.pin }), loc), travelRow, customRow),
@@ -305,8 +309,8 @@ export function openEditor(ctx, { ev = null, draft = null, duplicateOf = null } 
     dr.rrule = recLoading || recLocked ? null : composeRule(rs, dr.startDay, dr.allDay);
     dr.rruleChanged = recTouched || isNew;
     if (isNew) {
-      await createEvent(dr);
-      s.close(); toast(`Added: ${dr.title || '(No title)'}`);
+      const nev = await createEvent(dr);
+      s.close(); if (onAdded) onAdded(nev); else toast(`Added: ${dr.title || '(No title)'}`);
       ctx.afterSave?.(dr);
       return;
     }
@@ -316,7 +320,7 @@ export function openEditor(ctx, { ev = null, draft = null, duplicateOf = null } 
     s.close(); toast('Changes saved'); ctx.afterSave?.(dr);
   }
   const s = sheet({ whoosh: true,
-    title: isNew ? 'New event' : 'Edit', body, tall: true, modal: true, cls: 'editor-sheet',
+    title: heading || (isNew ? 'New event' : 'Edit'), body, tall: true, modal: true, cls: 'editor-sheet',
     left: { label: 'Cancel', onClick: (a) => a.close(), attrs: { id: 'btn-cancel' } },
     right: { label: isNew ? 'Add' : 'Save', onClick: save, attrs: { id: 'btn-save' } },
   });
