@@ -1,11 +1,12 @@
+import { sound } from './sound.js?v=20261222085735';
 // Arkusze: szczegóły wydarzenia, edytor, szybkie dodawanie (język naturalny + dyktowanie), wybór zakresu serii.
-import * as D from './dates.js?v=20261222085503';
-import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261222085503';
-import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261222085503';
-import { parseQuick } from './parser.js?v=20261222085503';
-import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker } from './ui.js?v=20261222085503';
-import { placePhotoUrl, mapSnapshotUrl, shrinkImage, uploadImage, eventImageUrl, imageUrlNow } from './api.js?v=20261222085503';
-import { timeBtn } from './timepick.js?v=20261222085503';
+import * as D from './dates.js?v=20261222085735';
+import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261222085735';
+import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261222085735';
+import { parseQuick } from './parser.js?v=20261222085735';
+import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker } from './ui.js?v=20261222085735';
+import { placePhotoUrl, mapSnapshotUrl, shrinkImage, uploadImage, eventImageUrl, imageUrlNow } from './api.js?v=20261222085735';
+import { timeBtn } from './timepick.js?v=20261222085735';
 
 export const remText = (m) => m === 0 ? 'At time of event' : m < 60 ? `${m} min before` : m < 1440 ? `${m / 60} h before` : m % 10080 === 0 ? `${m / 10080} ${m / 10080 === 1 ? 'week' : 'weeks'} before` : `${m / 1440} ${m / 1440 === 1 ? 'day' : 'days'} before`;
 export const REM_OPTIONS = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
@@ -64,7 +65,7 @@ export function openDetails(ctx, ev) {
     editable ? h('div', { class: 'dt-actions' },
       h('button', { class: 'btn', id: 'btn-dup', onclick: () => { s.close(); setTimeout(() => openEditor(ctx, { duplicateOf: ev }), 240); } }, h('span', { html: ICON.copy }), 'Duplicate'),
       h('button', { class: 'btn danger', id: 'btn-del', onclick: async () => { if (await deleteFlow(ev, ctx)) s.close(); } }, h('span', { html: ICON.trash }), 'Delete')) : h('div', { class: 'ro-note' }, 'Read-only calendar'));
-  const s = sheet({
+  sound('open'); const s = sheet({
     title: 'Details', body, tall: false,
     left: { label: 'Close', onClick: (a) => a.close() },
     right: editable ? { label: 'Edit', onClick: (a) => { a.close(); setTimeout(() => openEditor(ctx, { ev }), 240); }, attrs: { id: 'btn-edit' } } : null,
@@ -315,7 +316,7 @@ export function openEditor(ctx, { ev = null, draft = null, duplicateOf = null } 
     try { await updateEvent(ev, dr, scope); } catch (e) { err.textContent = e.message; return; }
     s.close(); toast('Changes saved'); ctx.afterSave?.(dr);
   }
-  const s = sheet({
+  sound('open'); const s = sheet({
     title: isNew ? 'New event' : 'Edit', body, tall: true, modal: true, cls: 'editor-sheet',
     left: { label: 'Cancel', onClick: (a) => a.close(), attrs: { id: 'btn-cancel' } },
     right: { label: isNew ? 'Add' : 'Save', onClick: save, attrs: { id: 'btn-save' } },

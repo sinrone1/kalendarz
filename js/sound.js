@@ -29,8 +29,20 @@ function tap(f, { at = 0, vol = 0.8, dur = 0.045, click = 0.35, bright = 2600 } 
   b.buffer = noiseBuf; fl.type = 'bandpass'; fl.frequency.value = bright; fl.Q.value = 0.8; ng.gain.value = vol * click;
   b.connect(fl); fl.connect(ng); ng.connect(master); b.start(t);
 }
+// łusz: szum przez filtr, który szybko jedzie w górę i lekko opada; narasta i gaśnie miękko
+let windBuf = null;
+function whoosh({ dur = 0.28, vol = 1.2, from = 350, to = 2400 } = {}) {
+  const a = ctx, t = a.currentTime + 0.005;
+  if (!windBuf) { windBuf = a.createBuffer(1, Math.ceil(a.sampleRate * 0.4), a.sampleRate); const d = windBuf.getChannelData(0); for (let n = 0; n < d.length; n++) d[n] = Math.random() * 2 - 1; }
+  const b = a.createBufferSource(), fl = a.createBiquadFilter(), g = a.createGain();
+  b.buffer = windBuf; fl.type = 'bandpass'; fl.Q.value = 1.1;
+  fl.frequency.setValueAtTime(from, t); fl.frequency.exponentialRampToValueAtTime(to, t + dur * 0.6); fl.frequency.exponentialRampToValueAtTime(to * 0.6, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.4); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  b.connect(fl); fl.connect(g); g.connect(master); b.start(t); b.stop(t + dur + 0.01);
+}
 const view = (f) => () => tap(f, { vol: 0.6, dur: 0.035, click: 0.3 });
 const SOUNDS = {
+  open: () => whoosh(),                                                                          // otwarcie szczegółów albo edycji
   done: () => { tap(420, { vol: 0.85 }); tap(640, { at: 0.075, vol: 0.95, dur: 0.055 }); },      // puk-puk, drugie wyżej
   add: () => tap(480, { vol: 0.9, dur: 0.05 }),                                                  // jedno pełne puknięcie
   ok: () => tap(560, { vol: 0.65, dur: 0.035 }),                                                 // lekkie tapnięcie
