@@ -826,3 +826,8 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text !i
 :root[data-theme="light"] #status.pending { color: #9a6700; }
 .ev .t.one { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ev .t.cl { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
 .ev.ghost .t.one, .ev.ghost .t.cl { display: block; white-space: normal; -webkit-line-clamp: none !important; line-clamp: none; }
+/* przenoszony klocek: tło półprzezroczyste, widać, co jest pod spodem */
+:root .see.see.see { background: none !important; }
+.gbg { position: absolute; inset: 0; border-radius: inherit; z-index: -1; opacity: .6; pointer-events: none; }
+.ev.ad-drop { opacity: .5; }
+.see:not(.has-grad):not(.task-grad) > .gbg { left: 3px; border-top-left-radius: 0; border-bottom-left-radius: 0; } .week .see:not(.has-grad):not(.task-grad) > .gbg { left: 2px; }

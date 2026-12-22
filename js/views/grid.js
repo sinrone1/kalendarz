@@ -1,9 +1,9 @@
-import { sound } from '../sound.js?v=20261222124742';
+import { sound } from '../sound.js?v=20261222125242';
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261222124742';
-import { eventImageUrl, imageUrlNow } from '../api.js?v=20261222124742';
-import { S, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261222124742';
-import { h, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261222124742';
+import * as D from '../dates.js?v=20261222125242';
+import { eventImageUrl, imageUrlNow } from '../api.js?v=20261222125242';
+import { S, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261222125242';
+import { h, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261222125242';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -303,13 +303,19 @@ export function createGrid(ctx, mode, anchor) {
   const findSeg = (node) => ({ ev: node._seg.ev, seg: node._seg, day: node._day });
   let raf = 0, lastPt = null;
 
+  // przenoszony klocek jest półprzezroczysty: samo tło na osobnej warstwie, a tekst, belka i ramka zostają w pełni czytelne
+  function seeThrough(gh, node) {
+    const cs = getComputedStyle(node), l = h('div', { class: 'gbg' });
+    for (const k of ['backgroundColor', 'backgroundImage', 'backgroundSize', 'backgroundPosition', 'backgroundRepeat']) l.style[k] = cs[k];
+    gh.prepend(l); gh.classList.add('see');
+  }
   function mkGhost(node, label) {
     const gh = node.cloneNode(true); gh.classList.add('ghost');
     // pozycja w pikselach względem całej siatki: procenty z kolumny dnia liczone od siatki rozciągały ducha na wszystkie dni
     { const nr = node.getBoundingClientRect(), cr = cols.getBoundingClientRect(); gh.style.left = `${nr.left - cr.left}px`; gh.style.width = `${nr.width}px`; }
     gh.querySelector('.grip')?.remove();
     gh.append(h('div', { class: 'drag-time' }, label || ''));
-    cols.append(gh); node.classList.add('lifted');
+    seeThrough(gh, node); cols.append(gh); node.classList.add('lifted');
     return gh;
   }
   // ramka rozsuwa się w dół, żeby na czas przenoszenia objąć cały tytuł; po odłożeniu wraca zwykły wygląd
@@ -469,7 +475,7 @@ export function createGrid(ctx, mode, anchor) {
     ad.dx = ad.start.x - r.left; ad.dy = ad.start.y - r.top;
     ad.ghost = node.cloneNode(true); ad.ghost.classList.add('chip-ghost');
     Object.assign(ad.ghost.style, { position: 'fixed', width: 'max-content', height: `${r.height}px`, margin: 0, paddingLeft: '', zIndex: 60, gridColumn: '', gridRow: '' });
-    ad.label = h('div', { class: 'drag-time' }); ad.ghost.append(ad.label);
+    ad.label = h('div', { class: 'drag-time' }); ad.ghost.append(ad.label); seeThrough(ad.ghost, node);
     document.body.append(ad.ghost);
     // ramka rozsuwa się razem z tytułem: od szerokości z belki do pełnego tekstu (najwyżej do szerokości ekranu)
     const w0 = Math.max(90, Math.min(r.width, 200)); ad.gw = Math.min(innerWidth - 32, Math.max(w0, Math.ceil(ad.ghost.getBoundingClientRect().width) + 1));
