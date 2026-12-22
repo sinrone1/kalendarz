@@ -3,12 +3,20 @@
 (function () {
   const CLIENT_ID = '1048481248831-i551rhm1v3t1sqd5s4u63n6ubi89b8ta.apps.googleusercontent.com';
   const SCOPES = 'openid email profile https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/tasks';
-  const LS = 'kal.gtoken';
+  const LS = 'kal.accounts', LS_OLD = 'kal.gtoken';
   const realFetch = window.fetch.bind(window);
 
-  const load = () => { try { return JSON.parse(localStorage.getItem(LS) || 'null'); } catch { return null; } };
-  const save = (t) => { try { t ? localStorage.setItem(LS, JSON.stringify(t)) : localStorage.removeItem(LS); } catch { /* */ } };
-  const valid = () => { const t = load(); return t && t.access_token && t.exp > Date.now() + 60000 ? t : null; };
+  // Konta: [{ email, ns, access_token, exp }]. Pierwsze jest główne i ma ns = '' (identyfikatory jak dawniej);
+  // każde następne ma ns = 'adres::' i tym przedrostkiem zaczynają się identyfikatory jego kalendarzy i list zadań w aplikacji.
+  const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
+  const accs = () => { const a = read(LS); if (Array.isArray(a)) return a; const o = read(LS_OLD); return o ? [{ ns: '', ...o }] : []; };
+  const saveAccs = (a) => { try { a.length ? localStorage.setItem(LS, JSON.stringify(a)) : localStorage.removeItem(LS); localStorage.removeItem(LS_OLD); } catch { /* */ } };
+  const patchAcc = (ns, ch) => saveAccs(accs().map((a) => (a.ns === ns ? { ...a, ...ch } : a)));
+  const ok = (a) => !!(a && a.access_token && a.exp > Date.now() + 60000);
+  const mainAcc = () => accs()[0] || null;
+  const byNs = (ns) => accs().find((a) => a.ns === ns) || null;
+  // 'adres::id' -> [konto, id]
+  const split = (id) => { const k = String(id || '').indexOf('::'); return k < 0 ? [byNs('') || mainAcc(), id] : [byNs(id.slice(0, k + 2)), id.slice(k + 2)]; };
 
   let gisReady = null;
   function loadGis() {
@@ -25,25 +33,48 @@
   loadGis().catch(() => {});
 
   // UWAGA: niżej jest lokalna funkcja `google(...)`, więc bibliotekę Google zawsze wołamy przez window.google
-  function signIn() {
+  function ask({ hint, prompt }) {
     const run = () => new Promise((res, rej) => {
-      const prev = load();
       const tc = window.google.accounts.oauth2.initTokenClient({
-        client_id: CLIENT_ID, scope: SCOPES, include_granted_scopes: true,
-        ...(prev?.email ? { login_hint: prev.email } : {}),
-        callback: (r) => {
-          if (r.error || !r.access_token) return rej(r);
-          save({ access_token: r.access_token, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000, email: prev?.email || null });
-          res();
-        },
+        client_id: CLIENT_ID, scope: SCOPES, include_granted_scopes: true, ...(hint ? { login_hint: hint } : {}),
+        callback: (r) => (r.error || !r.access_token ? rej(r) : res({ access_token: r.access_token, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000 })),
         error_callback: (e) => rej(e),
       });
-      tc.requestAccessToken({ prompt: prev ? '' : 'consent' });
+      tc.requestAccessToken({ prompt });
     });
     // gdy biblioteka jest już załadowana, otwieramy okno od razu w obsłudze tapnięcia (inaczej Safari blokuje wyskakujące okno)
     if (window.google?.accounts?.oauth2) return run();
     return loadGis().then(run);
   }
+  const whoIs = async (tok) => { const r = await realFetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: 'Bearer ' + tok }, cache: 'no-store' }); if (!r.ok) throw new Error('userinfo'); return (await r.json()).email; };
+  async function signIn() { // konto główne
+    const m = mainAcc();
+    const t = await ask({ hint: m?.email, prompt: m ? '' : 'consent' });
+    if (m) patchAcc(m.ns, t); else saveAccs([{ ns: '', email: null, ...t }]);
+  }
+  // dodatkowe konta (Settings → Accounts)
+  window.KalAccounts = {
+    list: () => accs().map((a, i) => ({ email: a.email || '', ns: a.ns, main: i === 0, ok: ok(a) })),
+    async add() {
+      const t = await ask({ prompt: 'select_account' });
+      const email = await whoIs(t.access_token);
+      const a = accs(), old = a.find((x) => x.email === email);
+      if (old) patchAcc(old.ns, t); else saveAccs([...a, { email, ns: email + '::', ...t }]);
+      return { email, existed: !!old };
+    },
+    async signIn(email) {
+      const t = await ask({ hint: email, prompt: '' });
+      const got = await whoIs(t.access_token);
+      const a = accs().find((x) => x.email === got);
+      if (a) patchAcc(a.ns, t);
+      if (got !== email) throw new Error(`You signed in as ${got}. Choose ${email}.`);
+    },
+    remove(email) {
+      const a = accs(), x = a.find((y) => y.email === email); if (!x || a[0] === x) return;
+      if (x.access_token && window.google?.accounts?.oauth2) try { window.google.accounts.oauth2.revoke(x.access_token); } catch { /* */ }
+      saveAccs(a.filter((y) => y !== x));
+    },
+  };
 
   // przycisk logowania i „Sign in again”
   document.addEventListener('click', (e) => {
@@ -57,11 +88,12 @@
   }, true);
 
   const send = (status, obj) => new Response(status === 204 ? null : JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
-  const noAuth = () => send(401, { error: 'reauth', message: 'Sign in again' });
+  // wygasłe konto główne = ekran logowania; wygasłe dodatkowe = tylko jego kalendarze czekają na ponowne logowanie
+  const noAuth = (a) => (a && a.ns !== mainAcc()?.ns ? send(401, { error: 'reauth_account', account: a.email, message: `Sign in again: ${a.email}` }) : send(401, { error: 'reauth', message: 'Sign in again' }));
 
-  async function google(method, pathQuery, body, base = 'https://www.googleapis.com/calendar/v3') {
-    const t = valid();
-    if (!t) return { status: 401, json: null };
+  async function gcall(acc, method, pathQuery, body, base = 'https://www.googleapis.com/calendar/v3') {
+    const t = byNs(acc.ns);
+    if (!ok(t)) return { status: 401, json: null };
     let r;
     try {
       r = await realFetch(base + pathQuery, {
@@ -70,14 +102,14 @@
         body: body !== undefined ? JSON.stringify(body) : undefined,
       });
     } catch { return { status: 0, json: null }; }
-    if (r.status === 401) save(null);
+    if (r.status === 401) patchAcc(acc.ns, { access_token: null });
     let json = null; try { json = await r.json(); } catch { /* 204 */ }
     return { status: r.status, json };
   }
   const T = 'https://tasks.googleapis.com/tasks/v1';
-  const gerr = (r) => {
+  const gerrFor = (acc) => (r) => {
     if (r.status === 0) return send(503, { error: 'offline', message: 'No connection' });
-    if (r.status === 401) return noAuth();
+    if (r.status === 401) return noAuth(acc);
     return send(r.status >= 400 && r.status < 600 ? r.status : 502, { error: 'google', status: r.status, message: r.json?.error?.message || 'Google error', reason: r.json?.error?.errors?.[0]?.reason || r.json?.error?.details?.[0]?.reason });
   };
 
@@ -86,23 +118,40 @@
     const q = url.searchParams;
     const p = url.pathname.slice(url.pathname.indexOf('/api/') >= 0 ? url.pathname.indexOf('/api/') : url.pathname.indexOf('/auth/'));
     const body = init?.body ? JSON.parse(init.body) : {};
-    if (p === '/api/config') return send(200, { configured: true, loggedIn: !!valid(), placePhotos: false, mapSnapshots: false });
-    if (p === '/auth/logout') { const t = load(); if (t && window.google?.accounts?.oauth2) try { window.google.accounts.oauth2.revoke(t.access_token); } catch { /* */ } save(null); return send(200, { ok: true }); }
+    const main = mainAcc();
+    if (p === '/api/config') return send(200, { configured: true, loggedIn: ok(main), placePhotos: false, mapSnapshots: false });
+    if (p === '/auth/logout') { for (const a of accs()) if (a.access_token && window.google?.accounts?.oauth2) try { window.google.accounts.oauth2.revoke(a.access_token); } catch { /* */ } saveAccs([]); return send(200, { ok: true }); }
     if (p === '/api/place-photo' || p === '/api/map-snapshot') return send(404, {});
-    if (!valid()) return noAuth();
-    const cal = encodeURIComponent(q.get('calendarId') || 'primary');
-    const evId = q.get('id') ? encodeURIComponent(q.get('id')) : null;
+    if (!ok(main)) return noAuth();
+    // listy ze wszystkich kont; konto, do którego nie da się teraz dostać, trafia do `stale` i aplikacja zostawia jego dane bez zmian
+    const everywhere = async (fn) => {
+      const all = accs(), items = [], stale = []; let fail = null;
+      const rs = await Promise.all(all.map((a) => (ok(a) ? fn(a) : { status: 401 })));
+      rs.forEach((r, i) => { const a = all[i]; if (r.status === 200) for (const x of r.json?.items || []) items.push({ ...x, id: a.ns + x.id, account: a.email || '', accIdx: i }); else if (i === 0) fail = r; else stale.push(a.ns); });
+      return { items, stale, fail };
+    };
     if (p === '/api/me') {
-      const r = await google('GET', '', undefined, 'https://openidconnect.googleapis.com/v1/userinfo');
-      if (r.status !== 200) return gerr(r);
-      const t = load(); if (t) { t.email = r.json.email; save(t); }
+      const r = await gcall(main, 'GET', '', undefined, 'https://openidconnect.googleapis.com/v1/userinfo');
+      if (r.status !== 200) return gerrFor(main)(r);
+      patchAcc(main.ns, { email: r.json.email });
       return send(200, { email: r.json.email, name: r.json.name || r.json.email, picture: r.json.picture || '' });
     }
     if (p === '/api/calendars') {
-      const r = await google('GET', '/users/me/calendarList?maxResults=250'); if (r.status !== 200) return gerr(r);
-      const c = await google('GET', '/colors');
-      return send(200, { items: r.json.items || [], colors: c.json || {} });
+      const [e, c] = await Promise.all([everywhere((a) => gcall(a, 'GET', '/users/me/calendarList?maxResults=250')), gcall(main, 'GET', '/colors')]);
+      return e.fail ? gerrFor(main)(e.fail) : send(200, { items: e.items, stale: e.stale, colors: c.json || {} });
     }
+    if (p === '/api/tasklists' && method === 'GET') {
+      const e = await everywhere((a) => gcall(a, 'GET', '/users/@me/lists?maxResults=100', undefined, T));
+      return e.fail ? gerrFor(main)(e.fail) : send(200, { items: e.items, stale: e.stale });
+    }
+    // reszta zapytań dotyczy jednego konta: tego, do którego należy kalendarz albo lista
+    const isTask = /^\/api\/task/.test(p);
+    const [acc, rawId] = p === '/api/tasklists' && method === 'POST' ? [byNs(q.get('account') || '') || main, null] : split(isTask ? q.get('list') : q.get('calendarId'));
+    if (!acc) return send(404, { error: 'google', message: 'This account was removed' });
+    const google = (...a) => gcall(acc, ...a), gerr = gerrFor(acc);
+    if (!ok(acc)) return noAuth(acc);
+    const cal = encodeURIComponent((!isTask && rawId) || 'primary');
+    const evId = q.get('id') ? encodeURIComponent(q.get('id')) : null;
     if (p === '/api/events' && method === 'GET') {
       const base = new URLSearchParams({ singleEvents: 'true', maxResults: '2500' });
       const sync = q.get('syncToken');
@@ -125,15 +174,28 @@
       else if (method === 'DELETE') { r = await google('DELETE', `/calendars/${cal}/events/${evId}?sendUpdates=none`); return r.status === 204 || r.status === 200 || r.status === 410 ? send(200, { ok: true }) : gerr(r); }
       return r && r.status === 200 ? send(200, r.json) : gerr(r || { status: 405 });
     }
-    if (p === '/api/move' && method === 'POST') { const r = await google('POST', `/calendars/${cal}/events/${evId}/move?destination=${encodeURIComponent(q.get('destination') || '')}&sendUpdates=none`); return r.status === 200 ? send(200, r.json) : gerr(r); }
+    if (p === '/api/move' && method === 'POST') {
+      const [dAcc, dRaw] = split(q.get('destination'));
+      if (!dAcc) return send(404, { error: 'google', message: 'This account was removed' });
+      if (dAcc.ns === acc.ns) { const r = await google('POST', `/calendars/${cal}/events/${evId}/move?destination=${encodeURIComponent(dRaw || '')}&sendUpdates=none`); return r.status === 200 ? send(200, r.json) : gerr(r); }
+      // między kontami Google nie przenosi: kopiujemy, a dopiero po udanej kopii usuwamy oryginał
+      if (!ok(dAcc)) return noAuth(dAcc);
+      const src = await google('GET', `/calendars/${cal}/events/${evId}`); if (src.status !== 200) return gerr(src);
+      const b = {}; for (const k of ['id', 'summary', 'description', 'location', 'start', 'end', 'recurrence', 'colorId', 'reminders', 'extendedProperties', 'transparency', 'visibility', 'attendees']) if (src.json[k] !== undefined) b[k] = src.json[k];
+      const to = `/calendars/${encodeURIComponent(dRaw || 'primary')}/events?sendUpdates=none`;
+      let r = await gcall(dAcc, 'POST', to, b);
+      if (r.status === 400 || r.status === 409) { delete b.id; r = await gcall(dAcc, 'POST', to, b); } // identyfikator zajęty albo nie do użycia w nowym kalendarzu
+      if (r.status !== 200) return gerrFor(dAcc)(r);
+      await google('DELETE', `/calendars/${cal}/events/${evId}?sendUpdates=none`);
+      return send(200, r.json);
+    }
     if (p === '/api/tasklists') {
-      const lid = encodeURIComponent(q.get('list') || '');
-      if (method === 'GET') { const r = await google('GET', '/users/@me/lists?maxResults=100', undefined, T); return r.status === 200 ? send(200, { items: r.json?.items || [] }) : gerr(r); }
-      if (method === 'POST') { const r = await google('POST', '/users/@me/lists', body, T); return r.status === 200 ? send(200, r.json) : gerr(r); }
-      if (method === 'PATCH') { const r = await google('PATCH', `/users/@me/lists/${lid}`, body, T); return r.status === 200 ? send(200, r.json) : gerr(r); }
+      const lid = encodeURIComponent(rawId || '');
+      if (method === 'POST') { const r = await google('POST', '/users/@me/lists', body, T); return r.status === 200 ? send(200, { ...r.json, id: acc.ns + r.json.id, account: acc.email || '' }) : gerr(r); }
+      if (method === 'PATCH') { const r = await google('PATCH', `/users/@me/lists/${lid}`, body, T); return r.status === 200 ? send(200, { ...r.json, id: acc.ns + r.json.id }) : gerr(r); }
       if (method === 'DELETE') { const r = await google('DELETE', `/users/@me/lists/${lid}`, undefined, T); return r.status < 300 ? send(200, { ok: true }) : gerr(r); }
     }
-    const tl = encodeURIComponent(q.get('list') || '@default'), tid = q.get('id') ? encodeURIComponent(q.get('id')) : null;
+    const tl = encodeURIComponent(rawId || '@default'), tid = q.get('id') ? encodeURIComponent(q.get('id')) : null;
     const pos = () => { const x = new URLSearchParams(); if (q.get('parent')) x.set('parent', q.get('parent')); if (q.get('previous')) x.set('previous', q.get('previous')); return [...x].length ? '?' + x : ''; };
     if (p === '/api/tasks' && method === 'GET') {
       const items = []; let pageToken = '', pages = 0;

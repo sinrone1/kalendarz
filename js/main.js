@@ -1,19 +1,20 @@
-import { sound, setSoundOn } from './sound.js?v=20261222111510';
+import { expired } from './accounts.js?v=20261222115951';
+import { sound, setSoundOn } from './sound.js?v=20261222115951';
 // Start aplikacji, nawigacja (widoki, daty, gesty przesunięcia), synchronizacja w tle.
-import * as D from './dates.js?v=20261222111510';
-import { api } from './api.js?v=20261222111510';
-import { S, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, flush, ensureRange } from './store.js?v=20261222111510';
-import { h, $, $$, ICON, bindPointer, lock, toast, rgba, applyTheme, applyAccent, applyTextScale } from './ui.js?v=20261222111510';
-import { createGrid } from './views/grid.js?v=20261222111510';
-import { createMonth } from './views/month.js?v=20261222111510';
-import { createAgenda } from './views/agenda.js?v=20261222111510';
-import { createTasksView } from './views/tasks.js?v=20261222111510';
-import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261222111510';
-import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261222111510';
-import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261222111510';
-import { openSearch, openCalendars, openSettings } from './panels.js?v=20261222111510';
-import { initNotify, bodyText } from './notify.js?v=20261222111510';
-import { newDraft } from './store.js?v=20261222111510';
+import * as D from './dates.js?v=20261222115951';
+import { api } from './api.js?v=20261222115951';
+import { S, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, calSets, activeSet, flush, ensureRange } from './store.js?v=20261222115951';
+import { h, $, $$, ICON, bindPointer, lock, toast, rgba, applyTheme, applyAccent, applyTextScale } from './ui.js?v=20261222115951';
+import { createGrid } from './views/grid.js?v=20261222115951';
+import { createMonth } from './views/month.js?v=20261222115951';
+import { createAgenda } from './views/agenda.js?v=20261222115951';
+import { createTasksView } from './views/tasks.js?v=20261222115951';
+import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261222115951';
+import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261222115951';
+import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261222115951';
+import { openSearch, openCalendars, openSettings, connectAccount } from './panels.js?v=20261222115951';
+import { initNotify, bodyText } from './notify.js?v=20261222115951';
+import { newDraft } from './store.js?v=20261222115951';
 
 const host = $('#view'), strip = $('#strip'), titleText = $('#titleText'), subtitle = $('#subtitle'), statusChip = $('#status');
 const st = { view: 'day', cursor: D.today(), inst: null, busy: false };
@@ -135,6 +136,7 @@ function updateChrome() {
   else { const yr = document.createElement('span'); yr.className = 'yr'; yr.textContent = ` ${y}`; titleText.replaceChildren(D.MONTHS[mo - 1], yr); }
   titleText.dataset.full = `${D.MONTHS[mo - 1]} ${y}`;
   subtitle.textContent = st.view === 'tasks' ? (T.lists.length ? `${T.tasks.filter((t) => !t.done).length} to do` : '') : st.view === 'days3' ? (() => { const a = D.ymd(st.cursor), b = D.ymd(st.cursor + 2); return a.mo === b.mo ? `${a.d}–${b.d} ${D.MONTHS_GEN[b.mo - 1]}` : `${a.d} ${D.MONTHS_GEN[a.mo - 1].slice(0, 3)} – ${b.d} ${D.MONTHS_GEN[b.mo - 1].slice(0, 3)}`; })() : st.view === 'day' ? `${D.fmtDayLong(st.cursor)} · wk ${D.isoWeek(st.cursor)}` : st.view === 'week' ? `Week ${D.isoWeek(st.cursor)} · ${D.ymd(D.weekStart(st.cursor)).d}–${D.ymd(D.weekStart(st.cursor) + 6).d} ${D.MONTHS_GEN[D.ymd(D.weekStart(st.cursor) + 6).mo - 1].slice(0, 3)}` : '';
+  const set = activeSet(); if (set && set !== calSets()[0] && st.view !== 'tasks') subtitle.replaceChildren(h('b', { class: 'set-name' }, set.name), subtitle.textContent ? ' · ' + subtitle.textContent : '');
   for (const b of $$('#tabs button')) b.setAttribute('aria-selected', String(b.dataset.view === st.view));
   strip.hidden = st.view !== 'day';
   document.body.dataset.view = st.view;
@@ -299,6 +301,17 @@ function applyTasksSetting() {
   rebuildEvents();
   if (!on && st.view === 'tasks') setView('day'); else { st.inst?.paint(); updateChrome(); }
 }
+// zmiana zestawu: zadania są osobnym źródłem na siatce, więc przeliczamy je razem z kalendarzami
+ctx.setChanged = () => { rebuildEvents(); st.inst?.paint(); updateChrome(); };
+ctx.accountsChanged = () => { toldExpired = ''; updateChrome(); syncEverything(); };
+// dodatkowe konto wymaga ponownego logowania: jeden komunikat z przyciskiem (okno Google otworzy się tylko po tapnięciu)
+let toldExpired = '';
+function tellExpired() {
+  const ex = expired(), k = ex.map((a) => a.email).join(); if (!ex.length) { toldExpired = ''; return; }
+  if (k === toldExpired || !st.inst) return; toldExpired = k;
+  toast(`Sign in again: ${ex[0].email}`, { ms: 9000, action: { label: 'Sign in', fn: () => connectAccount(ctx, ex[0].email) } });
+}
+setInterval(() => { if (!document.hidden) tellExpired(); }, 15000);
 ctx.tasksSettingChanged = () => { applyTasksSetting(); syncEverything(); };
 async function startApp() {
   $('#login').hidden = true;
@@ -309,6 +322,7 @@ async function startApp() {
   notify = initNotify({ showBanner, openEvent: (k) => { if (String(k).startsWith('task')) { ctx.openTaskKey(k); return; } const ev = S.events.get(k); if (ev) ctx.jumpToEvent(ev); } });
   applyTasksSetting();
   syncEverything();
+  setTimeout(tellExpired, 1200);
 }
 async function boot() {
   await init();

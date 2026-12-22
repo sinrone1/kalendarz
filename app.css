@@ -796,3 +796,9 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text !i
 .dt-actions { flex-wrap: wrap; } .dt-actions .btn.full { flex: 1 0 100%; order: 3; }
 .conv-hint { margin: -4px 0 12px; }
 .editor .row .inl select { max-width: 100%; }
+/* zestawy kalendarzy i konta */
+.cals .sets { margin: -4px -16px 6px; padding: 4px 16px 10px; } .t-chip.add span { display: inline-flex; }
+.t-chip .more { font-size: 0.5882rem; letter-spacing: 1px; opacity: .85; margin-left: 1px; }
+.acct { margin-bottom: 18px; } .acct-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 34px; color: var(--t2); font-size: 0.8235rem; font-weight: 600; }
+.acct-h span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .acct-h .pill-btn { border: 0; color: var(--blue); }
+#subtitle .set-name { color: var(--blue); font-weight: 600; }

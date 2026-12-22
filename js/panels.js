@@ -1,12 +1,13 @@
-import { sound, setSoundOn } from './sound.js?v=20261222111510';
+import { accounts, canAdd, nsOf, grouped, addAccount, signInAccount, removeAccount } from './accounts.js?v=20261222115951';
+import { sound, setSoundOn } from './sound.js?v=20261222115951';
 // Panele: wyszukiwarka, kalendarze, ustawienia.
-import * as D from './dates.js?v=20261222111510';
-import { S, calById, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261222111510';
-import { h, sheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent, TEXT_SIZES, applyTextScale } from './ui.js?v=20261222111510';
-import { support, requestPermission } from './notify.js?v=20261222111510';
-import * as db from './db.js?v=20261222111510';
-import { searchTasks, syncEverything, tasksEnabled, T, listById } from './tasks.js?v=20261222111510';
-import { dueLabel } from './tasksheets.js?v=20261222111510';
+import * as D from './dates.js?v=20261222115951';
+import { S, subscribe, calById, calSets, activeSet, createSet, applySet, renameSet, deleteSet, dropAccount, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261222115951';
+import { h, sheet, actionSheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent, TEXT_SIZES, applyTextScale } from './ui.js?v=20261222115951';
+import { support, requestPermission } from './notify.js?v=20261222115951';
+import * as db from './db.js?v=20261222115951';
+import { searchTasks, syncEverything, tasksEnabled, T, listById, setListInCalendar, listColor, activeLists, dropAccountTasks } from './tasks.js?v=20261222115951';
+import { dueLabel } from './tasksheets.js?v=20261222115951';
 
 // ---- wyszukiwarka ---------------------------------------------------------------------------------------
 export function openSearch(ctx) {
@@ -66,22 +67,80 @@ export function openSearch(ctx) {
 }
 
 // ---- kalendarze --------------------------------------------------------------------------------------------
+export function askText({ title, label, value = '', ok = 'Save' }) {
+  return new Promise((resolve) => {
+    let v = value, done = false;
+    const fin = (x) => { if (done) return; done = true; s.close(); resolve(x); };
+    const input = h('input', { type: 'text', id: 'ask-text', value, placeholder: label, 'aria-label': label, autocomplete: 'off', autocapitalize: 'sentences', maxlength: '30', enterkeyhint: 'done', oninput: (e) => { v = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); if (v.trim()) fin(v.trim()); } } });
+    const s = sheet({ title, cls: 'compact', body: h('div', { class: 'editor' }, h('div', { class: 'card' }, h('div', { class: 'row' }, input))), left: { label: 'Cancel', onClick: () => fin(null) }, right: { label: ok, onClick: () => { if (v.trim()) fin(v.trim()); }, attrs: { id: 'ask-ok' } }, onClose: () => { if (!done) { done = true; resolve(null); } } });
+    setTimeout(() => input.focus(), 320);
+  });
+}
+
+// ---- konta Google ------------------------------------------------------------------------------------------
+export async function connectAccount(ctx, email = null) {
+  try {
+    const r = email ? await signInAccount(email) : await addAccount();
+    toast(email ? `Signed in: ${email}` : r.existed ? `${r.email} is already connected` : `Added account: ${r.email}`);
+    ctx.accountsChanged?.(); return true;
+  } catch (e) {
+    toast(e?.message && !e.type ? e.message : 'Sign-in did not finish. If nothing opened, allow pop-ups for this site.', { kind: 'error', ms: 6000 });
+    ctx.accountsChanged?.(); return false;
+  }
+}
+async function disconnectAccount(ctx, a) {
+  const n = S.queue.filter((q) => nsOf(q.calId) === a.ns).length + T.queue.filter((q) => nsOf(q.listId) === a.ns).length;
+  const v = await actionSheet({ title: `Remove ${a.email}?`, message: `Its calendars and tasks disappear from this app. Nothing is deleted in Google.${n ? ` ${n} ${n === 1 ? 'change' : 'changes'} not sent yet will be lost.` : ''}`, actions: [{ label: 'Remove account', value: 'rm', style: 'destructive' }] });
+  if (v !== 'rm') return false;
+  removeAccount(a.email); await dropAccount(a.ns); dropAccountTasks(a.ns);
+  toast('Account removed'); ctx.accountsChanged?.(); return true;
+}
+
 export function openCalendars(ctx) {
+  const setsRow = h('div', { class: 't-chips sets', id: 'cal-sets' });
   const list = h('div', { class: 'cal-list' });
   const foot = h('div', { class: 'cal-foot' });
+  const tick = (on, color) => h('i', { class: 'cal-dot', style: { '--c': color, background: on ? color : 'transparent', borderColor: color } }, on ? h('span', { html: ICON.check }) : null);
+  async function newSet() {
+    const name = await askText({ title: 'New calendar set', label: 'e.g. Work', ok: 'Add' }); if (!name) return;
+    await createSet(name); ctx.setChanged?.(); paint(); toast(`Set “${name}” added. Choose what it shows.`);
+  }
+  async function editSet(x, first) {
+    const v = await actionSheet({ title: x.name, message: first ? 'This is your basic set.' : '', actions: [{ label: 'Rename', value: 'ren' }, ...(first ? [] : [{ label: 'Delete set', value: 'del', style: 'destructive' }])] });
+    if (v === 'ren') { const n = await askText({ title: 'Rename set', label: 'Name', value: x.name }); if (n) await renameSet(x.id, n); }
+    if (v === 'del') { await deleteSet(x.id); toast('Set deleted. Calendars and events are not affected.'); }
+    ctx.setChanged?.(); paint();
+  }
   function paint() {
-    list.replaceChildren(...S.calendars.map((c) => {
+    const cur = activeSet(), sets = calSets();
+    setsRow.replaceChildren(
+      ...sets.map((x, i) => h('button', { type: 'button', class: `t-chip ${cur === x ? 'on' : ''}`, 'aria-pressed': String(cur === x), dataset: { set: x.id }, onclick: () => { if (activeSet() === x) { editSet(x, i === 0); return; } applySet(x.id); ctx.setChanged?.(); paint(); } }, x.name, cur === x ? h('span', { class: 'more', 'aria-label': 'Edit set' }, '•••') : null)),
+      h('button', { type: 'button', class: 't-chip add', id: 'set-add', onclick: newSet }, h('span', { html: ICON.plus }), sets.length ? 'New' : 'New calendar set'));
+    const accs = accounts(), many = accs.length > 1;
+    const calRow = (c) => {
       const on = !S.hidden.has(c.id);
-      return h('button', { class: `cal-row ${on ? 'on' : ''}`, 'aria-pressed': on, dataset: { cal: c.id }, onclick: async () => { await setCalendarVisible(c.id, S.hidden.has(c.id)); paint(); } },
-        h('i', { class: 'cal-dot', style: { '--c': c.backgroundColor, background: on ? c.backgroundColor : 'transparent', borderColor: c.backgroundColor } }, on ? h('span', { html: ICON.check }) : null),
-        h('span', { class: 'cal-name' }, calName(c)),
+      return h('button', { class: `cal-row ${on ? 'on' : ''}`, 'aria-pressed': String(on), dataset: { cal: c.id }, onclick: async () => { await setCalendarVisible(c.id, S.hidden.has(c.id)); paint(); } },
+        tick(on, c.backgroundColor), h('span', { class: 'cal-name' }, calName(c)),
         c.accessRole === 'reader' || c.accessRole === 'freeBusyReader' ? h('span', { class: 'tag' }, 'read-only') : null,
         c.primary ? h('span', { class: 'tag' }, 'primary') : null);
-    }));
-    foot.textContent = S.calendars.length ? '' : 'No calendars. Sync the app.';
+    };
+    const listRow = (l) => {
+      const on = !(S.settings.hiddenTaskLists || []).includes(l.id);
+      return h('button', { class: `cal-row ${on ? 'on' : ''}`, 'aria-pressed': String(on), dataset: { list: l.id }, onclick: async () => { await setListInCalendar(l.id, !on); await saveSettings(); paint(); } }, tick(on, listColor(l.id)), h('span', { class: 'cal-name' }, l.title), h('span', { class: 'tag' }, 'tasks'));
+    };
+    const lists = tasksEnabled() && S.settings.showTasks !== false ? activeLists() : [];
+    const secs = many ? accs.map((a) => h('section', { class: 'acct' },
+      h('div', { class: 'acct-h' }, h('span', {}, a.email), a.ok || a.main ? null : h('button', { class: 'pill-btn', type: 'button', dataset: { signin: a.email }, onclick: async () => { await connectAccount(ctx, a.email); paint(); } }, 'Sign in')),
+      S.calendars.filter((c) => nsOf(c.id) === a.ns).map(calRow), lists.filter((l) => nsOf(l.id) === a.ns).map(listRow)))
+      : [h('section', { class: 'acct' }, S.calendars.map(calRow)), lists.length ? h('section', { class: 'acct' }, h('div', { class: 'acct-h' }, h('span', {}, 'Task projects')), lists.map(listRow)) : null];
+    list.replaceChildren(...secs.filter(Boolean));
+    foot.replaceChildren(S.calendars.length ? '' : 'No calendars. Sync the app.', canAdd() ? h('button', { class: 'btn wide', id: 'cal-addacct', type: 'button', onclick: async () => { await connectAccount(ctx); paint(); } }, h('span', { html: ICON.plus }), 'Add Google account') : '');
   }
   paint();
-  const s = sheet({ title: 'Calendars', body: h('div', {}, list, foot), left: { label: 'Close', onClick: (a) => a.close() }, right: { label: 'Settings', onClick: (a) => { a.close(); setTimeout(() => openSettings(ctx), 240); }, attrs: { id: 'btn-settings' } } });
+  const sig = () => [...S.calendars.map((c) => c.id), ...T.lists.map((l) => l.id), ...accounts().map((x) => x.email + x.ok)].join('|');
+  let was = sig();
+  const un = subscribe(() => { const n = sig(); if (n !== was) { was = n; paint(); } }); // kalendarze i projekty nowego konta dochodzą po chwili
+  const s = sheet({ title: 'Calendars', tall: true, body: h('div', { class: 'cals' }, setsRow, list, foot), left: { label: 'Close', onClick: (a) => a.close() }, right: { label: 'Settings', onClick: (a) => { a.close(); setTimeout(() => openSettings(ctx), 240); }, attrs: { id: 'btn-settings' } }, onClose: () => un() });
   return s;
 }
 
@@ -90,7 +149,7 @@ export function openSettings(ctx) {
   const sup = support();
   const lastSync = S.lastSync ? new Date(S.lastSync).toLocaleString('en-GB', { timeZone: D.TZ, hour12: false, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'not yet';
   const rem = S.settings.defaultReminder;
-  const sel = (id, opts, value, onChange) => h('select', { id, onchange: (e) => onChange(e.target.value) }, opts.map(([v, l]) => h('option', { value: String(v), selected: String(v) === String(value) }, l)));
+  const sel = (id, opts, value, onChange) => h('select', { id, onchange: (e) => onChange(e.target.value) }, id === 'set-cal' ? grouped(h, opts, (c) => c.id, (c) => h('option', { value: c.id, selected: c.id === value }, calName(c))) : opts.map(([v, l]) => h('option', { value: String(v), selected: String(v) === String(value) }, l)));
   const notifStatus = h('div', { class: 'help', id: 'notif-status' });
   function notifText() {
     const parts = [];
@@ -111,10 +170,24 @@ export function openSettings(ctx) {
     } else S.settings.notify = false;
     await saveSettings(); ctx.notifyChanged?.();
   } }), h('i'));
+  const acctCard = h('div', { class: 'card', id: 'acct-card' });
+  function paintAccts() {
+    const extra = accounts().filter((a) => !a.main);
+    acctCard.replaceChildren(...[
+      h('div', { class: 'row' }, h('div', { class: 'who' }, h('b', {}, S.user?.name || 'Google account'), h('span', { class: 'muted' }, S.user?.email || '')), h('button', { class: 'btn danger sm', id: 'btn-logout', onclick: async () => {
+        if (extra.length) { const v = await actionSheet({ title: 'Sign out?', message: 'This is the main account, so signing out disconnects all accounts from this app.', actions: [{ label: 'Sign out of all accounts', value: 'out', style: 'destructive' }] }); if (v !== 'out') return; }
+        s.close(); await logoutAndWipe(); ctx.showLogin(); } }, 'Sign out')),
+      ...extra.map((a) => h('div', { class: 'row', dataset: { acct: a.email } }, h('div', { class: 'who' }, h('b', {}, a.email), h('span', { class: 'muted' }, a.ok ? 'Connected' : 'Sign in again to sync')),
+        a.ok ? null : h('button', { class: 'btn sm', onclick: async () => { await connectAccount(ctx, a.email); paintAccts(); } }, 'Sign in'),
+        h('button', { class: 'btn danger sm', onclick: async () => { if (await disconnectAccount(ctx, a)) paintAccts(); } }, 'Remove'))),
+      canAdd() ? h('button', { class: 'btn wide', id: 'set-addacct', onclick: async () => { await connectAccount(ctx); paintAccts(); } }, h('span', { html: ICON.plus }), 'Add Google account') : null,
+    ].filter(Boolean));
+  }
+  paintAccts();
   const body = h('div', { class: 'settings' },
-    h('div', { class: 'card' }, h('div', { class: 'row' }, h('div', { class: 'who' }, h('b', {}, S.user?.name || 'Google account'), h('span', { class: 'muted' }, S.user?.email || '')), h('button', { class: 'btn danger sm', id: 'btn-logout', onclick: async () => { s.close(); await logoutAndWipe(); ctx.showLogin(); } }, 'Sign out'))),
+    acctCard,
     h('div', { class: 'card' },
-      h('div', { class: 'row' }, h('label', { for: 'set-cal' }, 'Default calendar'), sel('set-cal', writableCals().map((c) => [c.id, calName(c)]), S.settings.defaultCal, async (v) => { S.settings.defaultCal = v; await saveSettings(); })),
+      h('div', { class: 'row' }, h('label', { for: 'set-cal' }, 'Default calendar'), sel('set-cal', writableCals(), S.settings.defaultCal, async (v) => { S.settings.defaultCal = v; await saveSettings(); })),
       h('div', { class: 'row' }, h('label', { for: 'set-rem' }, 'Default reminder'), sel('set-rem', [['cal', 'From calendar'], ['none', 'None'], [5, '5 min'], [10, '10 min'], [15, '15 min'], [30, '30 min'], [60, '1 hour'], [1440, '1 day']], rem, async (v) => { S.settings.defaultReminder = v === 'cal' || v === 'none' ? v : +v; await saveSettings(); })),
       h('div', { class: 'row col', hidden: S.settings.theme === 'pink' || S.settings.theme === 'blue' }, h('label', {}, 'Accent color'), h('div', { class: 'swatches accents', id: 'set-accent' }, ACCENTS.map(([c, n]) => h('button', { type: 'button', class: `sw ${(S.settings.accent || '#007aff') === c ? 'on' : ''}`, 'aria-label': n, 'aria-pressed': String((S.settings.accent || '#007aff') === c), style: { background: c }, ...((S.settings.accent || '#007aff') === c ? { html: ICON.check } : {}), onclick: (e) => { const me = e.currentTarget; S.settings.accent = c; applyAccent(c); saveSettings(); const box = me.parentNode; for (const b of box.children) { const on = b === me; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.innerHTML = on ? ICON.check : ''; } } })))),
       h('div', { class: 'row' }, h('label', { for: 'set-theme' }, 'Theme'), sel('set-theme', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark'], ['pink', 'Pastel Pink'], ['blue', 'Pastel Blue']], S.settings.theme || 'light', async (v) => { S.settings.theme = v; applyTheme(v); { const row = document.getElementById('set-accent')?.closest('.row'); if (row) row.hidden = v === 'pink' || v === 'blue'; } await saveSettings(); ctx.rebuild(); })),

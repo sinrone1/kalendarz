@@ -1,9 +1,11 @@
+import { needsSignIn, nsOf, rawOf } from './accounts.js?v=20261222115951';
 // Stan aplikacji, cache, synchronizacja dwukierunkowa z Google Calendar, kolejka zmian offline.
-import * as D from './dates.js?v=20261222111510';
-import { api, ApiError } from './api.js?v=20261222111510';
-import * as db from './db.js?v=20261222111510';
-import { parseRule, buildRule, countBefore, untilString, untilFromMs } from './rrule.js?v=20261222111510';
+import * as D from './dates.js?v=20261222115951';
+import { api, ApiError } from './api.js?v=20261222115951';
+import * as db from './db.js?v=20261222115951';
+import { parseRule, buildRule, countBefore, untilString, untilFromMs } from './rrule.js?v=20261222115951';
 
+const blocked = (op) => needsSignIn(op.calId) || (op.dest && needsSignIn(op.dest)); // zmiana czeka na ponowne logowanie do swojego konta
 export const KEY_SEP = '\u0001';
 export const S = {
   user: null, calendars: [], colors: { event: {}, calendar: {} }, events: new Map(),
@@ -88,7 +90,10 @@ export function effectiveReminders(ev) {
   return (r.overrides || []).map((x) => x.minutes);
 }
 export function defaultCalendar() {
-  return calById(S.settings.defaultCal) && isWritable(calById(S.settings.defaultCal)) ? calById(S.settings.defaultCal)
+  const d = calById(S.settings.defaultCal);
+  // w zestawie, w którym domyślny kalendarz jest ukryty, nowe wydarzenia trafiają do pierwszego widocznego
+  if (S.settings.calSets?.length && (!d || S.hidden.has(d.id))) { const v = writableCals().find((c) => !S.hidden.has(c.id)); if (v) return v; }
+  return d && isWritable(d) ? d
     : S.calendars.find((c) => c.primary && isWritable(c)) || writableCals()[0] || null;
 }
 
@@ -190,7 +195,7 @@ export async function syncCal(cal, { full = false } = {}) {
 }
 function sortCalendars(items) {
   const rank = (c) => (c.primary ? 0 : c.accessRole === 'owner' ? 1 : c.accessRole === 'writer' ? 2 : 3);
-  return items.slice().sort((a, b) => rank(a) - rank(b) || calName(a).localeCompare(calName(b), 'pl'));
+  return items.slice().sort((a, b) => (a.accIdx || 0) - (b.accIdx || 0) || rank(a) - rank(b) || calName(a).localeCompare(calName(b), 'pl'));
 }
 let syncPromise = null;
 export function syncAll(opts = {}) {
@@ -200,10 +205,17 @@ export function syncAll(opts = {}) {
     try {
       const f = await flush();
       if (f.stalled) { S.online = false; return; }
-      if (S.queue.some((op) => !(op.hold > Date.now()))) return;
+      if (S.queue.some((op) => !(op.hold > Date.now()) && !blocked(op))) return;
       const c = await api.calendars();
       S.online = true; S.authRequired = false; S.lastError = null;
-      S.calendars = sortCalendars(c.items);
+      // konta chwilowo niedostępne (wygasłe logowanie): zostawiamy ich kalendarze i wydarzenia z pamięci
+      const stale = c.stale || [], isStale = (id) => stale.includes(nsOf(id)) && nsOf(id) !== '';
+      const before = new Set(S.calendars.map((x) => x.id)), had = before.size > 0;
+      S.calendars = sortCalendars([...c.items, ...S.calendars.filter((x) => isStale(x.id))]);
+      // ten sam kalendarz udostępniony obu kontom pokazujemy raz: kopię z nowo dodanego konta ukrywamy
+      const fresh = S.calendars.filter((x) => had && !before.has(x.id));
+      for (const x of fresh) if (nsOf(x.id) && S.calendars.some((y) => y !== x && rawOf(y.id) === rawOf(x.id) && !fresh.includes(y))) S.hidden.add(x.id);
+      if (fresh.length) noteNew('off', fresh.map((x) => x.id));
       if (c.colors) S.colors = c.colors;
       const known = new Set(S.calendars.map((x) => x.id));
       const gone = [...S.events.values()].filter((e) => !known.has(e.calId)).map((e) => e.key);
@@ -212,9 +224,9 @@ export function syncAll(opts = {}) {
       if (ensureWindow() || opts.full) { S.sync = {}; }
       if (!S.settings.defaultCal) S.settings.defaultCal = (S.calendars.find((x) => x.primary) || {}).id || null;
       emit('calendars');
-      const targets = S.calendars.filter((x) => !S.hidden.has(x.id));
+      const targets = S.calendars.filter((x) => !S.hidden.has(x.id) && !isStale(x.id));
       let i = 0;
-      const worker = async () => { while (i < targets.length) { const cal = targets[i++]; await syncCal(cal, { full: !!opts.full }); emit('data'); } };
+      const worker = async () => { while (i < targets.length) { const cal = targets[i++]; try { await syncCal(cal, { full: !!opts.full }); } catch (e) { if (!e.acct) throw e; } emit('data'); } };
       await Promise.all([worker(), worker(), worker()]);
       S.lastSync = Date.now();
       await persistMeta();
@@ -238,8 +250,59 @@ export async function resyncCal(calId) { const c = calById(calId); if (c) { awai
 
 export async function setCalendarVisible(calId, visible) {
   if (visible) S.hidden.delete(calId); else S.hidden.add(calId);
+  captureSet();
   emit('data'); await persistMeta();
   if (visible && !S.sync[calId]) { const c = calById(calId); if (c) { try { await syncCal(c); await persistMeta(); emit('data'); } catch { /* sync ponowi */ } } }
+}
+
+// ---- zestawy kalendarzy ------------------------------------------------------------------------------------------------
+// Zestaw = które kalendarze i projekty zadań są ukryte. Zmiana widoczności przy włączonym zestawie zapisuje się w tym zestawie.
+export const calSets = () => S.settings.calSets || [];
+export const activeSet = () => calSets().find((x) => x.id === S.settings.activeSet) || null;
+export function captureSet() {
+  const a = activeSet(); if (!a) return;
+  a.off = [...S.hidden]; a.offLists = [...(S.settings.hiddenTaskLists || [])];
+}
+// nowy kalendarz albo projekt pojawia się tylko w zestawie, który jest włączony, i w pierwszym (podstawowym)
+export function noteNew(field, ids) {
+  const cur = activeSet();
+  calSets().forEach((x, i) => { if (i > 0 && x !== cur) x[field] = [...new Set([...(x[field] || []), ...ids])]; });
+  captureSet(); saveSettings();
+}
+export function createSet(name) {
+  if (!calSets().length) S.settings.calSets = [{ id: 'main', name: 'Default', off: [...S.hidden], offLists: [...(S.settings.hiddenTaskLists || [])] }];
+  const s = { id: uid().slice(0, 10), name, off: [...S.hidden], offLists: [...(S.settings.hiddenTaskLists || [])] };
+  S.settings.calSets = [...S.settings.calSets, s]; S.settings.activeSet = s.id;
+  emit('data'); return saveSettings();
+}
+export function applySet(id) {
+  captureSet();
+  const s = calSets().find((x) => x.id === id); if (!s) return;
+  S.settings.activeSet = id; S.hidden = new Set(s.off); S.settings.hiddenTaskLists = [...(s.offLists || [])];
+  emit('data'); saveSettings();
+  syncAll(); // kalendarze, które były ukryte, mogą mieć stare dane
+}
+export function renameSet(id, name) { const s = calSets().find((x) => x.id === id); if (s) s.name = name; emit('data'); return saveSettings(); }
+export function deleteSet(id) {
+  const rest = calSets().filter((x) => x.id !== id);
+  const was = S.settings.activeSet === id;
+  if (was) applySet(calSets()[0].id);
+  S.settings.calSets = rest.length > 1 ? rest : []; if (!S.settings.calSets.length) S.settings.activeSet = null;
+  emit('data'); return saveSettings();
+}
+// konto usunięte z aplikacji: czyścimy jego kalendarze, wydarzenia i czekające zmiany
+export async function dropAccount(ns) {
+  if (!ns) return;
+  const ops = S.queue.filter((q) => nsOf(q.calId) === ns || nsOf(q.dest) === ns);
+  S.queue = S.queue.filter((q) => !ops.includes(q)); await db.queueTable.delMany(ops.map((q) => q.qid));
+  S.calendars = S.calendars.filter((c) => nsOf(c.id) !== ns);
+  const gone = [...S.events.values()].filter((e) => nsOf(e.calId) === ns).map((e) => e.key);
+  for (const k of gone) S.events.delete(k); await db.eventsTable.delMany(gone);
+  for (const k of Object.keys(S.sync)) if (nsOf(k) === ns) delete S.sync[k];
+  for (const id of [...S.hidden]) if (nsOf(id) === ns) S.hidden.delete(id);
+  if (nsOf(S.settings.defaultCal) === ns) S.settings.defaultCal = null;
+  for (const x of calSets()) { x.off = x.off.filter((i) => nsOf(i) !== ns); x.offLists = (x.offLists || []).filter((i) => nsOf(i) !== ns); }
+  emit('data'); await saveSettings();
 }
 
 // ---- kolejka zmian ---------------------------------------------------------------------------------------------------
@@ -278,7 +341,7 @@ async function runOp(op) {
   } else if (op.type === 'delete') {
     try { await api.remove(op.calId, op.id); } catch (e) { if (!(e instanceof ApiError && (e.status === 404 || e.status === 410))) throw e; }
   } else if (op.type === 'move') {
-    const r = await api.move(op.calId, op.id, op.dest); await delLocal(op.calId, op.id); await putLocal(r, op.dest);
+    const r = await api.move(op.calId, op.id, op.dest); await delLocal(op.calId, op.id); if (r.id !== op.id) await delLocal(op.dest, op.id); await putLocal(r, op.dest);
   }
 }
 let flushPromise = null;
@@ -288,9 +351,11 @@ export function flush() {
     let resync = false;
     for (const op of [...S.queue]) {
       if (op.hold && op.hold > Date.now()) continue;
+      if (blocked(op)) continue;
       try { await runOp(op); await dropOp(op); S.online = true; }
       catch (e) {
         if (e instanceof ApiError && e.reauth) { S.authRequired = true; bus.dispatchEvent(new Event('reauth')); return { stalled: true }; }
+        if (e instanceof ApiError && e.acct) continue;
         if (e instanceof ApiError && e.transient) { if (e.offline) S.online = false; return { stalled: true }; }
         // błąd trwały: porzucamy operację, pokazujemy powód i odświeżamy dane z serwera
         await dropOp(op); resync = true;

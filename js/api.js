@@ -7,7 +7,8 @@ export class ApiError extends Error {
     this.status = status; this.body = body || {};
   }
   get offline() { return this.status === 0; }
-  get reauth() { return this.status === 401; }
+  get reauth() { return this.status === 401 && this.body.error !== 'reauth_account'; }
+  get acct() { return this.status === 401 && this.body.error === 'reauth_account'; } // wygasło jedno z dodatkowych kont
   get transient() { return this.status === 0 || this.status >= 500 || this.status === 429 || (this.status === 403 && /rate|quota/i.test(this.body.reason || '')); }
 }
 
@@ -93,7 +94,7 @@ export const api = {
   remove: (calendarId, id) => req('DELETE', '/api/event', { query: { calendarId, id } }),
   move: (calendarId, id, destination) => req('POST', '/api/move', { query: { calendarId, id, destination } }),
   tasklists: () => req('GET', '/api/tasklists'),
-  tasklistCreate: (body) => req('POST', '/api/tasklists', { body }),
+  tasklistCreate: (body, account) => req('POST', '/api/tasklists', { query: { account }, body }),
   tasklistPatch: (list, body) => req('PATCH', '/api/tasklists', { query: { list }, body }),
   tasklistDelete: (list) => req('DELETE', '/api/tasklists', { query: { list } }),
   tasks: (list) => req('GET', '/api/tasks', { query: { list } }),

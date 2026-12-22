@@ -1,15 +1,16 @@
-import { taskToEvent } from './convert.js?v=20261222111510';
-import { sound } from './sound.js?v=20261222111510';
+import { grouped, multi, accounts } from './accounts.js?v=20261222115951';
+import { taskToEvent } from './convert.js?v=20261222115951';
+import { sound } from './sound.js?v=20261222115951';
 // Arkusze zadań: edytor zadania (z podzadaniami), szybkie dodawanie, edycja projektu.
-import * as D from './dates.js?v=20261222111510';
-import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti, onHold, wasHeld } from './ui.js?v=20261222111510';
-import { timeBtn } from './timepick.js?v=20261222111510';
-import { S, saveSettings } from './store.js?v=20261222111510';
-import { describeRule } from './rrule.js?v=20261222111510';
+import * as D from './dates.js?v=20261222115951';
+import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti, onHold, wasHeld } from './ui.js?v=20261222115951';
+import { timeBtn } from './timepick.js?v=20261222115951';
+import { S, saveSettings } from './store.js?v=20261222115951';
+import { describeRule } from './rrule.js?v=20261222115951';
 import {
   T, listById, taskById, childrenOf, topLevel, createTask, updateTask, deleteTask, toggleDone, changeList, setParent, createList, renameList, deleteList,
   setListInCalendar, setListColor, PALETTE, cleanTag, parseTaskText, listColor, UNDO_MS, openCount, isArchived, activeLists,
-} from './tasks.js?v=20261222111510';
+} from './tasks.js?v=20261222115951';
 
 export function swatches(current, onPick, { allowDefault = true, idp = 'sw' } = {}) {
   const box = h('div', { class: 'swatches', id: idp });
@@ -76,7 +77,7 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
     projCard.replaceChildren();
     const dot = h('i', { class: 'dot sm', style: { background: listColor(dr.listId) } });
     const listSel = h('select', { id: 'tf-list', onchange: (e) => { dr.listId = e.target.value; dr.parentId = null; renderProj(); } },
-      T.lists.filter((l) => !isArchived(l.id) || l.id === dr.listId).map((l) => h('option', { value: l.id, selected: l.id === dr.listId }, l.title)));
+      grouped(h, T.lists.filter((l) => !isArchived(l.id) || l.id === dr.listId), (l) => l.id, (l) => h('option', { value: l.id, selected: l.id === dr.listId }, l.title)));
     projCard.append(h('div', { class: 'row' }, h('label', { for: 'tf-list' }, 'Project'), h('div', { class: 'inl' }, dot, listSel)));
     if (!(task && !task.parent && hasKids) && !(task && dr.listId !== task.listId)) {
       const cands = topLevel(dr.listId).filter((x) => x !== task && !x.done);
@@ -178,7 +179,7 @@ export function openTaskQuickAdd(ctx, { listId = null, text = '' } = {}) {
   const now = () => ({ day: D.today(), min: D.nowMin() });
   const input = h('input', { type: 'text', id: 'tq-input', class: 'qa-input', placeholder: 'e.g. Buy milk tomorrow at 6pm !2 #home', value: text, autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done', 'aria-label': 'New task' });
   const preview = h('div', { class: 'qa-preview', id: 'tq-preview' });
-  const listSel = h('select', { id: 'tq-list', 'aria-label': 'Project', onchange: (e) => { listChoice = e.target.value; update(); } }, T.lists.filter((l) => !isArchived(l.id) || l.id === listChoice).map((l) => h('option', { value: l.id, selected: l.id === listChoice }, l.title)));
+  const listSel = h('select', { id: 'tq-list', 'aria-label': 'Project', onchange: (e) => { listChoice = e.target.value; update(); } }, grouped(h, T.lists.filter((l) => !isArchived(l.id) || l.id === listChoice), (l) => l.id, (l) => h('option', { value: l.id, selected: l.id === listChoice }, l.title)));
   function eff() { // przy widoku „Dziś” zadanie bez daty dostaje dzisiejszy termin
     const p = parseTaskText(input.value, now());
     if (p.due == null && sel === 'today') p.due = D.today();
@@ -229,12 +230,13 @@ export function openTaskQuickAdd(ctx, { listId = null, text = '' } = {}) {
 // ---- projekt -----------------------------------------------------------------------------------------------------------------------
 export function openListSheet(ctx, list = null, onDone = null) {
   const isNew = !list;
-  let name = list ? list.title : '';
+  let name = list ? list.title : '', account = '';
   let color = list ? (S.settings.listColors?.[list.id] || null) : null;
   const input = growTitle({ id: 'pl-name', placeholder: 'Project name', autocomplete: 'off', enterkeyhint: 'done', oninput: (e) => { name = e.target.value; } }, name, () => save());
   const inCal = !isNew && !(S.settings.hiddenTaskLists || []).includes(list.id);
   const body = h('div', { class: 'editor' },
     h('div', { class: 'card' }, h('div', { class: 'row' }, input)),
+    isNew && multi() ? h('div', { class: 'card' }, h('div', { class: 'row' }, h('label', { for: 'pl-acct' }, 'Account'), h('select', { id: 'pl-acct', onchange: (e) => { account = e.target.value; } }, accounts().map((x) => h('option', { value: x.ns }, x.email))))) : null,
     h('div', { class: 'card' }, h('div', { class: 'row col-row' }, h('label', {}, 'Color'), swatches(color, (c) => { color = c; }, { idp: 'pl-color' }))),
     !isNew ? h('div', { class: 'card' }, h('div', { class: 'row' }, h('label', { for: 'pl-cal' }, 'Show due dates in calendar'), sw(inCal, async (v) => { await setListInCalendar(list.id, v); await saveSettings(); }, 'pl-cal'))) : null,
     !isNew ? h('button', { class: 'btn danger wide', id: 'pl-del', onclick: async () => {
@@ -247,7 +249,7 @@ export function openListSheet(ctx, list = null, onDone = null) {
   function save() {
     const t = name.trim();
     if (!t) { toast('Enter a project name', { kind: 'error' }); input.focus(); return; }
-    if (isNew) { const l = createList(t); S.settings.tasksList = l.id; saveSettings(); if (color) setListColor(l.id, color); } else { renameList(list, t); if ((S.settings.listColors?.[list.id] || null) !== color) setListColor(list.id, color); }
+    if (isNew) { const l = createList(t, account); S.settings.tasksList = l.id; saveSettings(); if (color) setListColor(l.id, color); } else { renameList(list, t); if ((S.settings.listColors?.[list.id] || null) !== color) setListColor(list.id, color); }
     s.close(); onDone?.();
   }
   const s = sheet({ title: isNew ? 'New project' : 'Project', body, cls: 'compact', left: { label: 'Cancel', onClick: (a) => a.close() }, right: { label: isNew ? 'Add' : 'Save', onClick: save, attrs: { id: 'pl-save' } } });
