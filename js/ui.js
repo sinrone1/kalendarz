@@ -1,4 +1,4 @@
-import { sound, soundForToast } from './sound.js?v=20261222172200';
+import { sound, soundForToast } from './sound.js?v=20261222182901';
 // Drobne narzędzia UI: tworzenie DOM, ikony, arkusze (bottom sheets), toasty, gesty wspólne.
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
@@ -261,6 +261,22 @@ export function notesField(props, value, onInput) {
 
 // Dynamic Type: ile razy tekst systemowy jest większy od domyślnego (1rem = 17 px przy standardowym rozmiarze)
 // powiększenie tekstu z ustawień aplikacji: mnożnik nałożony na rozmiar z iOS (Dynamic Type), więc suwak systemowy dalej działa
+// Fonty wbudowane w iPhone'a: nic się nie pobiera, działają offline i mają polskie znaki
+const SF = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, "Segoe UI", Roboto, sans-serif';
+export const FONTS = [
+  ['sf', 'SF Pro', SF],
+  ['rounded', 'SF Rounded', `ui-rounded, "SF Pro Rounded", ${SF}`],
+  ['newyork', 'New York', 'ui-serif, "New York", Georgia, serif'],
+  ['mono', 'SF Mono', 'ui-monospace, "SF Mono", Menlo, monospace'],
+  ['avenir', 'Avenir Next', `"Avenir Next", Avenir, ${SF}`],
+  ['helvetica', 'Helvetica', `"Helvetica Neue", Helvetica, Arial, sans-serif`],
+  ['georgia', 'Georgia', 'Georgia, serif'],
+  ['trebuchet', 'Trebuchet', `"Trebuchet MS", ${SF}`],
+];
+export function applyFont(k) {
+  const f = FONTS.find((x) => x[0] === k) || FONTS[0]; document.documentElement.style.setProperty('--font', f[2]); document.documentElement.dataset.font = f[0];
+  window.dispatchEvent(new Event('kal:textsize')); // szerokości liter są inne: widoki liczą się od nowa
+}
 export const TEXT_SIZES = [0.85, 0.92, 1, 1.1, 1.2, 1.35, 1.5];
 let tsProbe = null, tsMul = 1;
 export function applyTextScale(k) {
@@ -325,7 +341,7 @@ export function emojiButton(initial, onChange) {
     const s = sheet({ title: 'Emoji', tall: true, cls: 'emoji-sheet', body: h('div', {}, h('div', { class: 'emo-top' }, search, cats), list),
       left: { label: 'Cancel', onClick: (a) => a.close() }, right: cur ? { label: 'Remove', onClick: (a) => { set(''); a.close(); }, attrs: { id: 'emo-remove' } } : null });
     let groups;
-    try { groups = (await import('./emoji-data.js?v=20261222172200')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
+    try { groups = (await import('./emoji-data.js?v=20261222182901')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
     catch { list.replaceChildren(h('div', { class: 'muted emo-loading' }, 'Could not load emoji. Check the connection.')); return; }
     const sections = [];
     const renderAll = () => {

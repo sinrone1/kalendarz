@@ -1,21 +1,21 @@
-import { expired } from './accounts.js?v=20261222172200';
-import { sound, setSoundOn } from './sound.js?v=20261222172200';
+import { expired } from './accounts.js?v=20261222182901';
+import { sound, setSoundOn } from './sound.js?v=20261222182901';
 // Start aplikacji, nawigacja (widoki, daty, gesty przesunięcia), synchronizacja w tle.
-import * as D from './dates.js?v=20261222172200';
-import { api } from './api.js?v=20261222172200';
-import { S, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, calSets, activeSet, flush, ensureRange } from './store.js?v=20261222172200';
-import { h, $, $$, ICON, onHold, wasHeld, bindPointer, lock, toast, rgba, applyTheme, applyAccent, applyTextScale } from './ui.js?v=20261222172200';
-import { createGrid, stripN } from './views/grid.js?v=20261222172200';
-import { setStripIcon, stripIcon } from './chrome.js?v=20261222172200';
-import { createMonth } from './views/month.js?v=20261222172200';
-import { createAgenda } from './views/agenda.js?v=20261222172200';
-import { createTasksView } from './views/tasks.js?v=20261222172200';
-import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261222172200';
-import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261222172200';
-import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261222172200';
-import { openSearch, openCalendars, openSettings, connectAccount } from './panels.js?v=20261222172200';
-import { initNotify, bodyText } from './notify.js?v=20261222172200';
-import { newDraft } from './store.js?v=20261222172200';
+import * as D from './dates.js?v=20261222182901';
+import { api } from './api.js?v=20261222182901';
+import { S, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, calSets, activeSet, flush, ensureRange } from './store.js?v=20261222182901';
+import { h, $, $$, ICON, onHold, wasHeld, bindPointer, lock, toast, rgba, applyTheme, applyAccent, applyTextScale, applyFont } from './ui.js?v=20261222182901';
+import { createGrid, stripN } from './views/grid.js?v=20261222182901';
+import { setStripIcon, stripIcon } from './chrome.js?v=20261222182901';
+import { createMonth } from './views/month.js?v=20261222182901';
+import { createAgenda } from './views/agenda.js?v=20261222182901';
+import { createTasksView } from './views/tasks.js?v=20261222182901';
+import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261222182901';
+import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261222182901';
+import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261222182901';
+import { openSearch, openCalendars, openSettings, connectAccount } from './panels.js?v=20261222182901';
+import { initNotify, bodyText } from './notify.js?v=20261222182901';
+import { newDraft } from './store.js?v=20261222182901';
 
 const host = $('#view'), strip = $('#strip'), titleText = $('#titleText'), subtitle = $('#subtitle'), statusChip = $('#status');
 const st = { view: 'day', cursor: D.today(), inst: null, busy: false };
@@ -351,7 +351,7 @@ async function startApp() {
 }
 async function boot() {
   await init();
-  syncStripBtn(); applyTextScale(S.settings.textScale); applyTheme(S.settings.theme); applyAccent(S.settings.accent); setSoundOn(S.settings.sounds); ctx.rebuild?.();
+  syncStripBtn(); applyFont(S.settings.font); applyTextScale(S.settings.textScale); applyTheme(S.settings.theme); applyAccent(S.settings.accent); setSoundOn(S.settings.sounds); ctx.rebuild?.();
   if (!window.__kalAutoTheme) { window.__kalAutoTheme = 1; // kal-auto-theme: przełączenie systemu w trybie Auto
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (S.settings.theme === 'auto') { applyTheme('auto'); ctx.rebuild?.(); } }); }
   await initTasks();

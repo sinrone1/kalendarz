@@ -892,3 +892,6 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text !i
 :root[data-theme="light"] { --edge-down: 0 12px 48px -8px rgba(0, 0, 0, .1); }
 /* agenda i listy mają tuż pod nagłówkiem tekst, więc tam cień krótszy, żeby go nie przyciemniał */
 :root:not([data-theme="light"]) :is(#topbar, .t-chips) { --edge-down: 0 4px 14px rgba(0, 0, 0, .55); }
+/* wybór fontu */
+.font-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: 100%; } .font-b { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 68px; padding: 8px 2px; border: 1.5px solid transparent; border-radius: 12px; background: var(--s3); color: var(--t1); } :root[data-theme="light"] .font-b { background: var(--s1); }
+.font-b b { font-size: 1.4118rem; font-weight: 600; line-height: 1.15; } .font-b span { max-width: 100%; font-size: min(0.6471rem, 13px); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t2); } .font-b.on { border-color: var(--blue); } .font-b.on span, .font-b.on b { color: var(--blue); } .font-row { align-items: stretch; }

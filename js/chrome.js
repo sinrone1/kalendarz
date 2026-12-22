@@ -1,5 +1,5 @@
 // Wstawia ikony SVG do statycznych przycisków (wykonuje się przed main.js).
-import { ICON } from './ui.js?v=20261222172200';
+import { ICON } from './ui.js?v=20261222182901';
 const put = (sel, svg) => { const el = document.querySelector(sel); if (el) el.innerHTML = svg; };
 put('#search-btn', ICON.search); put('#settings-btn', ICON.gear); put('#cals-btn', ICON.cals); put('#fab', ICON.plus);
 // ikony dolnego paska: jedna siatka 28×28, kreska 1,75, ta sama ramka kalendarza we wszystkich widokach
@@ -28,7 +28,7 @@ for (const v of Object.keys(TAB)) put(`#tabs [data-view="${v}"] .i`, TAB[v]);
 // Mierzymy to (DOM kontra canvas) i wyrównujemy, żeby rozmiary czcionek były takie, jak w CSS.
 (function fixTextInflation() {
   try {
-    const f = '700 100px -apple-system, system-ui, sans-serif';
+    const f = `700 100px ${getComputedStyle(document.body).fontFamily}`;
     const s = document.createElement('span');
     s.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font:${f};-webkit-text-size-adjust:100%;text-size-adjust:100%`;
     s.textContent = 'MMMMMMMMMM'; document.body.append(s);

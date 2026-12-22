@@ -1,10 +1,10 @@
-import { sound } from '../sound.js?v=20261222172200';
+import { sound } from '../sound.js?v=20261222182901';
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261222172200';
-import { eventImageUrl, imageUrlNow } from '../api.js?v=20261222172200';
-import { setAllDayOrder } from '../tasks.js?v=20261222172200';
-import { S, adSorter, adHash, adOrder, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261222172200';
-import { h, createFader, easeHeight, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261222172200';
+import * as D from '../dates.js?v=20261222182901';
+import { eventImageUrl, imageUrlNow } from '../api.js?v=20261222182901';
+import { setAllDayOrder } from '../tasks.js?v=20261222182901';
+import { S, adSorter, adHash, adOrder, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261222182901';
+import { h, createFader, easeHeight, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261222182901';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -32,7 +32,7 @@ let mctx = null;
 function pinH(ev, colW, week, TS, max = 2) {
   const fs = (week ? 11 : 16) * TS, lh = Math.ceil(fs * 1.18), pad = 4;
   if (max === 1) return lh + pad;
-  mctx = mctx || document.createElement('canvas').getContext('2d'); mctx.font = `500 ${fs}px -apple-system, system-ui, sans-serif`;
+  mctx = mctx || document.createElement('canvas').getContext('2d'); mctx.font = `500 ${fs}px ${getComputedStyle(document.body).fontFamily}`;
   const room = Math.max(16, colW - 3 - (week ? 9 : 16) - fs * 1.1); // bez marginesów i kółka
   let lines = 1, x = 0;
   for (const w of `${ev.title || '(No title)'}`.split(/\s+/)) { const t = mctx.measureText(w).width; if (x > 0 && x + t > room) { lines++; x = 0; } if (t > room) return lh + pad; x += t + fs * 0.27; } // słowo dłuższe niż kolumna: jedna linia z wielokropkiem

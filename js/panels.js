@@ -1,13 +1,13 @@
-import { accounts, canAdd, nsOf, needsSignIn, grouped, addAccount, signInAccount, removeAccount } from './accounts.js?v=20261222172200';
-import { sound, setSoundOn } from './sound.js?v=20261222172200';
+import { accounts, canAdd, nsOf, needsSignIn, grouped, addAccount, signInAccount, removeAccount } from './accounts.js?v=20261222182901';
+import { sound, setSoundOn } from './sound.js?v=20261222182901';
 // Panele: wyszukiwarka, kalendarze, ustawienia.
-import * as D from './dates.js?v=20261222172200';
-import { S, subscribe, calById, calSets, activeSet, createSet, applySet, renameSet, deleteSet, dropAccount, createCalendar, editCalendar, removeCalendar, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261222172200';
-import { h, sheet, actionSheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent, TEXT_SIZES, applyTextScale } from './ui.js?v=20261222172200';
-import { support, requestPermission } from './notify.js?v=20261222172200';
-import * as db from './db.js?v=20261222172200';
-import { searchTasks, syncEverything, tasksEnabled, T, listById, setListInCalendar, listColor, activeLists, dropAccountTasks } from './tasks.js?v=20261222172200';
-import { dueLabel, openListSheet } from './tasksheets.js?v=20261222172200';
+import * as D from './dates.js?v=20261222182901';
+import { S, subscribe, calById, calSets, activeSet, createSet, applySet, renameSet, deleteSet, dropAccount, createCalendar, editCalendar, removeCalendar, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261222182901';
+import { h, sheet, actionSheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent, TEXT_SIZES, applyTextScale, FONTS, applyFont } from './ui.js?v=20261222182901';
+import { support, requestPermission } from './notify.js?v=20261222182901';
+import * as db from './db.js?v=20261222182901';
+import { searchTasks, syncEverything, tasksEnabled, T, listById, setListInCalendar, listColor, activeLists, dropAccountTasks } from './tasks.js?v=20261222182901';
+import { dueLabel, openListSheet } from './tasksheets.js?v=20261222182901';
 
 // ---- wyszukiwarka ---------------------------------------------------------------------------------------
 export function openSearch(ctx) {
@@ -241,6 +241,15 @@ export function openSettings(ctx) {
         const rng = h('input', { type: 'range', id: 'set-textsize', min: '0', max: String(TEXT_SIZES.length - 1), step: '1', value: String(idx()), 'aria-label': 'Text size',
           oninput: (e) => { const k = TEXT_SIZES[+e.target.value]; S.settings.textScale = k; val.textContent = Math.round(k * 100) + '%'; applyTextScale(k); }, onchange: () => saveSettings() });
         return h('div', { class: 'row col ts-row' }, h('div', { class: 'ts-head' }, h('label', { for: 'set-textsize' }, 'Text size'), val), h('div', { class: 'ts-line' }, h('span', { class: 'ts-a' }, 'A'), rng, h('span', { class: 'ts-A' }, 'A')));
+      })(),
+      (() => {
+        const cur = () => S.settings.font || 'sf';
+        const box = h('div', { class: 'font-grid', role: 'radiogroup', 'aria-label': 'Font', id: 'set-font' }, FONTS.map(([k, name, stack]) => h('button', { type: 'button', role: 'radio', class: `font-b ${k === cur() ? 'on' : ''}`, 'data-font': k, 'aria-checked': String(k === cur()), style: { fontFamily: stack }, onclick: async () => {
+          S.settings.font = k; applyFont(k); sound('pick');
+          for (const b of box.children) { b.classList.toggle('on', b.dataset.font === k); b.setAttribute('aria-checked', String(b.dataset.font === k)); }
+          await saveSettings();
+        } }, h('b', {}, 'Aa'), h('span', {}, name))));
+        return h('div', { class: 'row col font-row' }, h('div', { class: 'ts-head' }, h('span', {}, 'Font')), box);
       })(),
       h('div', { class: 'row' }, h('label', { for: 'set-sounds' }, 'Sounds'), h('label', { class: 'switch' }, h('input', { type: 'checkbox', id: 'set-sounds', checked: S.settings.sounds !== false, onchange: async (e) => { S.settings.sounds = e.target.checked; setSoundOn(e.target.checked); if (e.target.checked) sound('add'); await saveSettings(); } }), h('i'))),
       h('div', { class: 'row' }, h('label', { for: 'set-daystart' }, 'Day starts'), sel('set-daystart', [[0,'00:00'],[1,'01:00'],[2,'02:00'],[3,'03:00'],[4,'04:00'],[5,'05:00'],[6,'06:00'],[7,'07:00'],[8,'08:00'],[9,'09:00'],[10,'10:00'],[11,'11:00'],[12,'12:00']], S.settings.dayStart ?? 0, async (v) => { S.settings.dayStart = +v; await saveSettings(); ctx.rebuild(); })),
