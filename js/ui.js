@@ -1,4 +1,4 @@
-import { sound, soundForToast } from './sound.js?v=20261222090402';
+import { sound, soundForToast } from './sound.js?v=20261222103007';
 // Drobne narzędzia UI: tworzenie DOM, ikony, arkusze (bottom sheets), toasty, gesty wspólne.
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
@@ -210,6 +210,34 @@ export function notesField(props, value, onInput) {
 }
 
 // Dynamic Type: ile razy tekst systemowy jest większy od domyślnego (1rem = 17 px przy standardowym rozmiarze)
+// powiększenie tekstu z ustawień aplikacji: mnożnik nałożony na rozmiar z iOS (Dynamic Type), więc suwak systemowy dalej działa
+export const TEXT_SIZES = [0.85, 0.92, 1, 1.1, 1.2, 1.35, 1.5];
+let tsProbe = null, tsMul = 1;
+export function applyTextScale(k) {
+  tsMul = TEXT_SIZES.includes(+k) ? +k : 1;
+  if (!tsProbe) {
+    tsProbe = document.createElement('div'); tsProbe.setAttribute('aria-hidden', 'true');
+    tsProbe.style.cssText = 'font-size:17px;font:-apple-system-body;position:absolute;visibility:hidden;width:1em;height:0;pointer-events:none';
+    document.body.append(tsProbe);
+    try { new ResizeObserver(setRootSize).observe(tsProbe); } catch { /* bez śledzenia zmian na żywo */ }
+  }
+  setRootSize();
+}
+function setRootSize() {
+  const base = tsProbe.getBoundingClientRect().width || 17;
+  document.documentElement.style.fontSize = tsMul === 1 ? '' : `${(base * tsMul).toFixed(2)}px`;
+}
+// przytrzymanie przycisku (ok. pół sekundy); kliknięcie po puszczeniu palca rozpoznaje się po wasHeld()
+export function onHold(el, fn, ms = 450) {
+  let t = null, x = 0, y = 0;
+  const stop = () => { clearTimeout(t); t = null; };
+  el.addEventListener('pointerdown', (e) => { delete el.dataset.held; x = e.clientX; y = e.clientY; stop(); t = setTimeout(() => { t = null; el.dataset.held = '1'; fn(el); }, ms); });
+  el.addEventListener('pointermove', (e) => { if (t && Math.hypot(e.clientX - x, e.clientY - y) > 10) stop(); });
+  for (const n of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(n, stop);
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
+  return el;
+}
+export const wasHeld = (el) => { const v = !!el.dataset.held; delete el.dataset.held; return v; };
 export const textScale = () => (parseFloat(getComputedStyle(document.documentElement).fontSize) || 17) / 17;
 
 // Pole tytułu, które rośnie w dół, gdy tekst nie mieści się w jednej linii. Enter zamyka klawiaturę zamiast łamać linię.
@@ -247,7 +275,7 @@ export function emojiButton(initial, onChange) {
     const s = sheet({ title: 'Emoji', tall: true, cls: 'emoji-sheet', body: h('div', {}, h('div', { class: 'emo-top' }, search, cats), list),
       left: { label: 'Cancel', onClick: (a) => a.close() }, right: cur ? { label: 'Remove', onClick: (a) => { set(''); a.close(); }, attrs: { id: 'emo-remove' } } : null });
     let groups;
-    try { groups = (await import('./emoji-data.js?v=20261222090402')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
+    try { groups = (await import('./emoji-data.js?v=20261222103007')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
     catch { list.replaceChildren(h('div', { class: 'muted emo-loading' }, 'Could not load emoji. Check the connection.')); return; }
     const sections = [];
     const renderAll = () => {
@@ -307,7 +335,7 @@ export function gradientPicker(initial, onChange, idp = 'grad') {
 
 // kółko zadania w kalendarzu: puste = bez priorytetu, wypełnione = Low (niebieskie), Medium (pomarańczowe), High (czerwone); ukończone = ✓
 export function taskDot(ev) {
-  if (ev.done) return '✓ ';
+  if (ev.done) return ev.task?.skip ? '✕ ' : '✓ ';
   const p = ev.task?.p || 0;
   return h('i', { class: `tdot p${p}`, role: 'img', 'aria-label': p ? `${['', 'Low', 'Medium', 'High'][p]} priority task` : 'Task' });
 }

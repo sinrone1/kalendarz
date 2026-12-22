@@ -1,12 +1,12 @@
-import { sound, setSoundOn } from './sound.js?v=20261222090402';
+import { sound, setSoundOn } from './sound.js?v=20261222103007';
 // Panele: wyszukiwarka, kalendarze, ustawienia.
-import * as D from './dates.js?v=20261222090402';
-import { S, calById, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261222090402';
-import { h, sheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent } from './ui.js?v=20261222090402';
-import { support, requestPermission } from './notify.js?v=20261222090402';
-import * as db from './db.js?v=20261222090402';
-import { searchTasks, syncEverything, tasksEnabled, T, listById } from './tasks.js?v=20261222090402';
-import { dueLabel } from './tasksheets.js?v=20261222090402';
+import * as D from './dates.js?v=20261222103007';
+import { S, calById, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261222103007';
+import { h, sheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent, TEXT_SIZES, applyTextScale } from './ui.js?v=20261222103007';
+import { support, requestPermission } from './notify.js?v=20261222103007';
+import * as db from './db.js?v=20261222103007';
+import { searchTasks, syncEverything, tasksEnabled, T, listById } from './tasks.js?v=20261222103007';
+import { dueLabel } from './tasksheets.js?v=20261222103007';
 
 // ---- wyszukiwarka ---------------------------------------------------------------------------------------
 export function openSearch(ctx) {
@@ -41,7 +41,7 @@ export function openSearch(ctx) {
       list.append(h('div', { class: 'sr-head' }, 'Tasks'));
       for (const t of tk) {
         list.append(h('button', { class: `ag-row task ${t.done ? 'done' : ''}`, dataset: { key: t.key }, onclick: () => { s.close(); ctx.openTaskKey(t.key); } },
-          h('div', { class: 'when' }, h('b', {}, t.due != null ? dueLabel(t.due) : 'task'), h('span', {}, t.done ? 'done' : '')), h('i', { class: 'bar', style: { background: '#8e8e93' } }),
+          h('div', { class: 'when' }, h('b', {}, t.due != null ? dueLabel(t.due) : 'task'), h('span', {}, t.skip ? "don't do" : t.done ? 'done' : '')), h('i', { class: 'bar', style: { background: '#8e8e93' } }),
           h('div', { class: 'what' }, h('div', { class: 'tt' }, t.title || '(No title)'), h('div', { class: 'sub' }, [listById(t.listId)?.title, ...t.tags.map((x) => '#' + x)].filter(Boolean).join(' · ')))));
       }
     }
@@ -118,6 +118,13 @@ export function openSettings(ctx) {
       h('div', { class: 'row' }, h('label', { for: 'set-rem' }, 'Default reminder'), sel('set-rem', [['cal', 'From calendar'], ['none', 'None'], [5, '5 min'], [10, '10 min'], [15, '15 min'], [30, '30 min'], [60, '1 hour'], [1440, '1 day']], rem, async (v) => { S.settings.defaultReminder = v === 'cal' || v === 'none' ? v : +v; await saveSettings(); })),
       h('div', { class: 'row col', hidden: S.settings.theme === 'pink' || S.settings.theme === 'blue' }, h('label', {}, 'Accent color'), h('div', { class: 'swatches accents', id: 'set-accent' }, ACCENTS.map(([c, n]) => h('button', { type: 'button', class: `sw ${(S.settings.accent || '#007aff') === c ? 'on' : ''}`, 'aria-label': n, 'aria-pressed': String((S.settings.accent || '#007aff') === c), style: { background: c }, ...((S.settings.accent || '#007aff') === c ? { html: ICON.check } : {}), onclick: (e) => { const me = e.currentTarget; S.settings.accent = c; applyAccent(c); saveSettings(); const box = me.parentNode; for (const b of box.children) { const on = b === me; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.innerHTML = on ? ICON.check : ''; } } })))),
       h('div', { class: 'row' }, h('label', { for: 'set-theme' }, 'Theme'), sel('set-theme', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark'], ['pink', 'Pastel Pink'], ['blue', 'Pastel Blue']], S.settings.theme || 'light', async (v) => { S.settings.theme = v; applyTheme(v); { const row = document.getElementById('set-accent')?.closest('.row'); if (row) row.hidden = v === 'pink' || v === 'blue'; } await saveSettings(); ctx.rebuild(); })),
+      (() => {
+        const idx = () => { const i = TEXT_SIZES.indexOf(S.settings.textScale || 1); return i < 0 ? 2 : i; };
+        const val = h('span', { class: 'muted', id: 'ts-val' }, Math.round(TEXT_SIZES[idx()] * 100) + '%');
+        const rng = h('input', { type: 'range', id: 'set-textsize', min: '0', max: String(TEXT_SIZES.length - 1), step: '1', value: String(idx()), 'aria-label': 'Text size',
+          oninput: (e) => { const k = TEXT_SIZES[+e.target.value]; S.settings.textScale = k; val.textContent = Math.round(k * 100) + '%'; applyTextScale(k); }, onchange: () => saveSettings() });
+        return h('div', { class: 'row col ts-row' }, h('div', { class: 'ts-head' }, h('label', { for: 'set-textsize' }, 'Text size'), val), h('div', { class: 'ts-line' }, h('span', { class: 'ts-a' }, 'A'), rng, h('span', { class: 'ts-A' }, 'A')));
+      })(),
       h('div', { class: 'row' }, h('label', { for: 'set-sounds' }, 'Sounds'), h('label', { class: 'switch' }, h('input', { type: 'checkbox', id: 'set-sounds', checked: S.settings.sounds !== false, onchange: async (e) => { S.settings.sounds = e.target.checked; setSoundOn(e.target.checked); if (e.target.checked) sound('add'); await saveSettings(); } }), h('i'))),
       h('div', { class: 'row' }, h('label', { for: 'set-daystart' }, 'Day starts'), sel('set-daystart', [[0,'00:00'],[1,'01:00'],[2,'02:00'],[3,'03:00'],[4,'04:00'],[5,'05:00'],[6,'06:00'],[7,'07:00'],[8,'08:00'],[9,'09:00'],[10,'10:00'],[11,'11:00'],[12,'12:00']], S.settings.dayStart ?? 0, async (v) => { S.settings.dayStart = +v; await saveSettings(); ctx.rebuild(); })),
       h('div', { class: 'row' }, h('label', { for: 'set-dayend' }, 'Day ends'), sel('set-dayend', [[13,'13:00'],[14,'14:00'],[15,'15:00'],[16,'16:00'],[17,'17:00'],[18,'18:00'],[19,'19:00'],[20,'20:00'],[21,'21:00'],[22,'22:00'],[23,'23:00'],[24,'00:00']], S.settings.dayEnd ?? 24, async (v) => { S.settings.dayEnd = +v; await saveSettings(); ctx.rebuild(); })),

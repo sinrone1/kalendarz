@@ -1,11 +1,12 @@
+import { sound } from '../sound.js?v=20261222103007';
 // Widok „Zadania”: Dziś, Nadchodzące, Bez terminu oraz projekty (listy Google Tasks) z podzadaniami.
-import * as D from '../dates.js?v=20261222090402';
-import { S, saveSettings } from '../store.js?v=20261222090402';
-import { h, toast, ICON, confetti } from '../ui.js?v=20261222090402';
+import * as D from '../dates.js?v=20261222103007';
+import { S, saveSettings } from '../store.js?v=20261222103007';
+import { h, toast, ICON, confetti, onHold, wasHeld } from '../ui.js?v=20261222103007';
 import {
-  T, listById, childrenOf, topLevel, toggleDone, bucketOf, sortFlat, listColor, openCount, syncTasks, tasksEnabled, isArchived, isPinned, setPinned, setArchived,
-} from '../tasks.js?v=20261222090402';
-import { openTaskEditor, openListSheet, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261222090402';
+  T, listById, childrenOf, topLevel, toggleDone, skipTask, updateTask, bucketOf, sortFlat, listColor, openCount, syncTasks, tasksEnabled, isArchived, isPinned, setPinned, setArchived,
+} from '../tasks.js?v=20261222103007';
+import { openTaskEditor, openListSheet, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261222103007';
 
 export const SMART = [['today', 'Today'], ['upcoming', 'Upcoming'], ['none', 'No date'], ['projects', 'Projects'], ['completed', 'Done']];
 
@@ -14,20 +15,28 @@ export function taskRow(ctx, t, { showList = false, indent = false, parent = nul
   const late = !t.done && t.due != null && t.due < today;
   const pc = t.p ? PRIO_COLOR[t.p] : null;
   const check = h('button', {
-    type: 'button', class: `t-check ${t.done ? 'on' : ''}`, 'aria-label': t.done ? 'Mark as not done' : 'Mark as done', 'aria-pressed': String(t.done),
-    style: pc && !t.done ? { '--ring': pc } : {}, html: t.done ? ICON.check : '',
+    type: 'button', class: `t-check ${t.done ? 'on' : ''} ${t.skip ? 'skip' : ''}`, 'aria-label': t.done ? 'Mark as not done' : 'Mark as done', 'aria-pressed': String(t.done),
+    style: pc && !t.done ? { '--ring': pc } : {}, html: t.skip ? ICON.close : t.done ? ICON.check : '',
     onclick: (e) => {
-      e.stopPropagation();
+      e.stopPropagation(); if (wasHeld(e.currentTarget)) return;
       const was = t.done;
       // najpierw krótka animacja ptaszka i wiersza, potem zapis (zapis od razu przebudowuje listę)
       const btn = e.currentTarget, row = btn.closest('.t-row');
       if (btn.dataset.busy) return; btn.dataset.busy = '1';
-      btn.classList.toggle('on', !was); btn.innerHTML = was ? '' : ICON.check; btn.classList.add('pop');
+      btn.classList.toggle('on', !was); btn.classList.remove('skip'); btn.innerHTML = was ? '' : ICON.check; btn.classList.add('pop');
       if (!was) confetti(btn);
       row?.classList.add(was ? 'undoing' : 'completing');
       setTimeout(() => toggleDone(t), 320);
       toast(was ? 'Task restored' : 'Done', { ms: 2600, action: { label: 'Undo', fn: () => { const x = T.tasks.find((y) => y.listId === t.listId && y.id === t.id); if (x) toggleDone(x); } } });
     },
+  });
+  // przytrzymanie kółka: „Don't do” (jak Cancel w Things): zadanie znika z listy do zrobienia, ale nie liczy się jako wykonane
+  onHold(check, (btn) => {
+    if (t.skip || btn.dataset.busy) return; btn.dataset.busy = '1';
+    const was = t.done, row = btn.closest('.t-row');
+    btn.classList.add('on', 'skip', 'pop'); btn.innerHTML = ICON.close; row?.classList.add('completing'); sound('undo');
+    setTimeout(() => skipTask(t), 320);
+    toast("Marked as Don't do", { ms: 2600, action: { label: 'Undo', fn: () => { const x = T.tasks.find((y) => y.listId === t.listId && y.id === t.id); if (x) updateTask(x, { done: was, skip: false }); } } });
   });
   const kids = t.parent ? [] : childrenOf(t);
   const meta = [];

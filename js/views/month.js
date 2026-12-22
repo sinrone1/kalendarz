@@ -1,16 +1,16 @@
-import { sound } from '../sound.js?v=20261222090402';
+import { sound } from '../sound.js?v=20261222103007';
 // Widok miesiąca: siatka 6×7 (poniedziałek pierwszy) + lista wydarzeń zaznaczonego dnia pod spodem.
-import * as D from '../dates.js?v=20261222090402';
-import { S, dayData, agendaForDay, evColor, calById, calName } from '../store.js?v=20261222090402';
-import { listById } from '../tasks.js?v=20261222090402';
-import { h, taskDot, bindPointer, rgba, lighten } from '../ui.js?v=20261222090402';
+import * as D from '../dates.js?v=20261222103007';
+import { S, dayData, agendaForDay, evColor, calById, calName } from '../store.js?v=20261222103007';
+import { listById } from '../tasks.js?v=20261222103007';
+import { h, taskDot, bindPointer, rgba, lighten } from '../ui.js?v=20261222103007';
 
 export function agendaRow(ctx, item, day) {
   const { ev } = item;
   const c = evColor(ev);
   const cal = calById(ev.calId);
   let when;
-  if (ev.task) when = [h('b', {}, ev.task.time != null ? D.fmtTime(ev.task.time) : 'task'), h('span', {}, ev.done ? 'done' : '')];
+  if (ev.task) when = [h('b', {}, ev.task.time != null ? D.fmtTime(ev.task.time) : 'task'), h('span', {}, ev.task.skip ? "don't do" : ev.done ? 'done' : '')];
   else if (item.allDay) { const span = ev.e - ev.s; when = [h('b', {}, 'all day'), span > 1 ? h('span', {}, `day ${day - ev.s + 1}/${span}`) : null]; }
   else {
     const a = item.cont ? '00:00' : D.fmtTime(item.a), b = ev.endDay > day ? '' : D.fmtTime(item.b === 1440 ? 0 : item.b);

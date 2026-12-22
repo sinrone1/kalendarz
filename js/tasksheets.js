@@ -1,13 +1,14 @@
+import { sound } from './sound.js?v=20261222103007';
 // Arkusze zadań: edytor zadania (z podzadaniami), szybkie dodawanie, edycja projektu.
-import * as D from './dates.js?v=20261222090402';
-import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti } from './ui.js?v=20261222090402';
-import { timeBtn } from './timepick.js?v=20261222090402';
-import { S, saveSettings } from './store.js?v=20261222090402';
-import { describeRule } from './rrule.js?v=20261222090402';
+import * as D from './dates.js?v=20261222103007';
+import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti, onHold, wasHeld } from './ui.js?v=20261222103007';
+import { timeBtn } from './timepick.js?v=20261222103007';
+import { S, saveSettings } from './store.js?v=20261222103007';
+import { describeRule } from './rrule.js?v=20261222103007';
 import {
   T, listById, taskById, childrenOf, topLevel, createTask, updateTask, deleteTask, toggleDone, changeList, setParent, createList, renameList, deleteList,
   setListInCalendar, setListColor, PALETTE, cleanTag, parseTaskText, listColor, UNDO_MS, openCount, isArchived, activeLists,
-} from './tasks.js?v=20261222090402';
+} from './tasks.js?v=20261222103007';
 
 export function swatches(current, onPick, { allowDefault = true, idp = 'sw' } = {}) {
   const box = h('div', { class: 'swatches', id: idp });
@@ -37,7 +38,7 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
   const isNew = !task;
   const sel = S.settings.tasksList;
   const dr = task
-    ? { title: task.title, notes: task.notes, listId: task.listId, parentId: task.parent, due: task.due, time: task.time, end: task.end ?? null, color: task.color ?? null, grad: task.grad ?? null, p: task.p, tags: [...task.tags], rep: task.rep, done: task.done }
+    ? { title: task.title, notes: task.notes, listId: task.listId, parentId: task.parent, due: task.due, time: task.time, end: task.end ?? null, color: task.color ?? null, grad: task.grad ?? null, p: task.p, tags: [...task.tags], rep: task.rep, done: task.done, skip: task.skip }
     : { title: '', notes: '', listId: listId || (listById(sel) ? sel : (activeLists()[0] || T.lists[0]).id), parentId, due: sel === 'today' && !preset ? D.today() : null, time: null, end: null, color: null, grad: null, p: 0, tags: [], rep: null, done: false, ...(preset || {}) };
   if (!listById(dr.listId)) dr.listId = T.lists[0].id;
   const err = h('div', { class: 'form-err', role: 'alert' });
@@ -45,10 +46,13 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
 
   const sp0 = splitEmoji(dr.title); dr.title = sp0.rest; const emo = emojiButton(sp0.emoji);
   const title = growTitle({ class: 'f-title', id: 'tf-title', placeholder: 'Task title', autocomplete: 'off', enterkeyhint: 'done', oninput: (e) => { dr.title = e.target.value; } }, dr.title);
-  const check = h('button', { type: 'button', class: `t-check big ${dr.done ? 'on' : ''}`, id: 'tf-done', 'aria-label': 'Done', 'aria-pressed': String(dr.done), onclick: (e) => { dr.done = !dr.done; if (dr.done) confetti(e.currentTarget); check.classList.toggle('on', dr.done); check.setAttribute('aria-pressed', String(dr.done)); check.innerHTML = dr.done ? ICON.check : '';
+  const check = h('button', { type: 'button', class: `t-check big ${dr.done ? 'on' : ''} ${dr.skip ? 'skip' : ''}`, id: 'tf-done', 'aria-label': 'Done', 'aria-pressed': String(dr.done), onclick: (e) => { if (wasHeld(check)) return; dr.done = !dr.done; dr.skip = false; check.classList.remove('skip'); if (dr.done) confetti(e.currentTarget); check.classList.toggle('on', dr.done); check.setAttribute('aria-pressed', String(dr.done)); check.innerHTML = dr.done ? ICON.check : '';
     // istniejące zadanie: ptaszek od razu zapisuje (razem z innymi zmianami) i zamyka okno, bez Save
     if (!isNew) setTimeout(() => save(dr.done ? 'Done' : 'Task restored'), 420); } });
-  check.innerHTML = dr.done ? ICON.check : '';
+  check.innerHTML = dr.skip ? ICON.close : dr.done ? ICON.check : '';
+  // „Don't do”: przycisk na dole albo przytrzymanie kółka; tak jak ptaszek zapisuje i zamyka od razu
+  const dontDo = () => { if (dr.skip) return; dr.done = true; dr.skip = true; check.classList.add('on', 'skip'); check.innerHTML = ICON.close; sound('undo'); setTimeout(() => save("Marked as Don't do"), 420); };
+  if (!isNew) onHold(check, dontDo);
   const notes = notesField({ id: 'tf-notes', placeholder: 'Notes', rows: 3 }, dr.notes, (v) => { dr.notes = v; });
 
   const projCard = h('div', { class: 'card' });
@@ -100,7 +104,7 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
     subCard.append(h('div', { class: 'row sub-h' }, h('label', {}, 'Subtasks')));
     for (const k of childrenOf(task)) {
       subCard.append(h('div', { class: `row subtask ${k.done ? 'done' : ''}`, dataset: { key: k.key } },
-        h('button', { type: 'button', class: `t-check ${k.done ? 'on' : ''}`, 'aria-label': 'Done', onclick: (e) => { if (!k.done) confetti(e.currentTarget); toggleDone(k); renderSubs(); }, html: k.done ? ICON.check : '' }),
+        h('button', { type: 'button', class: `t-check ${k.done ? 'on' : ''} ${k.skip ? 'skip' : ''}`, 'aria-label': 'Done', onclick: (e) => { if (!k.done) confetti(e.currentTarget); toggleDone(k); renderSubs(); }, html: k.skip ? ICON.close : k.done ? ICON.check : '' }),
         h('button', { type: 'button', class: 'sub-title', onclick: () => openTaskEditor(ctx, { task: k }) }, k.title || '(No title)')));
     }
     const add = h('input', { type: 'text', id: 'tf-newsub', placeholder: 'Add subtask', autocomplete: 'off', enterkeyhint: 'done', onkeydown: (e) => {
@@ -119,6 +123,7 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
     h('div', { class: 'card' }, h('div', { class: 'row col-row' }, h('label', {}, 'Priority'), prio), h('div', { class: 'row' }, h('label', { for: 'tf-tags' }, 'Tags'), tags), h('div', { class: 'row col-row' }, h('label', {}, 'Color'), colorPick)),
     gradientPicker(dr.color && dr.grad ? `${dr.color.slice(1)}-${dr.grad}` : null, (g) => { if (g) { const [a, b, d] = g.split('-'); dr.color = '#' + a; dr.grad = `${b}-${d}`; } else dr.grad = null; }, 'tf-grad'),
     subCard, err,
+    !isNew && !dr.skip ? h('button', { class: 'btn wide', id: 'tf-skip', onclick: dontDo }, h('span', { html: ICON.close }), "Don't do") : null,
     !isNew ? h('button', { class: 'btn danger wide', id: 'tf-del', onclick: () => { const undo = deleteTask(task); s.close(); toast('Task deleted', { action: { label: 'Undo', fn: () => undo() }, ms: UNDO_MS }); } }, h('span', { html: ICON.trash }), 'Delete task') : null);
 
   function save(msg) {
@@ -130,7 +135,7 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
     try {
       if (isNew) createTask({ listId: dr.listId, title: t, notes: dr.notes, due: dr.due, time, end, color: dr.color, grad: dr.grad, p: dr.p, tags: tg, rep, parent: dr.parentId, done: dr.done });
       else {
-        updateTask(task, { title: t, notes: dr.notes, due: dr.due, time, end, color: dr.color, grad: dr.grad, p: dr.p, tags: tg, rep, done: dr.done });
+        updateTask(task, { title: t, notes: dr.notes, due: dr.due, time, end, color: dr.color, grad: dr.grad, p: dr.p, tags: tg, rep, done: dr.done, skip: !!dr.skip });
         if (dr.listId !== task.listId) { if (!task.parent) { const nt = changeList(task, dr.listId); if (S.settings.tasksList === task.listId) void nt; } }
         else if ((dr.parentId || null) !== (task.parent || null)) setParent(task, dr.parentId);
       }
