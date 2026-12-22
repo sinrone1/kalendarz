@@ -1,9 +1,9 @@
-import { needsSignIn, nsOf, rawOf } from './accounts.js?v=20261222130138';
+import { needsSignIn, nsOf, rawOf } from './accounts.js?v=20261222130552';
 // Stan aplikacji, cache, synchronizacja dwukierunkowa z Google Calendar, kolejka zmian offline.
-import * as D from './dates.js?v=20261222130138';
-import { api, ApiError } from './api.js?v=20261222130138';
-import * as db from './db.js?v=20261222130138';
-import { parseRule, buildRule, countBefore, untilString, untilFromMs } from './rrule.js?v=20261222130138';
+import * as D from './dates.js?v=20261222130552';
+import { api, ApiError } from './api.js?v=20261222130552';
+import * as db from './db.js?v=20261222130552';
+import { parseRule, buildRule, countBefore, untilString, untilFromMs } from './rrule.js?v=20261222130552';
 
 const blocked = (op) => needsSignIn(op.calId) || (op.dest && needsSignIn(op.dest)); // zmiana czeka na ponowne logowanie do swojego konta
 export const KEY_SEP = '\u0001';

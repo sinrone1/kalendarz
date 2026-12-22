@@ -1,16 +1,16 @@
-import { sound } from '../sound.js?v=20261222130138';
+import { sound } from '../sound.js?v=20261222130552';
 // Widok „Zadania”: Dziś, Nadchodzące, Bez terminu oraz projekty (listy Google Tasks) z podzadaniami.
-import * as D from '../dates.js?v=20261222130138';
-import { S, saveSettings } from '../store.js?v=20261222130138';
-import { h, toast, ICON, confetti, onHold, wasHeld } from '../ui.js?v=20261222130138';
+import * as D from '../dates.js?v=20261222130552';
+import { S, saveSettings } from '../store.js?v=20261222130552';
+import { h, toast, ICON, confetti, onHold, wasHeld } from '../ui.js?v=20261222130552';
 import {
   T, listById, childrenOf, topLevel, toggleDone, skipTask, updateTask, bucketOf, sortFlat, listColor, openCount, syncTasks, tasksEnabled, isArchived, isPinned, setPinned, setArchived,
-} from '../tasks.js?v=20261222130138';
-import { openTaskEditor, openListSheet, askClose, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261222130138';
+} from '../tasks.js?v=20261222130552';
+import { openTaskEditor, openListSheet, askClose, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261222130552';
 
 export const SMART = [['all', 'All tasks'], ['today', 'Today'], ['upcoming', 'Upcoming'], ['none', 'No date'], ['projects', 'Projects'], ['completed', 'Done']];
 
-export function taskRow(ctx, t, { showList = false, indent = false, parent = null, noDate = false } = {}) {
+export function taskRow(ctx, t, { showList = false, indent = false, parent = null, noDate = false, fold = null } = {}) {
   const today = D.today();
   const late = !t.done && t.due != null && t.due < today;
   const pc = t.p ? PRIO_COLOR[t.p] : null;
@@ -55,8 +55,13 @@ export function taskRow(ctx, t, { showList = false, indent = false, parent = nul
   if (parent && showList) meta.push(h('span', { class: 'm' }, '↳ ' + parent.title));
   return h('div', { class: `t-row ${t.done ? 'done' : ''} ${indent ? 'sub' : ''}`, role: 'button', tabindex: '0', dataset: { key: t.key }, onclick: () => openTaskEditor(ctx, { task: t }),
     onkeydown: (e) => { if (e.key === 'Enter') openTaskEditor(ctx, { task: t }); } },
-  check, h('div', { class: 't-main' }, h('div', { class: 't-title' }, t.title || '(No title)'), meta.length ? h('div', { class: 't-meta' }, meta) : null));
+  check, h('div', { class: 't-main' }, h('div', { class: 't-title' }, t.title || '(No title)'), meta.length ? h('div', { class: 't-meta' }, meta) : null),
+  fold ? h('button', { type: 'button', class: `t-fold ${fold.open ? 'open' : ''}`, 'aria-expanded': String(fold.open), 'aria-label': fold.open ? 'Hide subtasks' : 'Show subtasks', html: CHEV,
+    onclick: (e) => { e.stopPropagation(); fold.toggle(); }, onkeydown: (e) => e.stopPropagation() }) : null);
 }
+const CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5l6 6 6-6"/></svg>';
+// zadania z rozwiniętymi podzadaniami; standardowo wszystko jest zwinięte (jak w Google Tasks)
+const unfolded = new Set((() => { try { return JSON.parse(localStorage.getItem('kal.unfolded') || '[]'); } catch { return []; } })());
 
 export function createTasksView(ctx) {
   const el = h('div', { class: 'page tasks' });
@@ -106,6 +111,14 @@ export function createTasksView(ctx) {
     return null;
   }
 
+  // zadanie główne i, jeśli rozwinięte, jego podzadania
+  function family(box, t, kids, opts = {}) {
+    const k = t.listId + '/' + t.id, open = unfolded.has(k);
+    const toggle = () => { if (open) unfolded.delete(k); else unfolded.add(k); try { localStorage.setItem('kal.unfolded', JSON.stringify([...unfolded].slice(-300))); } catch { /* bez zapisu */ } paint(); };
+    box.append(taskRow(ctx, t, { ...opts, fold: kids.length ? { open, toggle } : null }));
+    if (open) for (const c of kids) box.append(taskRow(ctx, c, { indent: true }));
+  }
+
   function group(title, items, opts = {}) {
     if (!items.length) return null;
     return h('section', { class: 't-sec' }, h('div', { class: 'ag-day sticky t-sechead' }, title, h('span', {}, String(items.length))), items.map((t) => taskRow(ctx, t, opts)));
@@ -142,8 +155,7 @@ export function createTasksView(ctx) {
       for (const t of items) { const k = t.parent && t.listId + t.parent; if (k && ids.has(k)) kids.set(k, [...(kids.get(k) || []), t]); else tops.push(t); }
       const sec = h('section', { class: 't-sec' });
       for (const t of tops.sort(sortFlat)) {
-        sec.append(taskRow(ctx, t, { showList: true, parent: t.parent ? all.get(t.listId + t.parent) : null }));
-        for (const k of (kids.get(t.listId + t.id) || []).sort(sortFlat)) sec.append(taskRow(ctx, k, { indent: true }));
+        family(sec, t, (kids.get(t.listId + t.id) || []).sort(sortFlat), { showList: true, parent: t.parent ? all.get(t.listId + t.parent) : null });
       }
       scroller.append(items.length ? sec : h('div', { class: 'empty big', id: 't-empty' }, 'All done.'));
     } else if (cur === 'upcoming') {
@@ -203,11 +215,11 @@ export function createTasksView(ctx) {
       const keepDone = (t) => t.done && ((t.completed || 0) > recent || t.due === t0); // zrobione w ostatniej dobie zostają na liście
       const openTops = tops.filter((t) => !t.done || keepDone(t)).sort((a, b) => a.done - b.done), doneTops = tops.filter((t) => t.done && !keepDone(t));
       const sec = h('section', { class: 't-sec' });
-      for (const t of openTops) { sec.append(taskRow(ctx, t)); for (const k of childrenOf(t)) sec.append(taskRow(ctx, k, { indent: true })); }
+      for (const t of openTops) family(sec, t, childrenOf(t));
       if (openTops.length) scroller.append(sec); else scroller.append(h('div', { class: 'empty big', id: 't-empty' }, tops.length ? 'All done.' : 'This project is empty. Tap + to add a task.'));
       if (doneTops.length) {
         scroller.append(h('button', { class: 'ag-more t-donetoggle', id: 't-done-toggle', onclick: () => { showDone = !showDone; paint(); } }, `${showDone ? 'Hide' : 'Show'} completed (${doneTops.length})`));
-        if (showDone) { const ds = h('section', { class: 't-sec' }); for (const t of doneTops) { ds.append(taskRow(ctx, t)); for (const k of childrenOf(t)) ds.append(taskRow(ctx, k, { indent: true })); } scroller.append(ds); }
+        if (showDone) { const ds = h('section', { class: 't-sec' }); for (const t of doneTops) family(ds, t, childrenOf(t)); scroller.append(ds); }
       }
     }
     scroller.scrollTop = keep;

@@ -838,3 +838,6 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text !i
 .t-meta .m.list { flex: 0 1 auto; min-width: 3.2em; display: block; overflow: hidden; text-overflow: ellipsis; } .t-meta .m.list i { display: inline-block; vertical-align: middle; margin-right: 4px; }
 .t-meta .m.tag { flex: 0 1 auto; min-width: 2.4em; overflow: hidden; text-overflow: ellipsis; }
 .ag-row .when { min-width: 3.1em; white-space: nowrap; }
+/* zwijanie podzadań */
+.t-fold { flex: none; align-self: stretch; width: 48px; min-height: 44px; margin: -10px -16px -10px 0; padding: 0; border: 0; background: none; color: var(--t2); display: flex; align-items: center; justify-content: center; }
+.t-fold svg { width: 22px; height: 22px; transition: transform .2s ease; } .t-fold.open svg { transform: rotate(180deg); }
