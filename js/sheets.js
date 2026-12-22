@@ -1,15 +1,16 @@
-import { grouped } from './accounts.js?v=20261222191356';
-import { eventToTask } from './convert.js?v=20261222191356';
-import { tasksEnabled } from './tasks.js?v=20261222191356';
+import { grouped } from './accounts.js?v=20261222193644';
+import { eventToTask } from './convert.js?v=20261222193644';
+import { tasksEnabled } from './tasks.js?v=20261222193644';
 // Arkusze: szczegóły wydarzenia, edytor, szybkie dodawanie (język naturalny + dyktowanie), wybór zakresu serii.
-import * as D from './dates.js?v=20261222191356';
-import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261222191356';
-import { ruleToState, composeRule, repeatRows } from './repeat.js?v=20261222191356';
-import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261222191356';
-import { parseQuick } from './parser.js?v=20261222191356';
-import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker } from './ui.js?v=20261222191356';
-import { placePhotoUrl, mapSnapshotUrl, shrinkImage, uploadImage, eventImageUrl, imageUrlNow } from './api.js?v=20261222191356';
-import { timeBtn } from './timepick.js?v=20261222191356';
+import * as D from './dates.js?v=20261222193644';
+import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261222193644';
+import { placeSuggest } from './places.js?v=20261222193644';
+import { ruleToState, composeRule, repeatRows } from './repeat.js?v=20261222193644';
+import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261222193644';
+import { parseQuick } from './parser.js?v=20261222193644';
+import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker } from './ui.js?v=20261222193644';
+import { placePhotoUrl, mapSnapshotUrl, shrinkImage, uploadImage, eventImageUrl, imageUrlNow } from './api.js?v=20261222193644';
+import { timeBtn } from './timepick.js?v=20261222193644';
 
 export const remText = (m) => m === 0 ? 'At time of event' : m < 60 ? `${m} min before` : m < 1440 ? `${m / 60} h before` : m % 10080 === 0 ? `${m / 10080} ${m / 10080 === 1 ? 'week' : 'weeks'} before` : `${m / 1440} ${m / 1440 === 1 ? 'day' : 'days'} before`;
 export const REM_OPTIONS = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
@@ -205,7 +206,8 @@ export function openEditor(ctx, { ev = null, draft = null, duplicateOf = null, h
   fillTravel();
   const travelRow = h('div', { class: 'row travel-row' }, h('label', { for: 'f-travel' }, 'Travel time'), travelSel);
   const syncTravel = () => { travelRow.hidden = !!dr.allDay; customRow.hidden = !!dr.allDay || TRAVEL.includes(dr.travel || 0) && travelSel.value !== 'custom'; };
-  const loc = h('input', { type: 'text', id: 'f-loc', placeholder: 'Location', value: dr.location, autocomplete: 'off', oninput: (e) => { dr.location = e.target.value; } });
+  const loc = h('input', { type: 'text', id: 'f-loc', placeholder: 'Location', value: dr.location, autocomplete: 'off', enterkeyhint: 'done', autocapitalize: 'words', autocorrect: 'off', spellcheck: 'false', oninput: (e) => { dr.location = e.target.value; } });
+  const locList = placeSuggest(loc, (v) => { dr.location = v; });
   // obraz tła: wybór z telefonu, zmniejszenie i kompresja w locie, zapis w ukrytym folderze aplikacji na Dysku Google
   const imgInput = h('input', { type: 'file', accept: 'image/*', id: 'f-img-file', hidden: true });
   const imgPrev = h('div', { class: 'img-prev' });
@@ -236,7 +238,7 @@ export function openEditor(ctx, { ev = null, draft = null, duplicateOf = null, h
     hint ? h('div', { class: 'conv-hint' }, hint) : null,
     h('div', { class: 'card' }, h('div', { class: 'row tl ev-tl' }, emo.el, title)),
     timeCard, repCard,
-    h('div', { class: 'card' }, h('div', { class: 'row' }, h('label', { for: 'f-cal' }, 'Calendar'), h('div', { class: 'inl' }, dot, calSel)), h('div', { class: 'row' }, h('span', { class: 'ic', html: ICON.pin }), loc), travelRow, customRow),
+    h('div', { class: 'card' }, h('div', { class: 'row' }, h('label', { for: 'f-cal' }, 'Calendar'), h('div', { class: 'inl' }, dot, calSel)), h('div', { class: 'row' }, h('span', { class: 'ic', html: ICON.pin }), loc), locList, travelRow, customRow),
     remCard,
     gradientPicker(dr.grad, (g) => { dr.grad = g; }, 'f-grad'),
     h('div', { class: 'card' }, h('div', { class: 'row col' }, h('label', {}, 'Color'), colorRow)),

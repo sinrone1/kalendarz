@@ -905,3 +905,9 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text !i
 .y-days i.today { background: var(--blue); color: #fff; font-weight: 700; }
 #tabs button[data-view="month"] { touch-action: none; -webkit-touch-callout: none; } #tabs button[data-view="month"] .i { position: relative; }
 body[data-view="year"] #fab { display: none; } /* plus zasłaniałby grudzień */
+/* podpowiedzi miejsc */
+.pl-box { border-top: .5px solid var(--sep2); } .pl-i { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 7px 14px; border: 0; border-bottom: .5px solid var(--sep2); background: none; color: var(--t1); font: inherit; text-align: left; } .pl-i:active { background: var(--s3); }
+.pl-ic { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--red); color: #fff; } .pl-ic.old { background: var(--s3); color: var(--t2); } .pl-ic svg { width: 18px; height: 18px; }
+.pl-tx { flex: 1; min-width: 0; } .pl-tx b, .pl-tx small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pl-tx b { font-size: 1rem; font-weight: 600; } .pl-tx small { font-size: 0.8235rem; font-weight: 500; color: var(--t2); margin-top: 1px; }
+.pl-note { padding: 10px 14px; font-size: 0.8235rem; font-weight: 500; color: var(--t2); } .pl-note.by { padding: 6px 14px 8px; font-size: 0.6471rem; color: var(--t3); } .pl-near { justify-content: center; color: var(--blue); font-size: 0.9412rem; font-weight: 600; min-height: 46px; }
+#f-loc { scroll-margin-top: 14px; }
