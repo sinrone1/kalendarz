@@ -8,12 +8,13 @@ function ac() {
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
     ctx = new C(); master = ctx.createGain(); master.gain.value = 0.6; master.connect(ctx.destination);
   }
-  if (ctx.state === 'suspended') ctx.resume();
+  if (ctx.state !== 'running') ctx.resume(); // iOS po powrocie z tła zostawia kontekst w stanie „interrupted”
   return ctx;
 }
 // iOS odblokowuje dźwięk dopiero po geście: pierwszy dotyk budzi kontekst
 const unlock = () => { const a = ac(); if (a) { const b = a.createBuffer(1, 1, 22050), s = a.createBufferSource(); s.buffer = b; s.connect(master); s.start(0); } window.removeEventListener('touchend', unlock, true); window.removeEventListener('click', unlock, true); };
 window.addEventListener('touchend', unlock, true); window.addEventListener('click', unlock, true);
+window.addEventListener('touchend', () => { if (ctx && ctx.state !== 'running') ctx.resume(); }, { capture: true, passive: true });
 
 // jedno puknięcie: ton szybko opadający (korpus) + ułamek szumu na początku (kontakt palca); całość 25–70 ms, bez melodii
 let noiseBuf = null;
@@ -40,8 +41,18 @@ function whoosh({ dur = 0.28, vol = 1.2, from = 350, to = 2400 } = {}) {
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.4); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   b.connect(fl); fl.connect(g); g.connect(master); b.start(t); b.stop(t + dur + 0.01);
 }
+// podniesienie klocka: krótki, miękki ton w górę („pop”), bez szumu
+function pop() {
+  const a = ctx, t = a.currentTime + 0.005, o = a.createOscillator(), g = a.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(340, t); o.frequency.exponentialRampToValueAtTime(620, t + 0.05);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.42, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.09);
+}
+let dropAt = 0; // po odłożeniu klocka komunikat „Task moved” nie dokłada drugiego dźwięku
 const view = (f) => () => tap(f, { vol: 0.6, dur: 0.035, click: 0.3 });
 const SOUNDS = {
+  lift: () => pop(),                                                                             // klocek w górę
+  drop: () => { dropAt = Date.now(); tap(290, { vol: 0.5, dur: 0.06, click: 0.18, bright: 1100 }); },   // klocek odłożony: ciche, głuche puknięcie
   close: () => whoosh({ dur: 0.24, vol: 0.7, from: 2000, to: 500 }),                              // zamknięcie: ten sam łusz w dół, cichszy
   open: () => whoosh(),                                                                          // otwarcie szczegółów albo edycji
   done: () => { tap(420, { vol: 0.85 }); tap(640, { at: 0.075, vol: 0.95, dur: 0.055 }); },      // puk-puk, drugie wyżej
@@ -64,5 +75,5 @@ export function soundForToast(msg, kind) {
   if (/deleted/i.test(m)) return sound('delete');
   if (/restored/i.test(m)) return sound('undo');
   if (/^(Added|Task added|Converted)/.test(m)) return sound('add');
-  if (/saved|moved|scheduled|changed|^Next occurrence/i.test(m)) return sound('ok');
+  if (/saved|moved|scheduled|changed|^Next occurrence/i.test(m)) return Date.now() - dropAt < 1200 ? undefined : sound('ok');
 }

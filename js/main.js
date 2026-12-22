@@ -1,20 +1,20 @@
-import { expired } from './accounts.js?v=20261222124025';
-import { sound, setSoundOn } from './sound.js?v=20261222124025';
+import { expired } from './accounts.js?v=20261222124742';
+import { sound, setSoundOn } from './sound.js?v=20261222124742';
 // Start aplikacji, nawigacja (widoki, daty, gesty przesunięcia), synchronizacja w tle.
-import * as D from './dates.js?v=20261222124025';
-import { api } from './api.js?v=20261222124025';
-import { S, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, calSets, activeSet, flush, ensureRange } from './store.js?v=20261222124025';
-import { h, $, $$, ICON, bindPointer, lock, toast, rgba, applyTheme, applyAccent, applyTextScale } from './ui.js?v=20261222124025';
-import { createGrid } from './views/grid.js?v=20261222124025';
-import { createMonth } from './views/month.js?v=20261222124025';
-import { createAgenda } from './views/agenda.js?v=20261222124025';
-import { createTasksView } from './views/tasks.js?v=20261222124025';
-import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261222124025';
-import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261222124025';
-import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261222124025';
-import { openSearch, openCalendars, openSettings, connectAccount } from './panels.js?v=20261222124025';
-import { initNotify, bodyText } from './notify.js?v=20261222124025';
-import { newDraft } from './store.js?v=20261222124025';
+import * as D from './dates.js?v=20261222124742';
+import { api } from './api.js?v=20261222124742';
+import { S, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, calSets, activeSet, flush, ensureRange } from './store.js?v=20261222124742';
+import { h, $, $$, ICON, bindPointer, lock, toast, rgba, applyTheme, applyAccent, applyTextScale } from './ui.js?v=20261222124742';
+import { createGrid } from './views/grid.js?v=20261222124742';
+import { createMonth } from './views/month.js?v=20261222124742';
+import { createAgenda } from './views/agenda.js?v=20261222124742';
+import { createTasksView } from './views/tasks.js?v=20261222124742';
+import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261222124742';
+import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261222124742';
+import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261222124742';
+import { openSearch, openCalendars, openSettings, connectAccount } from './panels.js?v=20261222124742';
+import { initNotify, bodyText } from './notify.js?v=20261222124742';
+import { newDraft } from './store.js?v=20261222124742';
 
 const host = $('#view'), strip = $('#strip'), titleText = $('#titleText'), subtitle = $('#subtitle'), statusChip = $('#status');
 const st = { view: 'day', cursor: D.today(), inst: null, busy: false };
@@ -250,12 +250,14 @@ document.addEventListener('keydown', (e) => {
 });
 
 // ---- status synchronizacji -----------------------------------------------------------------------------------------
+let pendSince = 0; // „waiting to send” pokazujemy dopiero, gdy wysyłanie się przeciąga: krótkie zapisy nie mrugają napisem
 function paintStatus() {
   const q = S.queue.length + T.queue.length;
   let txt = '', cls = '';
+  if (!q) pendSince = 0; else if (!pendSince) { pendSince = Date.now(); setTimeout(paintStatus, 5100); }
   if (!navigator.onLine || !S.online) { txt = q ? `Offline · ${q} ${q === 1 ? 'change' : 'changes'} waiting` : 'Offline'; cls = 'off'; }
   else if (S.syncing) { txt = 'Syncing…'; cls = 'sync'; }
-  else if (q) { txt = `${q} ${q === 1 ? 'change' : 'changes'} waiting to send`; cls = 'pending'; }
+  else if (q && Date.now() - pendSince > 5000) { txt = `${q} ${q === 1 ? 'change' : 'changes'} waiting to send`; cls = 'pending'; }
   else if (S.lastError) { txt = 'Sync error. Tap to retry'; cls = 'err'; }
   statusChip.textContent = txt; statusChip.className = cls; statusChip.hidden = !txt;
 }

@@ -1,9 +1,9 @@
-import { sound } from '../sound.js?v=20261222124025';
+import { sound } from '../sound.js?v=20261222124742';
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261222124025';
-import { eventImageUrl, imageUrlNow } from '../api.js?v=20261222124025';
-import { S, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261222124025';
-import { h, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261222124025';
+import * as D from '../dates.js?v=20261222124742';
+import { eventImageUrl, imageUrlNow } from '../api.js?v=20261222124742';
+import { S, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261222124742';
+import { h, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261222124742';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -135,9 +135,13 @@ export function createGrid(ctx, mode, anchor) {
     },
     !short && h('div', { class: 'm tmr' }, ev.allDay ? '' : D.fmtTime(a)),
     h('div', { class: 't' }, ev.task ? taskDot(ev) : null, seg.pin ? h('span', { class: 'tx' }, ev.title || '(No title)') : ev.title || '(No title)', short && !seg.pin ? h('span', { class: 'tm' }, ' ' + D.fmtTime(a)) : null),
-    height >= 62 * TS && ev.location ? h('div', { class: 'm loc' }, ev.location) : null,
+    height >= 84 * TS && ev.location ? h('div', { class: 'm loc' }, ev.location) : null,
     null); // bez uchwytu do rozciągania: długość zmienia się w edytorze
     void time;
+    if (!seg.pin && height >= 30 * TS) { // tytuł kończy się wielokropkiem na pełnej linii, zamiast być przeciętym w połowie liter
+      const wk = mode === 'week', lh = (wk ? 13 : 19) * TS, n = Math.max(1, Math.floor((height - (wk ? 4 : 6) - (short ? 0 : lh) - (height >= 84 * TS && ev.location ? lh : 0)) / lh));
+      const t = node.querySelector('.t'); if (n === 1) t.classList.add('one'); else if (n < 8) { t.classList.add('cl'); t.style.webkitLineClamp = String(n); }
+    }
     const gr = gradOf(ev);
     if (gr && ev.task) { node.classList.add('task-grad'); node.style.setProperty('--tg', `linear-gradient(180deg, ${gr.a}, ${gr.b})`); } // zadanie: gradient tylko na belce
     else if (gr) { node.classList.add('has-grad', gr.light ? 'g-light' : 'g-dark'); node.style.background = gr.css; node.style.setProperty('--gbar', gr.bar); }
@@ -308,6 +312,12 @@ export function createGrid(ctx, mode, anchor) {
     cols.append(gh); node.classList.add('lifted');
     return gh;
   }
+  // ramka rozsuwa się w dół, żeby na czas przenoszenia objąć cały tytuł; po odłożeniu wraca zwykły wygląd
+  function fitGhost(gh, h0) {
+    const keep = gh.style.height; gh.style.height = 'auto'; const full = gh.offsetHeight; gh.style.height = keep;
+    if (full <= h0) return;
+    gh.style.minHeight = `${h0}px`; void gh.offsetHeight; gh.style.transition = 'min-height .18s ease-out'; gh.style.minHeight = `${full}px`;
+  }
   function place(pt) {
     const ge = geo();
     const min = (pt.y - ge.top) / ppm;
@@ -340,9 +350,9 @@ export function createGrid(ctx, mode, anchor) {
     g = { ...g, mode, ev, seg, day, node, grab: (pt.y - ge.top) / ppm - seg.a };
     g.ghost = mkGhost(node, '');
     dragging = true; lock.drag = true;
-    sound('pick'); if (navigator.vibrate) navigator.vibrate(8);
+    sound('lift'); if (navigator.vibrate) navigator.vibrate(8);
     document.body.classList.add('no-select');
-    place(pt); lastPt = pt; raf = requestAnimationFrame(autoscroll);
+    place(pt); fitGhost(g.ghost, node.offsetHeight); lastPt = pt; raf = requestAnimationFrame(autoscroll);
   }
   function end(commit) {
     if (!g) return;
@@ -350,6 +360,7 @@ export function createGrid(ctx, mode, anchor) {
     const wasDrag = g.mode === 'drag' || g.mode === 'resize';
     const gg = g; g = null;
     if (wasDrag) {
+      if (commit) sound('drop');
       gg.ghost.remove(); gg.node.classList.remove('lifted');
       dragging = false; lock.drag = false; document.body.classList.remove('no-select');
       if (commit) {
@@ -454,7 +465,7 @@ export function createGrid(ctx, mode, anchor) {
   function adLift() {
     const node = ad.node, r = node.getBoundingClientRect();
     ad.lifted = true; dragging = true; lock.drag = true; document.body.classList.add('no-select');
-    sound('pick'); if (navigator.vibrate) navigator.vibrate(8);
+    sound('lift'); if (navigator.vibrate) navigator.vibrate(8);
     ad.dx = ad.start.x - r.left; ad.dy = ad.start.y - r.top;
     ad.ghost = node.cloneNode(true); ad.ghost.classList.add('chip-ghost');
     Object.assign(ad.ghost.style, { position: 'fixed', width: 'max-content', height: `${r.height}px`, margin: 0, paddingLeft: '', zIndex: 60, gridColumn: '', gridRow: '' });
@@ -476,6 +487,7 @@ export function createGrid(ctx, mode, anchor) {
     window.removeEventListener('mousemove', adMove); window.removeEventListener('mouseup', adUp);
     if (!a.lifted) return;
     adSkipClick = true; setTimeout(() => { adSkipClick = false; }, 400);
+    if (commit) sound('drop');
     a.ghost.remove(); a.box.remove(); a.node.classList.remove('lifted');
     dragging = false; lock.drag = false; document.body.classList.remove('no-select');
     if (commit && a.t) ctx.dropAllDay(a.ev, a.t.day, a.t.min);
