@@ -1,19 +1,19 @@
-import { sound, setSoundOn } from './sound.js?v=20261222080627';
+import { sound, setSoundOn } from './sound.js?v=20261222085503';
 // Start aplikacji, nawigacja (widoki, daty, gesty przesunięcia), synchronizacja w tle.
-import * as D from './dates.js?v=20261222080627';
-import { api } from './api.js?v=20261222080627';
-import { S, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, flush, ensureRange } from './store.js?v=20261222080627';
-import { h, $, $$, ICON, bindPointer, lock, toast, rgba, applyTheme, applyAccent } from './ui.js?v=20261222080627';
-import { createGrid } from './views/grid.js?v=20261222080627';
-import { createMonth } from './views/month.js?v=20261222080627';
-import { createAgenda } from './views/agenda.js?v=20261222080627';
-import { createTasksView } from './views/tasks.js?v=20261222080627';
-import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261222080627';
-import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261222080627';
-import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261222080627';
-import { openSearch, openCalendars, openSettings } from './panels.js?v=20261222080627';
-import { initNotify, bodyText } from './notify.js?v=20261222080627';
-import { newDraft } from './store.js?v=20261222080627';
+import * as D from './dates.js?v=20261222085503';
+import { api } from './api.js?v=20261222085503';
+import { S, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, flush, ensureRange } from './store.js?v=20261222085503';
+import { h, $, $$, ICON, bindPointer, lock, toast, rgba, applyTheme, applyAccent } from './ui.js?v=20261222085503';
+import { createGrid } from './views/grid.js?v=20261222085503';
+import { createMonth } from './views/month.js?v=20261222085503';
+import { createAgenda } from './views/agenda.js?v=20261222085503';
+import { createTasksView } from './views/tasks.js?v=20261222085503';
+import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261222085503';
+import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261222085503';
+import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261222085503';
+import { openSearch, openCalendars, openSettings } from './panels.js?v=20261222085503';
+import { initNotify, bodyText } from './notify.js?v=20261222085503';
+import { newDraft } from './store.js?v=20261222085503';
 
 const host = $('#view'), strip = $('#strip'), titleText = $('#titleText'), subtitle = $('#subtitle'), statusChip = $('#status');
 const st = { view: 'day', cursor: D.today(), inst: null, busy: false };

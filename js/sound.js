@@ -6,7 +6,7 @@ export const setSoundOn = (v) => { on = v !== false; };
 function ac() {
   if (!ctx) {
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
-    ctx = new C(); master = ctx.createGain(); master.gain.value = 0.32; master.connect(ctx.destination);
+    ctx = new C(); master = ctx.createGain(); master.gain.value = 0.6; master.connect(ctx.destination);
   }
   if (ctx.state === 'suspended') ctx.resume();
   return ctx;
@@ -15,28 +15,31 @@ function ac() {
 const unlock = () => { const a = ac(); if (a) { const b = a.createBuffer(1, 1, 22050), s = a.createBufferSource(); s.buffer = b; s.connect(master); s.start(0); } window.removeEventListener('touchend', unlock, true); window.removeEventListener('click', unlock, true); };
 window.addEventListener('touchend', unlock, true); window.addEventListener('click', unlock, true);
 
-// jedna nuta: sinus + delikatna oktawa, szybki atak i miękkie wybrzmienie (marimba/szkło)
-function note(f, at, dur = 0.32, vol = 0.5, type = 'sine') {
-  const a = ctx, t = a.currentTime + at;
-  for (const [mul, v] of [[1, 1], [2, 0.18], [3, 0.05]]) {
-    const o = a.createOscillator(), g = a.createGain();
-    o.type = type; o.frequency.setValueAtTime(f * mul, t);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur / mul ** 0.5);
-    o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
-  }
+// jedno puknięcie: ton szybko opadający (korpus) + ułamek szumu na początku (kontakt palca); całość 25–70 ms, bez melodii
+let noiseBuf = null;
+function tap(f, { at = 0, vol = 0.8, dur = 0.045, click = 0.35, bright = 2600 } = {}) {
+  const a = ctx, t = a.currentTime + 0.005 + at;
+  const o = a.createOscillator(), g = a.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(f * 1.9, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.012);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.0015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.01);
+  if (!click) return;
+  if (!noiseBuf) { noiseBuf = a.createBuffer(1, Math.ceil(a.sampleRate * 0.012), a.sampleRate); const d = noiseBuf.getChannelData(0); for (let n = 0; n < d.length; n++) d[n] = (Math.random() * 2 - 1) * (1 - n / d.length) ** 3; }
+  const b = a.createBufferSource(), fl = a.createBiquadFilter(), ng = a.createGain();
+  b.buffer = noiseBuf; fl.type = 'bandpass'; fl.frequency.value = bright; fl.Q.value = 0.8; ng.gain.value = vol * click;
+  b.connect(fl); fl.connect(ng); ng.connect(master); b.start(t);
 }
+const view = (f) => () => tap(f, { vol: 0.6, dur: 0.035, click: 0.3 });
 const SOUNDS = {
-  done: () => { note(1046.5, 0, 0.4, 0.45); note(1318.5, 0.07, 0.4, 0.42); note(1568, 0.14, 0.6, 0.45); },   // C–E–G w górę
-  add: () => { note(784, 0, 0.3, 0.42); note(1046.5, 0.08, 0.45, 0.42); },                                    // G–C
-  ok: () => { note(880, 0, 0.22, 0.38); },                                                                      // jedno „pyk”
-  undo: () => { note(1046.5, 0, 0.25, 0.35); note(784, 0.07, 0.35, 0.35); },                                   // C–G w dół
-  delete: () => { note(659.3, 0, 0.25, 0.38); note(440, 0.08, 0.4, 0.38); },                                   // E–A w dół
-  error: () => { note(246.9, 0, 0.16, 0.5, 'triangle'); note(233.1, 0.13, 0.22, 0.5, 'triangle'); },           // dwa niskie
-  tick: () => { note(2093, 0, 0.05, 0.12); },                                                                   // cichy klik przy przewijaniu dni
-  // przełączanie widoków: każdy widok ma swoją nutę, coraz wyżej od Day do Tasks (pentatonika C-dur, zawsze współbrzmi)
-  view_day: () => note(523.3, 0, 0.26, 0.32), view_days3: () => note(587.3, 0, 0.26, 0.32), view_week: () => note(659.3, 0, 0.26, 0.32),
-  view_month: () => note(784, 0, 0.26, 0.32), view_agenda: () => note(880, 0, 0.26, 0.32), view_tasks: () => { note(1046.5, 0, 0.26, 0.3); note(1318.5, 0.05, 0.3, 0.22); },
-  pick: () => { note(1568, 0, 0.07, 0.22); },                                                                   // podniesienie przy przeciąganiu
+  done: () => { tap(420, { vol: 0.85 }); tap(640, { at: 0.075, vol: 0.95, dur: 0.055 }); },      // puk-puk, drugie wyżej
+  add: () => tap(480, { vol: 0.9, dur: 0.05 }),                                                  // jedno pełne puknięcie
+  ok: () => tap(560, { vol: 0.65, dur: 0.035 }),                                                 // lekkie tapnięcie
+  undo: () => tap(360, { vol: 0.65, dur: 0.04 }),                                                // lekkie, niższe
+  delete: () => tap(300, { vol: 1, dur: 0.07, click: 0.2, bright: 1200 }),                       // głuche stuknięcie
+  error: () => { tap(280, { vol: 1, dur: 0.06, click: 0.2, bright: 1000 }); tap(280, { at: 0.1, vol: 1, dur: 0.06, click: 0.2, bright: 1000 }); }, // dwa głuche
+  pick: () => tap(760, { vol: 0.5, dur: 0.025, click: 0.4 }),                                    // najkrótsze, przy złapaniu
+  // widoki: to samo tapnięcie, minimalnie wyższe im dalej w prawo na pasku
+  view_day: view(400), view_days3: view(440), view_week: view(480), view_month: view(525), view_agenda: view(575), view_tasks: view(630),
 };
 export function sound(name) { if (!on || !SOUNDS[name]) return; try { if (ac()) SOUNDS[name](); } catch { /* brak dźwięku to nie błąd */ } }
 
