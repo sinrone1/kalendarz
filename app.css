@@ -857,4 +857,4 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text !i
 .strip-opt i { display: inline-flex; } .strip-opt.on { color: var(--blue); } .strip-opt.hot, .strip-opt:active { background: var(--s1); }
 #tabs button[data-view="days3"] { touch-action: none; -webkit-touch-callout: none; }
 /* kropka przy ikonie, którą można przytrzymać */
-#tabs button[data-view="days3"] .i { position: relative; } #tabs button[data-view="days3"] .i::after { content: ''; position: absolute; top: 0; right: -6px; width: 6px; height: 6px; border-radius: 50%; background: var(--blue); }
+#tabs button[data-view="days3"] .i { position: relative; } #tabs .i svg.dots-n { position: absolute; top: 1px; left: calc(100% - 1px); width: 9.5px; height: 9.5px; fill: var(--blue); }
