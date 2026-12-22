@@ -234,7 +234,7 @@ body[data-view="tasks"] #datePick { pointer-events: none; }
 .t-row.sub { padding-left: 50px; }
 .t-main { flex: 1; min-width: 0; padding-top: 1px; }
 .t-title { font-size: 0.9412rem; font-weight: 600; overflow-wrap: anywhere; line-height: 1.3; }
-.t-row.done .t-title { text-decoration: line-through; color: var(--t3); }
+.t-row.done .t-title { text-decoration: line-through; }
 .t-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 3px; font-size: 0.7647rem; color: var(--t2); font-weight: 500; }
 .t-meta .m { display: inline-flex; align-items: center; gap: 4px; } .t-meta .m svg { width: 14px; height: 14px; }
 .t-meta .due.late { color: var(--red); } .t-meta .tag { color: var(--blue); }
@@ -252,13 +252,13 @@ body[data-view="tasks"] #datePick { pointer-events: none; }
 .t-note b { display: block; margin-bottom: 4px; } .t-note p { margin: 0 0 12px; color: var(--t2); font-weight: 500; font-size: 0.8235rem; line-height: 1.45; } .t-note .btn { text-decoration: none; width: 100%; }
 /* zadania w widokach kalendarza */
 .chip.task { border-left-style: dashed; background: transparent; box-shadow: inset 0 0 0 1px var(--c); color: var(--t1); }
-.chip.task.done, .pill.task.done, .ag-row.task.done { opacity: .55; } .chip.task.done .ct, .pill.task.done, .ag-row.task.done .tt { text-decoration: line-through; }
+.chip.task.done .ct, .pill.task.done, .ag-row.task.done .tt { text-decoration: line-through; }
 .pill.task { background: transparent !important; box-shadow: inset 0 0 0 1px var(--c); color: var(--t1); }
 .ag-row.task .bar { border-radius: 50%; width: 10px; height: 10px; align-self: center; opacity: .8; }
 /* edytor zadania */
 .task-editor .row.tl { gap: 12px; padding-top: 10px; padding-bottom: 10px; justify-content: flex-start; } .task-editor .row.tl .f-title { flex: 1; min-width: 0; }
 .task-editor .row.quick { justify-content: flex-start; gap: 8px; padding-top: 8px; padding-bottom: 10px; }
-.task-editor .row.subtask { justify-content: flex-start; gap: 12px; } .task-editor .row.subtask.done .sub-title { text-decoration: line-through; color: var(--t3); }
+.task-editor .row.subtask { justify-content: flex-start; gap: 12px; } .task-editor .row.subtask.done .sub-title { text-decoration: line-through; }
 .sub-title { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 6px 0; font-size: 0.9412rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .task-editor .sub-h label { color: var(--t2); font-size: 0.7647rem; text-transform: uppercase; letter-spacing: .04em; }
 .task-editor .row input[type=time] { background: var(--s3); border: 0; border-radius: 9px; padding: 8px 10px; min-height: 36px; outline: 0; }
@@ -271,7 +271,7 @@ body[data-view="tasks"] #datePick { pointer-events: none; }
 /* zadania na siatce godzinowej */
 .ev.task { background: var(--bg); border-left-style: dashed; box-shadow: inset 0 0 0 1px var(--c); }
 .ev.task .t { font-weight: 600; }
-.ev.task.done { opacity: .55; } .ev.task.done .t { text-decoration: line-through; }
+.ev.task.done .t { text-decoration: line-through; }
 
 /* 3 dni: pas pięciu kolumn przesuwany o jeden dzień */
 .clip { flex: 1; min-width: 0; overflow: hidden; position: relative; display: flex; }
@@ -283,7 +283,7 @@ body[data-view="tasks"] #datePick { pointer-events: none; }
 .swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; padding: 0; font-size: 0.7059rem; font-weight: 700; color: var(--t2); display: grid; place-items: center; background: var(--s2); }
 .swatch.on { border-color: #fff; box-shadow: 0 0 0 2px var(--bg) inset; }
 .row.col-row { flex-direction: column; align-items: flex-start; gap: 8px; }
-.t-row.done { opacity: .6; } .t-row.done .t-check { background: var(--c-done, #4f8cff); }
+.t-row.done .t-check { background: var(--c-done, #4f8cff); }
 
 .seg.full { display: flex; width: 100%; } .seg.full button { flex: 1; padding: 8px 2px; white-space: nowrap; }
 .qa-row.stack { flex-direction: column; align-items: stretch; gap: 8px; }
@@ -575,8 +575,8 @@ a.lnk, .notes a, .notes-view a { color: var(--blue); text-decoration: underline;
 .t-check { transition: background .2s ease, border-color .2s ease; }
 .t-check.pop { animation: kal-check-pop .32s cubic-bezier(.3, 1.6, .5, 1); }
 .t-row .t-title { transition: color .3s ease; background-image: linear-gradient(currentColor, currentColor); background-repeat: no-repeat; background-position: 0 55%; background-size: 0 1.5px; }
-.t-row.completing .t-title { color: var(--t3); background-size: 100% 1.5px; transition: background-size .3s ease, color .3s ease; }
-.t-row.completing, .t-row.undoing { transition: opacity .3s ease; } .t-row.completing { opacity: .6; }
+.t-row.completing .t-title { background-size: 100% 1.5px; transition: background-size .3s ease; }
+.t-row.completing, .t-row.undoing { transition: opacity .3s ease; }
 /* wiersze list, filtry, przełączniki i kolory: płynna reakcja na dotyk */
 .ag-row, .t-row, .cal-row, .row-i, .p-row { transition: background-color .18s ease; }
 .t-chip, .seg button, .pill-btn, .btn, .link-btn, .sheet-btn { transition: background-color .2s ease, color .2s ease, transform .15s ease, box-shadow .2s ease; }

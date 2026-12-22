@@ -1,12 +1,12 @@
-import { sound } from '../sound.js?v=20261222125727';
+import { sound } from '../sound.js?v=20261222125903';
 // Widok „Zadania”: Dziś, Nadchodzące, Bez terminu oraz projekty (listy Google Tasks) z podzadaniami.
-import * as D from '../dates.js?v=20261222125727';
-import { S, saveSettings } from '../store.js?v=20261222125727';
-import { h, toast, ICON, confetti, onHold, wasHeld } from '../ui.js?v=20261222125727';
+import * as D from '../dates.js?v=20261222125903';
+import { S, saveSettings } from '../store.js?v=20261222125903';
+import { h, toast, ICON, confetti, onHold, wasHeld } from '../ui.js?v=20261222125903';
 import {
   T, listById, childrenOf, topLevel, toggleDone, skipTask, updateTask, bucketOf, sortFlat, listColor, openCount, syncTasks, tasksEnabled, isArchived, isPinned, setPinned, setArchived,
-} from '../tasks.js?v=20261222125727';
-import { openTaskEditor, openListSheet, askClose, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261222125727';
+} from '../tasks.js?v=20261222125903';
+import { openTaskEditor, openListSheet, askClose, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261222125903';
 
 export const SMART = [['all', 'All tasks'], ['today', 'Today'], ['upcoming', 'Upcoming'], ['none', 'No date'], ['projects', 'Projects'], ['completed', 'Done']];
 
