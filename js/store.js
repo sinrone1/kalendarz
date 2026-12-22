@@ -1,9 +1,9 @@
-import { needsSignIn, nsOf, rawOf } from './accounts.js?v=20261222115951';
+import { needsSignIn, nsOf, rawOf } from './accounts.js?v=20261222122216';
 // Stan aplikacji, cache, synchronizacja dwukierunkowa z Google Calendar, kolejka zmian offline.
-import * as D from './dates.js?v=20261222115951';
-import { api, ApiError } from './api.js?v=20261222115951';
-import * as db from './db.js?v=20261222115951';
-import { parseRule, buildRule, countBefore, untilString, untilFromMs } from './rrule.js?v=20261222115951';
+import * as D from './dates.js?v=20261222122216';
+import { api, ApiError } from './api.js?v=20261222122216';
+import * as db from './db.js?v=20261222122216';
+import { parseRule, buildRule, countBefore, untilString, untilFromMs } from './rrule.js?v=20261222122216';
 
 const blocked = (op) => needsSignIn(op.calId) || (op.dest && needsSignIn(op.dest)); // zmiana czeka na ponowne logowanie do swojego konta
 export const KEY_SEP = '\u0001';
@@ -290,18 +290,46 @@ export function deleteSet(id) {
   S.settings.calSets = rest.length > 1 ? rest : []; if (!S.settings.calSets.length) S.settings.activeSet = null;
   emit('data'); return saveSettings();
 }
+// ---- zarządzanie kalendarzami (od razu w Google, dlatego potrzebny internet) ----
+export async function createCalendar({ name, color, account }) {
+  const c = await api.calendarCreate({ summary: name, color }, account);
+  S.calendars = sortCalendars([...S.calendars.filter((x) => x.id !== c.id), c]);
+  noteNew('off', [c.id]); emit('calendars'); await persistMeta(); syncAll();
+  return c;
+}
+export async function editCalendar(c, { name, color }) {
+  const owner = c.accessRole === 'owner', ch = { owner };
+  if (name && name !== calName(c)) { ch.summary = name; ch.override = !!c.summaryOverride; }
+  if (color && color !== c.backgroundColor) ch.color = color;
+  if (!ch.summary && !ch.color) return;
+  await api.calendarPatch(c.id, ch);
+  const x = calById(c.id) || c;
+  if (ch.summary) { if (owner) x.summary = name; if (!owner || c.summaryOverride) x.summaryOverride = name; }
+  if (ch.color) x.backgroundColor = color;
+  S.calendars = sortCalendars(S.calendars); emit('calendars'); await persistMeta();
+}
+// własny kalendarz znika z Google razem z wydarzeniami; cudzy tylko z listy na tym koncie
+export async function removeCalendar(c) {
+  await api.calendarDelete(c.id, c.accessRole === 'owner' ? 'delete' : 'unsubscribe');
+  await dropCals((id) => id === c.id);
+}
+async function dropCals(gone) {
+  const ops = S.queue.filter((q) => gone(q.calId) || (q.dest && gone(q.dest)));
+  S.queue = S.queue.filter((q) => !ops.includes(q)); await db.queueTable.delMany(ops.map((q) => q.qid));
+  S.calendars = S.calendars.filter((c) => !gone(c.id));
+  const ev = [...S.events.values()].filter((e) => gone(e.calId)).map((e) => e.key);
+  for (const k of ev) S.events.delete(k); await db.eventsTable.delMany(ev);
+  for (const k of Object.keys(S.sync)) if (gone(k)) delete S.sync[k];
+  for (const id of [...S.hidden]) if (gone(id)) S.hidden.delete(id);
+  if (S.settings.defaultCal && gone(S.settings.defaultCal)) S.settings.defaultCal = (S.calendars.find((x) => x.primary) || {}).id || null;
+  for (const x of calSets()) x.off = x.off.filter((i) => !gone(i));
+  emit('calendars'); await saveSettings();
+}
 // konto usunięte z aplikacji: czyścimy jego kalendarze, wydarzenia i czekające zmiany
 export async function dropAccount(ns) {
   if (!ns) return;
-  const ops = S.queue.filter((q) => nsOf(q.calId) === ns || nsOf(q.dest) === ns);
-  S.queue = S.queue.filter((q) => !ops.includes(q)); await db.queueTable.delMany(ops.map((q) => q.qid));
-  S.calendars = S.calendars.filter((c) => nsOf(c.id) !== ns);
-  const gone = [...S.events.values()].filter((e) => nsOf(e.calId) === ns).map((e) => e.key);
-  for (const k of gone) S.events.delete(k); await db.eventsTable.delMany(gone);
-  for (const k of Object.keys(S.sync)) if (nsOf(k) === ns) delete S.sync[k];
-  for (const id of [...S.hidden]) if (nsOf(id) === ns) S.hidden.delete(id);
-  if (nsOf(S.settings.defaultCal) === ns) S.settings.defaultCal = null;
-  for (const x of calSets()) { x.off = x.off.filter((i) => nsOf(i) !== ns); x.offLists = (x.offLists || []).filter((i) => nsOf(i) !== ns); }
+  await dropCals((id) => nsOf(id) === ns);
+  for (const x of calSets()) x.offLists = (x.offLists || []).filter((i) => nsOf(i) !== ns);
   emit('data'); await saveSettings();
 }
 

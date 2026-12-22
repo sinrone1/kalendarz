@@ -1,13 +1,13 @@
-import { accounts, canAdd, nsOf, grouped, addAccount, signInAccount, removeAccount } from './accounts.js?v=20261222115951';
-import { sound, setSoundOn } from './sound.js?v=20261222115951';
+import { accounts, canAdd, nsOf, needsSignIn, grouped, addAccount, signInAccount, removeAccount } from './accounts.js?v=20261222122216';
+import { sound, setSoundOn } from './sound.js?v=20261222122216';
 // Panele: wyszukiwarka, kalendarze, ustawienia.
-import * as D from './dates.js?v=20261222115951';
-import { S, subscribe, calById, calSets, activeSet, createSet, applySet, renameSet, deleteSet, dropAccount, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261222115951';
-import { h, sheet, actionSheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent, TEXT_SIZES, applyTextScale } from './ui.js?v=20261222115951';
-import { support, requestPermission } from './notify.js?v=20261222115951';
-import * as db from './db.js?v=20261222115951';
-import { searchTasks, syncEverything, tasksEnabled, T, listById, setListInCalendar, listColor, activeLists, dropAccountTasks } from './tasks.js?v=20261222115951';
-import { dueLabel } from './tasksheets.js?v=20261222115951';
+import * as D from './dates.js?v=20261222122216';
+import { S, subscribe, calById, calSets, activeSet, createSet, applySet, renameSet, deleteSet, dropAccount, createCalendar, editCalendar, removeCalendar, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261222122216';
+import { h, sheet, actionSheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent, TEXT_SIZES, applyTextScale } from './ui.js?v=20261222122216';
+import { support, requestPermission } from './notify.js?v=20261222122216';
+import * as db from './db.js?v=20261222122216';
+import { searchTasks, syncEverything, tasksEnabled, T, listById, setListInCalendar, listColor, activeLists, dropAccountTasks } from './tasks.js?v=20261222122216';
+import { dueLabel, openListSheet } from './tasksheets.js?v=20261222122216';
 
 // ---- wyszukiwarka ---------------------------------------------------------------------------------------
 export function openSearch(ctx) {
@@ -96,6 +96,48 @@ async function disconnectAccount(ctx, a) {
   toast('Account removed'); ctx.accountsChanged?.(); return true;
 }
 
+// ---- nowy kalendarz i edycja kalendarza ----
+const CAL_COLORS = [['#d50000', 'Tomato'], ['#e67c73', 'Flamingo'], ['#d81b60', 'Cherry blossom'], ['#f4511e', 'Tangerine'], ['#ef6c00', 'Pumpkin'], ['#f6bf26', 'Banana'], ['#c0ca33', 'Avocado'], ['#33b679', 'Sage'], ['#0b8043', 'Basil'], ['#009688', 'Eucalyptus'], ['#039be5', 'Peacock'], ['#3f51b5', 'Blueberry'], ['#7986cb', 'Lavender'], ['#8e24aa', 'Grape'], ['#795548', 'Cocoa'], ['#616161', 'Graphite']];
+export function openCalendarEditor(c = null, account = '') {
+  const isNew = !c, owner = isNew || c.accessRole === 'owner';
+  let name = c ? calName(c) : '', color = (c && c.backgroundColor) || CAL_COLORS[10][0], busy = false;
+  const err = h('div', { class: 'form-err', role: 'alert' });
+  const input = h('input', { type: 'text', id: 'ce-name', class: 'f-title', value: name, placeholder: 'Calendar name', 'aria-label': 'Calendar name', autocomplete: 'off', autocapitalize: 'sentences', maxlength: '100', enterkeyhint: 'done', oninput: (e) => { name = e.target.value; } });
+  const cols = CAL_COLORS.some(([x]) => x === color.toLowerCase()) ? CAL_COLORS : [[color, 'Current color'], ...CAL_COLORS];
+  const sw = h('div', { class: 'swatches', id: 'ce-colors' });
+  const paintSw = () => sw.replaceChildren(...cols.map(([x, n]) => { const on = x.toLowerCase() === color.toLowerCase(); return h('button', { type: 'button', class: `sw ${on ? 'on' : ''}`, 'aria-label': n, 'aria-pressed': String(on), style: { background: x, color: '#fff' }, onclick: () => { color = x; paintSw(); }, ...(on ? { html: ICON.check } : {}) }); }));
+  paintSw();
+  // zapis idzie prosto do Google: okno zamyka się dopiero, gdy się uda
+  const go = async (fn, ok) => {
+    if (busy) return; err.textContent = '';
+    if (!navigator.onLine) { err.textContent = 'Changing calendars needs an internet connection.'; return; }
+    busy = true; s.el.classList.add('busy');
+    try { await fn(); s.close(); toast(ok); } catch (e) { err.textContent = e.message; } finally { busy = false; s.el.classList.remove('busy'); }
+  };
+  const save = () => {
+    const n = name.trim(); if (!n) { err.textContent = 'Enter a calendar name.'; input.focus(); return; }
+    go(() => (isNew ? createCalendar({ name: n, color, account }) : editCalendar(c, { name: n, color })), isNew ? `Added calendar: ${n}` : 'Calendar saved');
+  };
+  const del = async () => {
+    const n = [...S.events.values()].filter((e) => e.calId === c.id).length;
+    const v = await actionSheet(owner
+      ? { title: `Delete “${calName(c)}”?`, message: `This deletes the calendar and all its events from Google, for everyone it is shared with${n ? `. At least ${n} ${n === 1 ? 'event' : 'events'} will be lost` : ''}. This cannot be undone.`, actions: [{ label: 'Delete calendar and events', value: 'del', style: 'destructive' }] }
+      : { title: `Remove “${calName(c)}”?`, message: 'It disappears from your calendar list. The calendar itself is not deleted.', actions: [{ label: 'Remove from my list', value: 'del', style: 'destructive' }] });
+    if (v === 'del') go(() => removeCalendar(c), owner ? 'Calendar deleted' : 'Calendar removed');
+  };
+  const acct = isNew && accounts().length > 1 ? accounts().find((a) => a.ns === account)?.email : null;
+  const s = sheet({ title: isNew ? 'New calendar' : 'Edit calendar', cls: 'compact', body: h('div', { class: 'editor' },
+    acct ? h('div', { class: 'conv-hint' }, `Account: ${acct}`) : null,
+    h('div', { class: 'card' }, h('div', { class: 'row' }, input)),
+    h('div', { class: 'card' }, h('div', { class: 'row col-row' }, h('label', {}, 'Color'), sw)),
+    err,
+    isNew ? null : c.primary ? h('div', { class: 'conv-hint' }, 'This is the main calendar of the account. Google does not allow deleting it.')
+      : h('button', { class: 'btn danger wide', id: 'ce-del', type: 'button', onclick: del }, h('span', { html: ICON.trash }), owner ? 'Delete calendar' : 'Remove from my list')),
+  left: { label: 'Cancel', onClick: (a) => a.close() }, right: { label: isNew ? 'Add' : 'Save', onClick: save, attrs: { id: 'ce-save' } } });
+  if (isNew) setTimeout(() => input.focus(), 320);
+  return s;
+}
+
 export function openCalendars(ctx) {
   const setsRow = h('div', { class: 't-chips sets', id: 'cal-sets' });
   const list = h('div', { class: 'cal-list' });
@@ -117,27 +159,29 @@ export function openCalendars(ctx) {
       ...sets.map((x, i) => h('button', { type: 'button', class: `t-chip ${cur === x ? 'on' : ''}`, 'aria-pressed': String(cur === x), dataset: { set: x.id }, onclick: () => { if (activeSet() === x) { editSet(x, i === 0); return; } applySet(x.id); ctx.setChanged?.(); paint(); } }, x.name, cur === x ? h('span', { class: 'more', 'aria-label': 'Edit set' }, '•••') : null)),
       h('button', { type: 'button', class: 't-chip add', id: 'set-add', onclick: newSet }, h('span', { html: ICON.plus }), sets.length ? 'New' : 'New calendar set'));
     const accs = accounts(), many = accs.length > 1;
+    const withEdit = (name, fn, can, row) => h('div', { class: 'cal-line' }, row, can ? h('button', { type: 'button', class: 'cal-edit', 'aria-label': `Edit ${name}`, onclick: fn }, '•••') : null);
+    const addCal = (ns) => (canAdd() && !needsSignIn(ns) ? h('button', { type: 'button', class: 'link-btn add-cal', dataset: { addcal: ns }, onclick: () => openCalendarEditor(null, ns) }, h('span', { html: ICON.plus }), 'New calendar') : null);
     const calRow = (c) => {
       const on = !S.hidden.has(c.id);
-      return h('button', { class: `cal-row ${on ? 'on' : ''}`, 'aria-pressed': String(on), dataset: { cal: c.id }, onclick: async () => { await setCalendarVisible(c.id, S.hidden.has(c.id)); paint(); } },
+      return withEdit(calName(c), () => openCalendarEditor(c), !needsSignIn(c.id), h('button', { class: `cal-row ${on ? 'on' : ''}`, 'aria-pressed': String(on), dataset: { cal: c.id }, onclick: async () => { await setCalendarVisible(c.id, S.hidden.has(c.id)); paint(); } },
         tick(on, c.backgroundColor), h('span', { class: 'cal-name' }, calName(c)),
         c.accessRole === 'reader' || c.accessRole === 'freeBusyReader' ? h('span', { class: 'tag' }, 'read-only') : null,
-        c.primary ? h('span', { class: 'tag' }, 'primary') : null);
+        c.primary ? h('span', { class: 'tag' }, 'primary') : null));
     };
     const listRow = (l) => {
       const on = !(S.settings.hiddenTaskLists || []).includes(l.id);
-      return h('button', { class: `cal-row ${on ? 'on' : ''}`, 'aria-pressed': String(on), dataset: { list: l.id }, onclick: async () => { await setListInCalendar(l.id, !on); await saveSettings(); paint(); } }, tick(on, listColor(l.id)), h('span', { class: 'cal-name' }, l.title), h('span', { class: 'tag' }, 'tasks'));
+      return withEdit(l.title, () => openListSheet(ctx, l, paint), true, h('button', { class: `cal-row ${on ? 'on' : ''}`, 'aria-pressed': String(on), dataset: { list: l.id }, onclick: async () => { await setListInCalendar(l.id, !on); await saveSettings(); paint(); } }, tick(on, listColor(l.id)), h('span', { class: 'cal-name' }, l.title), h('span', { class: 'tag' }, 'tasks')));
     };
     const lists = tasksEnabled() && S.settings.showTasks !== false ? activeLists() : [];
     const secs = many ? accs.map((a) => h('section', { class: 'acct' },
       h('div', { class: 'acct-h' }, h('span', {}, a.email), a.ok || a.main ? null : h('button', { class: 'pill-btn', type: 'button', dataset: { signin: a.email }, onclick: async () => { await connectAccount(ctx, a.email); paint(); } }, 'Sign in')),
-      S.calendars.filter((c) => nsOf(c.id) === a.ns).map(calRow), lists.filter((l) => nsOf(l.id) === a.ns).map(listRow)))
-      : [h('section', { class: 'acct' }, S.calendars.map(calRow)), lists.length ? h('section', { class: 'acct' }, h('div', { class: 'acct-h' }, h('span', {}, 'Task projects')), lists.map(listRow)) : null];
+      S.calendars.filter((c) => nsOf(c.id) === a.ns).map(calRow), addCal(a.ns), lists.filter((l) => nsOf(l.id) === a.ns).map(listRow)))
+      : [h('section', { class: 'acct' }, S.calendars.map(calRow), addCal('')), lists.length ? h('section', { class: 'acct' }, h('div', { class: 'acct-h' }, h('span', {}, 'Task projects')), lists.map(listRow)) : null];
     list.replaceChildren(...secs.filter(Boolean));
     foot.replaceChildren(S.calendars.length ? '' : 'No calendars. Sync the app.', canAdd() ? h('button', { class: 'btn wide', id: 'cal-addacct', type: 'button', onclick: async () => { await connectAccount(ctx); paint(); } }, h('span', { html: ICON.plus }), 'Add Google account') : '');
   }
   paint();
-  const sig = () => [...S.calendars.map((c) => c.id), ...T.lists.map((l) => l.id), ...accounts().map((x) => x.email + x.ok)].join('|');
+  const sig = () => [...S.calendars.map((c) => c.id + calName(c) + c.backgroundColor), ...T.lists.map((l) => l.id + l.title + listColor(l.id)), ...accounts().map((x) => x.email + x.ok)].join('|');
   let was = sig();
   const un = subscribe(() => { const n = sig(); if (n !== was) { was = n; paint(); } }); // kalendarze i projekty nowego konta dochodzą po chwili
   const s = sheet({ title: 'Calendars', tall: true, body: h('div', { class: 'cals' }, setsRow, list, foot), left: { label: 'Close', onClick: (a) => a.close() }, right: { label: 'Settings', onClick: (a) => { a.close(); setTimeout(() => openSettings(ctx), 240); }, attrs: { id: 'btn-settings' } }, onClose: () => un() });

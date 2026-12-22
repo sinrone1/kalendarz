@@ -146,12 +146,30 @@
     }
     // reszta zapytań dotyczy jednego konta: tego, do którego należy kalendarz albo lista
     const isTask = /^\/api\/task/.test(p);
-    const [acc, rawId] = p === '/api/tasklists' && method === 'POST' ? [byNs(q.get('account') || '') || main, null] : split(isTask ? q.get('list') : q.get('calendarId'));
+    const [acc, rawId] = (p === '/api/tasklists' || p === '/api/calendar') && method === 'POST' ? [byNs(q.get('account') || '') || main, null] : split(isTask ? q.get('list') : q.get('calendarId'));
     if (!acc) return send(404, { error: 'google', message: 'This account was removed' });
     const google = (...a) => gcall(acc, ...a), gerr = gerrFor(acc);
     if (!ok(acc)) return noAuth(acc);
     const cal = encodeURIComponent((!isTask && rawId) || 'primary');
     const evId = q.get('id') ? encodeURIComponent(q.get('id')) : null;
+    // zarządzanie kalendarzami: nowy, nazwa i kolor, usunięcie (własny) albo wypisanie z listy (cudzy)
+    if (p === '/api/calendar') {
+      const paint = (id, ch) => google('PATCH', `/users/me/calendarList/${id}?colorRgbFormat=true`, ch);
+      const colors = (c) => { const n = parseInt(c.slice(1), 16), l = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255); return { backgroundColor: c, foregroundColor: l > 150 ? '#000000' : '#ffffff' }; };
+      if (method === 'POST') {
+        const r = await google('POST', '/calendars', { summary: body.summary, timeZone: 'Europe/Warsaw' }); if (r.status !== 200) return gerr(r);
+        const id = encodeURIComponent(r.json.id); let c = null;
+        for (let i = 0; i < 3; i++) { c = await paint(id, colors(body.color)); if (c.status !== 404) break; await new Promise((x) => setTimeout(x, 600)); } // wpis na liście pojawia się chwilę po utworzeniu
+        return send(200, { summary: r.json.summary, accessRole: 'owner', backgroundColor: body.color, ...(c.status === 200 ? c.json : {}), id: acc.ns + r.json.id, account: acc.email || '', accIdx: accs().findIndex((x) => x.ns === acc.ns) });
+      }
+      if (method === 'PATCH') {
+        if (body.summary && body.owner) { const r = await google('PATCH', `/calendars/${cal}`, { summary: body.summary }); if (r.status !== 200) return gerr(r); }
+        const ch = { ...(body.color ? colors(body.color) : {}), ...(body.summary && (!body.owner || body.override) ? { summaryOverride: body.summary } : {}) };
+        if (Object.keys(ch).length) { const r = await paint(cal, ch); if (r.status !== 200) return gerr(r); }
+        return send(200, { ok: true });
+      }
+      if (method === 'DELETE') { const r = await google('DELETE', q.get('mode') === 'delete' ? `/calendars/${cal}` : `/users/me/calendarList/${cal}`); return r.status < 300 || r.status === 404 || r.status === 410 ? send(200, { ok: true }) : gerr(r); }
+    }
     if (p === '/api/events' && method === 'GET') {
       const base = new URLSearchParams({ singleEvents: 'true', maxResults: '2500' });
       const sync = q.get('syncToken');
