@@ -1,14 +1,14 @@
-import { createSorter } from '../dragsort.js?v=20261222170635';
-import { askText } from '../panels.js?v=20261222170635';
-import { sound } from '../sound.js?v=20261222170635';
+import { createSorter } from '../dragsort.js?v=20261222172200';
+import { askText } from '../panels.js?v=20261222172200';
+import { sound } from '../sound.js?v=20261222172200';
 // Widok „Zadania”: Dziś, Nadchodzące, Bez terminu oraz projekty (listy Google Tasks) z podzadaniami.
-import * as D from '../dates.js?v=20261222170635';
-import { S, saveSettings } from '../store.js?v=20261222170635';
-import { h, createFader, glideFrom, linkify, actionSheet, toast, ICON, confetti, onHold, wasHeld } from '../ui.js?v=20261222170635';
+import * as D from '../dates.js?v=20261222172200';
+import { S, saveSettings } from '../store.js?v=20261222172200';
+import { h, createFader, glideFrom, linkify, actionSheet, toast, ICON, confetti, onHold, wasHeld } from '../ui.js?v=20261222172200';
 import {
   T, listById, childrenOf, topLevel, toggleDone, skipTask, updateTask, bucketOf, sortFlat, listColor, openCount, syncTasks, tasksEnabled, isArchived, isPinned, setPinned, setArchived, projSort, setProjSort, sortProjects, kvGet, headsOf, headId, addHead, setHeads, moveTask, taskCmp, viewSort, sortsFor, setViewSort, setViewOrder, isLate, shownDay,
-} from '../tasks.js?v=20261222170635';
-import { openTaskEditor, openListSheet, askDeleteProject, askClose, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261222170635';
+} from '../tasks.js?v=20261222172200';
+import { openTaskEditor, openListSheet, askDeleteProject, askClose, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261222172200';
 
 export const SMART = [['today', 'Today'], ['upcoming', 'Upcoming'], ['none', 'No date'], ['projects', 'Projects'], ['all', 'All tasks'], ['completed', 'Done']];
 
@@ -404,9 +404,8 @@ export function createTasksView(ctx) {
         h('button', { class: 'pill-btn', id: 't-list-edit', onclick: () => openListSheet(ctx, l, () => paint()) }, 'Edit')));
       scroller.append(bar(cur, h('button', { type: 'button', class: 'p-sort th-add', id: 't-addhead', onclick: async () => { const t = await askText({ title: 'New heading', label: 'Heading', ok: 'Add', max: 80 }); if (t) { addHead(l.id, t); paint(); } } }, h('span', { class: 'p-sort-i', html: ICON.plus }), 'Heading')));
       const tops = topLevel(l.id);
-      const recent = Date.now() - 86400000;
-      const keepDone = (t) => t.done && ((t.completed || 0) > recent || t.due === t0); // zrobione w ostatniej dobie zostają na liście
-      const openTops = tops.filter((t) => !t.done || keepDone(t)).sort((a, b) => a.done - b.done), doneTops = tops.filter((t) => t.done && !keepDone(t));
+      // zrobione i „Won't do” od razu przechodzą do ukończonych, najnowsze na górze
+      const openTops = tops.filter((t) => !t.done), doneTops = tops.filter((t) => t.done).sort((a, b) => (b.completed || 0) - (a.completed || 0));
       if (openTops.length || headsOf(l.id).length) scroller.append(projectBody(l, openTops)); else scroller.append(h('div', { class: 'empty big', id: 't-empty' }, tops.length ? 'All done.' : 'This project is empty. Tap + to add a task.'));
       if (doneTops.length) {
         scroller.append(h('button', { class: 'ag-more t-donetoggle', id: 't-done-toggle', onclick: () => { showDone = !showDone; paint(); } }, `${showDone ? 'Hide' : 'Show'} completed (${doneTops.length})`));
