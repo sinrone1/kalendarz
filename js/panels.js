@@ -1,12 +1,12 @@
-import { sound, setSoundOn } from './sound.js?v=20261222085735';
+import { sound, setSoundOn } from './sound.js?v=20261222090138';
 // Panele: wyszukiwarka, kalendarze, ustawienia.
-import * as D from './dates.js?v=20261222085735';
-import { S, calById, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261222085735';
-import { h, sheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent } from './ui.js?v=20261222085735';
-import { support, requestPermission } from './notify.js?v=20261222085735';
-import * as db from './db.js?v=20261222085735';
-import { searchTasks, syncEverything, tasksEnabled, T, listById } from './tasks.js?v=20261222085735';
-import { dueLabel } from './tasksheets.js?v=20261222085735';
+import * as D from './dates.js?v=20261222090138';
+import { S, calById, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261222090138';
+import { h, sheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent } from './ui.js?v=20261222090138';
+import { support, requestPermission } from './notify.js?v=20261222090138';
+import * as db from './db.js?v=20261222090138';
+import { searchTasks, syncEverything, tasksEnabled, T, listById } from './tasks.js?v=20261222090138';
+import { dueLabel } from './tasksheets.js?v=20261222090138';
 
 // ---- wyszukiwarka ---------------------------------------------------------------------------------------
 export function openSearch(ctx) {

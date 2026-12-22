@@ -1,4 +1,4 @@
-import { sound, soundForToast } from './sound.js?v=20261222085735';
+import { sound, soundForToast } from './sound.js?v=20261222090138';
 // Drobne narzędzia UI: tworzenie DOM, ikony, arkusze (bottom sheets), toasty, gesty wspólne.
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
@@ -245,7 +245,7 @@ export function emojiButton(initial, onChange) {
     const s = sheet({ title: 'Emoji', tall: true, cls: 'emoji-sheet', body: h('div', {}, h('div', { class: 'emo-top' }, search, cats), list),
       left: { label: 'Cancel', onClick: (a) => a.close() }, right: cur ? { label: 'Remove', onClick: (a) => { set(''); a.close(); }, attrs: { id: 'emo-remove' } } : null });
     let groups;
-    try { groups = (await import('./emoji-data.js?v=20261222085735')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
+    try { groups = (await import('./emoji-data.js?v=20261222090138')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
     catch { list.replaceChildren(h('div', { class: 'muted emo-loading' }, 'Could not load emoji. Check the connection.')); return; }
     const sections = [];
     const renderAll = () => {
@@ -301,6 +301,13 @@ export function gradientPicker(initial, onChange, idp = 'grad') {
   }
   paint();
   return h('div', { class: 'card grad-card' }, h('div', { class: 'row' }, h('label', { for: `${idp}-on` }, 'Gradient'), toggle), body);
+}
+
+// kółko zadania w kalendarzu: puste = bez priorytetu, wypełnione = Low (niebieskie), Medium (pomarańczowe), High (czerwone); ukończone = ✓
+export function taskDot(ev) {
+  if (ev.done) return '✓ ';
+  const p = ev.task?.p || 0;
+  return h('i', { class: `tdot p${p}`, role: 'img', 'aria-label': p ? `${['', 'Low', 'Medium', 'High'][p]} priority task` : 'Task' });
 }
 
 // ---- konfetti przy odznaczeniu: kreski i zygzaki wystrzelone w górę, z grawitacją i powolnym zanikaniem ----
