@@ -858,3 +858,7 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text !i
 #tabs button[data-view="days3"] { touch-action: none; -webkit-touch-callout: none; }
 /* kropka przy ikonie, którą można przytrzymać */
 #tabs button[data-view="days3"] .i { position: relative; } #tabs .i svg.dots-n { position: absolute; top: 1px; left: calc(100% - 1px); width: 9.5px; height: 9.5px; fill: var(--blue); }
+/* sortowanie projektów */
+.p-sort { display: inline-flex; align-items: center; gap: 4px; margin: -8px -8px -8px 0; padding: 10px 8px; border: 0; background: none; color: var(--blue); font: inherit; } .t-sechead .p-sort-i { display: inline-flex; color: var(--blue); } .p-sort-i svg { width: 18px; height: 18px; }
+.p-grip { flex: none; align-self: stretch; width: 52px; margin: -8px -16px -8px 0; display: flex; align-items: center; justify-content: center; color: var(--t3); touch-action: none; cursor: grab; } .p-grip svg { width: 24px; height: 24px; }
+.t-sec:has(.p-swipe) { position: relative; } .sorting .p-swipe { transition: transform .2s ease; } .sorting .p-swipe.drag { transition: none; z-index: 5; overflow: visible; } .p-swipe.drag .p-row { box-shadow: 0 6px 22px rgba(0, 0, 0, .22); border-bottom-color: transparent; }

@@ -1,13 +1,13 @@
-import { needsSignIn, nsOf } from './accounts.js?v=20261222135035';
+import { needsSignIn, nsOf } from './accounts.js?v=20261222135223';
 // Zadania: Google Tasks (listy = projekty, podzadania, termin jako sama data) + pola, których Google nie ma
 // (priorytet, godzina, tagi, powtarzanie), zapisywane w stopce notatki zadania: "[kal: p3 t17:30 #dom r:FREQ=WEEKLY]".
 // Zmiany działają offline: są zapisywane lokalnie od razu i wysyłane w kolejności, gdy wróci łączność.
-import * as D from './dates.js?v=20261222135035';
-import { api, ApiError } from './api.js?v=20261222135035';
-import * as db from './db.js?v=20261222135035';
-import { S, emit, bus, uid, syncAll, saveSettings, captureSet, noteNew } from './store.js?v=20261222135035';
-import { parseQuick } from './parser.js?v=20261222135035';
-import { parseRule, expandDays } from './rrule.js?v=20261222135035';
+import * as D from './dates.js?v=20261222135223';
+import { api, ApiError } from './api.js?v=20261222135223';
+import * as db from './db.js?v=20261222135223';
+import { S, emit, bus, uid, syncAll, saveSettings, captureSet, noteNew } from './store.js?v=20261222135223';
+import { parseQuick } from './parser.js?v=20261222135223';
+import { parseRule, expandDays } from './rrule.js?v=20261222135223';
 
 export const T = { lists: [], tasks: [], queue: [], status: 'idle', syncing: false, lastSync: 0, loaded: false, message: '' };
 export const SEP = '\u0001';
@@ -95,11 +95,23 @@ function setMetaFlag(key, id, on) {
 }
 export const setPinned = (id, on) => setMetaFlag('pinned', id, on);
 export const setArchived = (id, on) => setMetaFlag('archived', id, on);
+// kolejność projektów: az, za, count (najwięcej do zrobienia) albo manual (własna, w `order`)
+export const projSort = () => (['az', 'za', 'count', 'manual'].includes(metaOf().sort) ? metaOf().sort : 'az');
+export function setProjSort(sort, order = null) {
+  S.settings.taskMeta = { ...metaOf(), sort, ...(order ? { order } : {}) };
+  S.settings.taskMetaDirty = true; saveSettings(); changed(); pushMeta();
+}
+export function sortProjects(lists) {
+  const s = projSort(), az = (a, b) => a.title.localeCompare(b.title, 'pl', { numeric: true, sensitivity: 'base' });
+  if (s === 'manual') { const pos = new Map((metaOf().order || []).map((id, i) => [id, i])); return [...lists].sort((a, b) => ((pos.get(a.id) ?? 1e6) - (pos.get(b.id) ?? 1e6)) || az(a, b)); }
+  if (s === 'count') { const n = new Map(lists.map((l) => [l.id, openCount(l.id)])); return [...lists].sort((a, b) => (n.get(b.id) - n.get(a.id)) || az(a, b)); }
+  return [...lists].sort(s === 'za' ? (a, b) => az(b, a) : az);
+}
 let metaTimer = null;
 function pushMeta(ms = 800) {
   clearTimeout(metaTimer);
   metaTimer = setTimeout(async () => {
-    const m = metaOf(), notes = JSON.stringify({ pinned: m.pinned.filter((x) => !isTmp(x)), archived: m.archived.filter((x) => !isTmp(x)) });
+    const m = metaOf(), notes = JSON.stringify({ pinned: m.pinned.filter((x) => !isTmp(x)), archived: m.archived.filter((x) => !isTmp(x)), sort: m.sort, order: (m.order || []).filter((x) => !isTmp(x)) });
     try {
       if (!T.metaListId) { const l = await api.tasklistCreate({ title: META_TITLE }); T.metaListId = l.id; T.metaTaskId = null; }
       if (!T.metaTaskId) { const t = await api.taskCreate(T.metaListId, { title: 'meta', notes }); T.metaTaskId = t.id; }
@@ -109,7 +121,7 @@ function pushMeta(ms = 800) {
   }, ms);
 }
 function readMeta(raw) {
-  try { const j = JSON.parse(raw || '{}'); return { pinned: Array.isArray(j.pinned) ? j.pinned.map(String) : [], archived: Array.isArray(j.archived) ? j.archived.map(String) : [] }; } catch { return { pinned: [], archived: [] }; }
+  try { const j = JSON.parse(raw || '{}'); return { pinned: Array.isArray(j.pinned) ? j.pinned.map(String) : [], archived: Array.isArray(j.archived) ? j.archived.map(String) : [], sort: j.sort, order: Array.isArray(j.order) ? j.order.map(String) : [] }; } catch { return { pinned: [], archived: [] }; }
 }
 
 // ---- trwałość -----------------------------------------------------------------------------------------------------------
@@ -185,6 +197,8 @@ function remap(tmp, real) {
     if (op.previous === tmp) op.previous = real;
     if (op.listId === tmp) op.listId = real;
   }
+  { const m = S.settings.taskMeta; // nowy projekt dostał prawdziwy identyfikator
+    if (m && ['pinned', 'archived', 'order'].some((k) => m[k]?.includes(tmp))) { const f = (a) => (a || []).map((x) => (x === tmp ? real : x)); S.settings.taskMeta = { ...m, pinned: f(m.pinned), archived: f(m.archived), order: f(m.order) }; S.settings.taskMetaDirty = true; saveSettings(); pushMeta(); } }
   for (const k of ['tasksList']) if (S.settings[k] === tmp) S.settings[k] = real;
 }
 function dropOps(pred) { T.queue = T.queue.filter((q) => !pred(q)); }

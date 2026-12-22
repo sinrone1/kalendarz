@@ -1,12 +1,12 @@
-import { sound } from '../sound.js?v=20261222135035';
+import { sound } from '../sound.js?v=20261222135223';
 // Widok „Zadania”: Dziś, Nadchodzące, Bez terminu oraz projekty (listy Google Tasks) z podzadaniami.
-import * as D from '../dates.js?v=20261222135035';
-import { S, saveSettings } from '../store.js?v=20261222135035';
-import { h, toast, ICON, confetti, onHold, wasHeld } from '../ui.js?v=20261222135035';
+import * as D from '../dates.js?v=20261222135223';
+import { S, saveSettings } from '../store.js?v=20261222135223';
+import { h, actionSheet, toast, ICON, confetti, onHold, wasHeld } from '../ui.js?v=20261222135223';
 import {
-  T, listById, childrenOf, topLevel, toggleDone, skipTask, updateTask, bucketOf, sortFlat, listColor, openCount, syncTasks, tasksEnabled, isArchived, isPinned, setPinned, setArchived,
-} from '../tasks.js?v=20261222135035';
-import { openTaskEditor, openListSheet, askDeleteProject, askClose, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261222135035';
+  T, listById, childrenOf, topLevel, toggleDone, skipTask, updateTask, bucketOf, sortFlat, listColor, openCount, syncTasks, tasksEnabled, isArchived, isPinned, setPinned, setArchived, projSort, setProjSort, sortProjects,
+} from '../tasks.js?v=20261222135223';
+import { openTaskEditor, openListSheet, askDeleteProject, askClose, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261222135223';
 
 export const SMART = [['today', 'Today'], ['upcoming', 'Upcoming'], ['none', 'No date'], ['projects', 'Projects'], ['all', 'All tasks'], ['completed', 'Done']];
 
@@ -136,6 +136,59 @@ export function createTasksView(ctx) {
   }
   scroller.addEventListener('scroll', () => { if (swOpen && !document.querySelector('.sheet')) closeSwipe(); }, { passive: true });
 
+  // sortowanie projektów; Manual: wiersz przeciąga się za uchwyt z prawej
+  const SORTS = [['az', 'Name A–Z'], ['za', 'Name Z–A'], ['count', 'Most tasks'], ['manual', 'Manual']];
+  const shownOrder = () => [...scroller.querySelectorAll('.p-swipe')].map((e) => e.dataset.swipe);
+  async function pickSort() {
+    closeSwipe(); const cur = projSort();
+    const v = await actionSheet({ title: 'Sort projects', actions: SORTS.map(([k, l]) => ({ label: k === cur ? `✓ ${l}` : l, value: k })) });
+    if (!v || v === cur) return;
+    // pierwszy raz ręcznie: startujemy od kolejności, którą widać teraz
+    setProjSort(v, v === 'manual' && !S.settings.taskMeta?.order?.length ? shownOrder() : null); paint(); scroller.scrollTop = 0;
+    if (v === 'manual') toast('Drag the handle to reorder', { ms: 3000 });
+  }
+  let pd = null; // przeciągany projekt
+  function dragHandle() {
+    const g = h('span', { class: 'p-grip', 'aria-label': 'Drag to reorder', html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 8.5h14M5 12h14M5 15.5h14"/></svg>' });
+    g.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); });
+    g.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true }); // uchwyt nie uruchamia przesuwania w bok
+    const move = () => {
+      const y = pd.y - pd.y0 + scroller.scrollTop - pd.st0; pd.wrap.style.transform = `translateY(${y}px)`;
+      const mid = pd.top + pd.hh / 2 + y; let to = 0;
+      pd.items.forEach((it, i) => { if (i !== pd.from && it.top + it.hh / 2 < mid) to++; });
+      if (to !== pd.to) { pd.to = to; sound('pick'); }
+      pd.items.forEach((it, i) => { if (i === pd.from) return; const k = i > pd.from ? i - 1 : i; it.el.style.transform = i > pd.from && k < pd.to ? `translateY(${-pd.hh}px)` : i < pd.from && k >= pd.to ? `translateY(${pd.hh}px)` : ''; });
+    };
+    const loop = () => {
+      if (!pd) return; const r = scroller.getBoundingClientRect(); let d = 0;
+      if (pd.y < r.top + 50) d = -Math.ceil((r.top + 50 - pd.y) / 5); else if (pd.y > r.bottom - 60) d = Math.ceil((pd.y - r.bottom + 60) / 5);
+      if (d) { const b = scroller.scrollTop; scroller.scrollTop += Math.max(-14, Math.min(14, d)); if (scroller.scrollTop !== b) move(); }
+      pd.raf = requestAnimationFrame(loop);
+    };
+    g.addEventListener('pointerdown', (e) => {
+      if (pd || (e.pointerType === 'mouse' && e.button)) return; closeSwipe();
+      const wrap = g.closest('.p-swipe'), els = [...wrap.parentElement.querySelectorAll('.p-swipe')];
+      const items = els.map((el) => ({ el, top: el.offsetTop, hh: el.offsetHeight })), from = els.indexOf(wrap);
+      pd = { wrap, items, from, to: from, top: items[from].top, hh: items[from].hh, y: e.clientY, y0: e.clientY, st0: scroller.scrollTop, id: e.pointerId };
+      try { g.setPointerCapture(e.pointerId); } catch { /* */ }
+      wrap.classList.add('drag'); wrap.parentElement.classList.add('sorting'); sound('lift'); pd.raf = requestAnimationFrame(loop);
+    });
+    g.addEventListener('pointermove', (e) => { if (!pd || e.pointerId !== pd.id) return; pd.y = e.clientY; move(); });
+    const end = (ok) => (e) => {
+      if (!pd || e.pointerId !== pd.id) return; const p = pd; pd = null; cancelAnimationFrame(p.raf);
+      if (ok) sound('drop');
+      if (ok && p.to !== p.from) {
+        const sec = p.items.map((it) => it.el.dataset.swipe), [id] = sec.splice(p.from, 1); sec.splice(p.to, 0, id);
+        // podmieniamy kolejność tylko w tej sekcji; projekty spoza ekranu (np. zwinięte archiwum) zostają na swoich miejscach
+        const all = sortProjects(T.lists).map((l) => l.id), set = new Set(sec); let i = 0;
+        setProjSort('manual', all.map((x) => (set.has(x) ? sec[i++] : x)));
+      }
+      paint();
+    };
+    g.addEventListener('pointerup', end(true)); g.addEventListener('pointercancel', end(false));
+    return g;
+  }
+
   function statusCard() {
     if (T.status === 'scope') {
       return h('div', { class: 't-note', id: 't-status' }, h('b', {}, 'Tasks need extra Google permission'),
@@ -164,6 +217,7 @@ export function createTasksView(ctx) {
   }
 
   function paint() {
+    if (pd) return; // w trakcie przeciągania lista stoi
     const keep = scroller.scrollTop;
     paintChips();
     scroller.replaceChildren();
@@ -210,16 +264,18 @@ export function createTasksView(ctx) {
       const g = group('No due date', items, { showList: true });
       if (g) scroller.append(g); else scroller.append(h('div', { class: 'empty big', id: 't-empty' }, 'Everything has a due date.'));
     } else if (cur === 'projects') {
+      const manual = projSort() === 'manual';
+      const sortBtn = h('button', { type: 'button', class: 'p-sort', id: 't-sort', onclick: pickSort }, h('span', { class: 'p-sort-i', html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14M4.5 15.5L8 19l3.5-3.5M16 19V5M12.5 8.5L16 5l3.5 3.5"/></svg>' }), SORTS.find(([k]) => k === projSort())[1]);
       const row = (l) => swipeRow(l, h('button', { type: 'button', class: 'p-row', 'data-list': l.id, onclick: () => setSel(l.id) },
         h('i', { style: { background: listColor(l.id) } }), h('span', { class: 'p-name' }, l.title),
         isPinned(l.id) ? h('span', { class: 'p-pin', 'aria-label': 'Pinned', html: ICON.flag }) : null,
-        h('em', {}, String(openCount(l.id) || '')), h('span', { class: 'p-chev' }, '›')));
+        h('em', {}, String(openCount(l.id) || '')), manual ? dragHandle() : h('span', { class: 'p-chev' }, '›')));
       const act = T.lists.filter((l) => !isArchived(l.id));
-      const pinned = act.filter((l) => isPinned(l.id));
-      const rest = act.filter((l) => !isPinned(l.id)).sort((a, b) => a.title.localeCompare(b.title, 'pl'));
-      const arch = T.lists.filter((l) => isArchived(l.id)).sort((a, b) => a.title.localeCompare(b.title, 'pl'));
-      if (pinned.length) scroller.append(h('section', { class: 't-sec' }, h('div', { class: 'ag-day t-sechead' }, 'Pinned'), pinned.map(row)));
-      scroller.append(h('section', { class: 't-sec' }, h('div', { class: 'ag-day t-sechead' }, 'Projects', h('span', {}, String(rest.length))), rest.map(row),
+      const pinned = sortProjects(act.filter((l) => isPinned(l.id)));
+      const rest = sortProjects(act.filter((l) => !isPinned(l.id)));
+      const arch = sortProjects(T.lists.filter((l) => isArchived(l.id)));
+      if (pinned.length) scroller.append(h('section', { class: 't-sec' }, h('div', { class: 'ag-day t-sechead' }, 'Pinned', sortBtn), pinned.map(row)));
+      scroller.append(h('section', { class: 't-sec' }, h('div', { class: 'ag-day t-sechead' }, h('div', {}, 'Projects ', h('span', {}, String(rest.length))), pinned.length ? null : sortBtn), rest.map(row),
         h('button', { type: 'button', class: 'p-row p-add', id: 't-addlist', onclick: () => openListSheet(ctx, null, () => paint()) }, h('span', { class: 'p-plus', html: ICON.plus }), h('span', { class: 'p-name' }, 'New project'))));
       if (arch.length) {
         scroller.append(h('button', { class: 'ag-more', id: 't-arch-toggle', onclick: () => { archOpen = !archOpen; paint(); } }, `${archOpen ? 'Hide' : 'Show'} archive (${arch.length})`));
