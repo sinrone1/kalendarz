@@ -1,12 +1,12 @@
 // Zadania: Google Tasks (listy = projekty, podzadania, termin jako sama data) + pola, których Google nie ma
 // (priorytet, godzina, tagi, powtarzanie), zapisywane w stopce notatki zadania: "[kal: p3 t17:30 #dom r:FREQ=WEEKLY]".
 // Zmiany działają offline: są zapisywane lokalnie od razu i wysyłane w kolejności, gdy wróci łączność.
-import * as D from './dates.js?v=20261221202910';
-import { api, ApiError } from './api.js?v=20261221202910';
-import * as db from './db.js?v=20261221202910';
-import { S, emit, bus, uid, syncAll, saveSettings } from './store.js?v=20261221202910';
-import { parseQuick } from './parser.js?v=20261221202910';
-import { parseRule, expandDays } from './rrule.js?v=20261221202910';
+import * as D from './dates.js?v=20261222080627';
+import { api, ApiError } from './api.js?v=20261222080627';
+import * as db from './db.js?v=20261222080627';
+import { S, emit, bus, uid, syncAll, saveSettings } from './store.js?v=20261222080627';
+import { parseQuick } from './parser.js?v=20261222080627';
+import { parseRule, expandDays } from './rrule.js?v=20261222080627';
 
 export const T = { lists: [], tasks: [], queue: [], status: 'idle', syncing: false, lastSync: 0, loaded: false, message: '' };
 export const SEP = '\u0001';
@@ -158,7 +158,8 @@ const changed = () => { rebuildEvents(); persist(); emit('data'); emit('tasks');
 
 // ---- kolejka --------------------------------------------------------------------------------------------------------------
 let qseq = Date.now();
-function qpush(op) { op.qid = ++qseq; T.queue.push(op); }
+let localRev = 0; // każda lokalna zmiana w kolejce: synchronizacja wie, że jej dane z serwera są już nieaktualne
+function qpush(op) { op.qid = ++qseq; localRev++; T.queue.push(op); }
 const sameId = (op, id) => op.id === id;
 function remap(tmp, real) {
   for (const t of T.tasks) {
@@ -184,6 +185,7 @@ async function runOp(op) {
   else if (op.type === 'ldelete') await api.tasklistDelete(op.id);
   else if (op.type === 'tcreate') {
     let r;
+    op.sending = true; // od tej chwili zmiany tego zadania idą osobnym zapisem (żądanie już wysłane)
     try { r = await api.taskCreate(op.listId, op.body, { parent: op.parent, previous: op.previous }); }
     catch (e) { // Google odrzuca nieistniejącego poprzednika (np. usuniętego w międzyczasie): ponów bez ustawiania pozycji
       if (!(e instanceof ApiError) || e.transient || e.reauth || !op.previous || ![400, 404].includes(e.status)) throw e;
@@ -219,6 +221,8 @@ export function flushTasks() {
       persist();
     }
     if (T.needResync) { T.needResync = false; setTimeout(() => syncTasks({ force: true }), 50); }
+    // zmiany dodane w trakcie wysyłania: wyślij je zaraz, zamiast czekać na następny wyzwalacz
+    if (!stalled && T.queue.some((q) => !q.hold || q.hold <= Date.now())) setTimeout(() => scheduleFlush(30), 0);
     return { stalled };
   })().finally(() => { flushing = null; });
   return flushing;
@@ -226,6 +230,8 @@ export function flushTasks() {
 
 // ---- synchronizacja ---------------------------------------------------------------------------------------------------------------
 let syncing = null;
+let soonTimer = null;
+function scheduleSyncSoon() { clearTimeout(soonTimer); soonTimer = setTimeout(() => syncTasks({ force: true }), 4000); }
 export function syncTasks({ force = false } = {}) {
   if (!tasksEnabled() || !T.loaded) return Promise.resolve();
   if (syncing) return syncing;
@@ -235,6 +241,7 @@ export function syncTasks({ force = false } = {}) {
     try {
       const f = await flushTasks();
       if (f.stalled || T.queue.length) return;
+      const rev0 = localRev;
       const ls = await api.tasklists();
       const metaL = (ls.items || []).find((l) => l.title === META_TITLE);
       const lists = (ls.items || []).filter((l) => l !== metaL);
@@ -247,7 +254,7 @@ export function syncTasks({ force = false } = {}) {
       const all = []; let i = 0;
       const worker = async () => { while (i < lists.length) { const l = lists[i++]; const r = await api.tasks(l.id); for (const raw of r.items || []) all.push({ listId: l.id, raw }); } };
       await Promise.all([worker(), worker(), worker()]);
-      if (T.queue.length) return; // w międzyczasie ktoś dodał zmianę: nie nadpisujemy jej starymi danymi
+      if (T.queue.length || localRev !== rev0) { scheduleSyncSoon(); return; } // w międzyczasie była lokalna zmiana (nawet już wysłana): nie nadpisujemy jej starymi danymi
       const prev = new Map(T.tasks.map((t) => [t.key, t.seq]));
       T.lists = lists.map((l) => ({ id: l.id, title: l.title, etag: l.etag, updated: l.updated }));
       T.tasks = all.map((x) => { const t = normTask(x.raw, x.listId); t.seq = prev.get(t.key) || ++seqN; return t; });
@@ -310,7 +317,7 @@ export function updateTask(t, ch) {
   const body = { title: raw.title, status: raw.status, notes: raw.notes ?? null, due: raw.due ?? null };
   if (!t.done) body.completed = null;
   // koalescencja
-  const cr = T.queue.find((q) => q.type === 'tcreate' && q.tmp === t.id);
+  const cr = T.queue.find((q) => q.type === 'tcreate' && q.tmp === t.id && !q.sending);
   if (cr) { cr.body = { title: body.title, status: body.status, ...(body.notes ? { notes: body.notes } : {}), ...(body.due ? { due: body.due } : {}) }; }
   else {
     const pt = T.queue.find((q) => q.type === 'tpatch' && q.listId === t.listId && q.id === t.id);
@@ -343,7 +350,7 @@ export const toggleDone = (t) => updateTask(t, { done: !t.done });
 export function deleteTask(t) {
   const kids = childrenOf(t);
   const gone = [t, ...kids];
-  const cr = T.queue.find((q) => q.type === 'tcreate' && q.tmp === t.id);
+  const cr = T.queue.find((q) => q.type === 'tcreate' && q.tmp === t.id && !q.sending);
   const copies = gone.map((x) => ({ ...x }));
   const removedOps = [];
   T.tasks = T.tasks.filter((x) => !gone.includes(x));
@@ -369,7 +376,7 @@ export function changeList(t, listId) {
   for (const k of kids) createTask({ listId, parent: nt.id, title: k.title, notes: k.notes, due: k.due, time: k.time, end: k.end, color: k.color, p: k.p, tags: k.tags, rep: k.rep, done: k.done });
   const op = { type: 'tdelete', listId: t.listId, id: t.id }; // bez opóźnienia: to nie jest usunięcie, tylko przeniesienie
   const gone = [t, ...kids];
-  const cr = T.queue.find((q) => q.type === 'tcreate' && q.tmp === t.id);
+  const cr = T.queue.find((q) => q.type === 'tcreate' && q.tmp === t.id && !q.sending);
   T.tasks = T.tasks.filter((x) => !gone.includes(x));
   if (cr) { const ids = new Set(gone.map((x) => x.id)); T.queue = T.queue.filter((q) => !((q.tmp && ids.has(q.tmp) && q.listId === t.listId) || (q.id && ids.has(q.id) && q.listId === t.listId) || (q.parent && ids.has(q.parent) && q.listId === t.listId))); }
   else { T.queue = T.queue.filter((q) => !((q.type === 'tpatch' || q.type === 'tmove') && q.listId === t.listId && gone.some((x) => x.id === q.id))); qpush(op); }
@@ -386,7 +393,7 @@ export function setParent(t, parentId) {
   const prev = lastSiblingId(t.listId, parentId);
   t.parent = parentId || null; t.raw = { ...t.raw }; if (parentId) t.raw.parent = parentId; else delete t.raw.parent;
   t.seq = ++seqN; t.position = '99999999999999999999';
-  const cr = T.queue.find((q) => q.type === 'tcreate' && q.tmp === t.id);
+  const cr = T.queue.find((q) => q.type === 'tcreate' && q.tmp === t.id && !q.sending);
   if (cr) { cr.parent = parentId || null; cr.previous = prev === t.id ? null : prev; }
   else qpush({ type: 'tmove', listId: t.listId, id: t.id, parent: parentId || null, previous: prev === t.id ? null : prev });
   changed(); scheduleFlush(40);
