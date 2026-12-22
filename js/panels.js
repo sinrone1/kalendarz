@@ -1,13 +1,13 @@
-import { accounts, canAdd, nsOf, needsSignIn, grouped, addAccount, signInAccount, removeAccount } from './accounts.js?v=20261222123240';
-import { sound, setSoundOn } from './sound.js?v=20261222123240';
+import { accounts, canAdd, nsOf, needsSignIn, grouped, addAccount, signInAccount, removeAccount } from './accounts.js?v=20261222124025';
+import { sound, setSoundOn } from './sound.js?v=20261222124025';
 // Panele: wyszukiwarka, kalendarze, ustawienia.
-import * as D from './dates.js?v=20261222123240';
-import { S, subscribe, calById, calSets, activeSet, createSet, applySet, renameSet, deleteSet, dropAccount, createCalendar, editCalendar, removeCalendar, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261222123240';
-import { h, sheet, actionSheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent, TEXT_SIZES, applyTextScale } from './ui.js?v=20261222123240';
-import { support, requestPermission } from './notify.js?v=20261222123240';
-import * as db from './db.js?v=20261222123240';
-import { searchTasks, syncEverything, tasksEnabled, T, listById, setListInCalendar, listColor, activeLists, dropAccountTasks } from './tasks.js?v=20261222123240';
-import { dueLabel, openListSheet } from './tasksheets.js?v=20261222123240';
+import * as D from './dates.js?v=20261222124025';
+import { S, subscribe, calById, calSets, activeSet, createSet, applySet, renameSet, deleteSet, dropAccount, createCalendar, editCalendar, removeCalendar, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261222124025';
+import { h, sheet, actionSheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent, TEXT_SIZES, applyTextScale } from './ui.js?v=20261222124025';
+import { support, requestPermission } from './notify.js?v=20261222124025';
+import * as db from './db.js?v=20261222124025';
+import { searchTasks, syncEverything, tasksEnabled, T, listById, setListInCalendar, listColor, activeLists, dropAccountTasks } from './tasks.js?v=20261222124025';
+import { dueLabel, openListSheet } from './tasksheets.js?v=20261222124025';
 
 // ---- wyszukiwarka ---------------------------------------------------------------------------------------
 export function openSearch(ctx) {
@@ -42,7 +42,7 @@ export function openSearch(ctx) {
       list.append(h('div', { class: 'sr-head' }, 'Tasks'));
       for (const t of tk) {
         list.append(h('button', { class: `ag-row task ${t.done ? 'done' : ''}`, dataset: { key: t.key }, onclick: () => { s.close(); ctx.openTaskKey(t.key); } },
-          h('div', { class: 'when' }, h('b', {}, t.due != null ? dueLabel(t.due) : 'task'), h('span', {}, t.skip ? "don't do" : t.done ? 'done' : '')), h('i', { class: 'bar', style: { background: '#8e8e93' } }),
+          h('div', { class: 'when' }, h('b', {}, t.due != null ? dueLabel(t.due) : 'task'), h('span', {}, t.skip ? "won't do" : t.done ? 'done' : '')), h('i', { class: 'bar', style: { background: '#8e8e93' } }),
           h('div', { class: 'what' }, h('div', { class: 'tt' }, t.title || '(No title)'), h('div', { class: 'sub' }, [listById(t.listId)?.title, ...t.tags.map((x) => '#' + x)].filter(Boolean).join(' · ')))));
       }
     }

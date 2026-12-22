@@ -1,12 +1,12 @@
-import { sound } from '../sound.js?v=20261222123240';
+import { sound } from '../sound.js?v=20261222124025';
 // Widok „Zadania”: Dziś, Nadchodzące, Bez terminu oraz projekty (listy Google Tasks) z podzadaniami.
-import * as D from '../dates.js?v=20261222123240';
-import { S, saveSettings } from '../store.js?v=20261222123240';
-import { h, toast, ICON, confetti, onHold, wasHeld } from '../ui.js?v=20261222123240';
+import * as D from '../dates.js?v=20261222124025';
+import { S, saveSettings } from '../store.js?v=20261222124025';
+import { h, toast, ICON, confetti, onHold, wasHeld } from '../ui.js?v=20261222124025';
 import {
   T, listById, childrenOf, topLevel, toggleDone, skipTask, updateTask, bucketOf, sortFlat, listColor, openCount, syncTasks, tasksEnabled, isArchived, isPinned, setPinned, setArchived,
-} from '../tasks.js?v=20261222123240';
-import { openTaskEditor, openListSheet, askClose, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261222123240';
+} from '../tasks.js?v=20261222124025';
+import { openTaskEditor, openListSheet, askClose, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261222124025';
 
 export const SMART = [['today', 'Today'], ['upcoming', 'Upcoming'], ['none', 'No date'], ['projects', 'Projects'], ['completed', 'Done']];
 
@@ -30,7 +30,7 @@ export function taskRow(ctx, t, { showList = false, indent = false, parent = nul
       toast(was ? 'Task restored' : 'Done', { ms: 2600, action: { label: 'Undo', fn: () => { const x = T.tasks.find((y) => y.listId === t.listId && y.id === t.id); if (x) toggleDone(x); } } });
     },
   });
-  // przytrzymanie kółka: „Don't do” (jak Cancel w Things): zadanie znika z listy do zrobienia, ale nie liczy się jako wykonane
+  // przytrzymanie kółka: „Won't do” (jak Cancel w Things): zadanie znika z listy do zrobienia, ale nie liczy się jako wykonane
   onHold(check, async (btn) => {
     if (t.skip || btn.dataset.busy) return;
     const v = await askClose(t.title, { withDone: !t.done });
@@ -41,7 +41,7 @@ export function taskRow(ctx, t, { showList = false, indent = false, parent = nul
     const was = t.done, row = btn.closest('.t-row');
     btn.classList.add('on', 'skip', 'pop'); btn.innerHTML = ICON.close; row?.classList.add('completing'); sound('undo');
     setTimeout(() => skipTask(cur()), 320);
-    toast("Marked as Don't do", { ms: 2600, action: { label: 'Undo', fn: () => { const x = T.tasks.find((y) => y.listId === t.listId && y.id === t.id); if (x) updateTask(x, { done: was, skip: false }); } } });
+    toast("Marked as Won't do", { ms: 2600, action: { label: 'Undo', fn: () => { const x = T.tasks.find((y) => y.listId === t.listId && y.id === t.id); if (x) updateTask(x, { done: was, skip: false }); } } });
   });
   const kids = t.parent ? [] : childrenOf(t);
   const meta = [];

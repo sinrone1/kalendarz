@@ -1,13 +1,13 @@
-import { needsSignIn, nsOf } from './accounts.js?v=20261222123240';
+import { needsSignIn, nsOf } from './accounts.js?v=20261222124025';
 // Zadania: Google Tasks (listy = projekty, podzadania, termin jako sama data) + pola, których Google nie ma
 // (priorytet, godzina, tagi, powtarzanie), zapisywane w stopce notatki zadania: "[kal: p3 t17:30 #dom r:FREQ=WEEKLY]".
 // Zmiany działają offline: są zapisywane lokalnie od razu i wysyłane w kolejności, gdy wróci łączność.
-import * as D from './dates.js?v=20261222123240';
-import { api, ApiError } from './api.js?v=20261222123240';
-import * as db from './db.js?v=20261222123240';
-import { S, emit, bus, uid, syncAll, saveSettings, captureSet, noteNew } from './store.js?v=20261222123240';
-import { parseQuick } from './parser.js?v=20261222123240';
-import { parseRule, expandDays } from './rrule.js?v=20261222123240';
+import * as D from './dates.js?v=20261222124025';
+import { api, ApiError } from './api.js?v=20261222124025';
+import * as db from './db.js?v=20261222124025';
+import { S, emit, bus, uid, syncAll, saveSettings, captureSet, noteNew } from './store.js?v=20261222124025';
+import { parseQuick } from './parser.js?v=20261222124025';
+import { parseRule, expandDays } from './rrule.js?v=20261222124025';
 
 export const T = { lists: [], tasks: [], queue: [], status: 'idle', syncing: false, lastSync: 0, loaded: false, message: '' };
 export const SEP = '\u0001';
@@ -23,7 +23,7 @@ export function parseNotes(raw) {
   const ex = { p: 0, time: null, end: null, color: null, grad: null, tags: [], rep: null, skip: false };
   if (!m) return { notes: text, ...ex };
   for (const tok of m[1].trim().split(/\s+/)) {
-    if (tok === 'x') ex.skip = true; // „Don't do”: zamknięte bez wykonania
+    if (tok === 'x') ex.skip = true; // „Won't do”: zamknięte bez wykonania
     else if (/^p[1-3]$/.test(tok)) ex.p = +tok[1];
     else if (/^t\d{2}:\d{2}(-\d{2}:\d{2})?$/.test(tok)) {
       const [a, b] = tok.slice(1).split('-'); const mins = (s) => { const [hh, mm] = s.split(':').map(Number); return hh < 24 && mm < 60 ? hh * 60 + mm : (hh === 24 && mm === 0 ? 1440 : null); };
@@ -364,7 +364,7 @@ function spawnNext(t) {
   return nt;
 }
 export const toggleDone = (t) => updateTask(t, { done: !t.done });
-export const skipTask = (t) => updateTask(t, { done: true, skip: true }); // „Don't do”, jak Cancel w Things
+export const skipTask = (t) => updateTask(t, { done: true, skip: true }); // „Won't do”, jak Cancel w Things
 
 export function deleteTask(t) {
   const kids = childrenOf(t);

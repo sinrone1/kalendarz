@@ -1,16 +1,16 @@
-import { grouped, multi, accounts } from './accounts.js?v=20261222123240';
-import { taskToEvent } from './convert.js?v=20261222123240';
-import { sound } from './sound.js?v=20261222123240';
+import { grouped, multi, accounts } from './accounts.js?v=20261222124025';
+import { taskToEvent } from './convert.js?v=20261222124025';
+import { sound } from './sound.js?v=20261222124025';
 // Arkusze zadań: edytor zadania (z podzadaniami), szybkie dodawanie, edycja projektu.
-import * as D from './dates.js?v=20261222123240';
-import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti, onHold, wasHeld } from './ui.js?v=20261222123240';
-import { timeBtn } from './timepick.js?v=20261222123240';
-import { S, saveSettings } from './store.js?v=20261222123240';
-import { describeRule } from './rrule.js?v=20261222123240';
+import * as D from './dates.js?v=20261222124025';
+import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti, onHold, wasHeld } from './ui.js?v=20261222124025';
+import { timeBtn } from './timepick.js?v=20261222124025';
+import { S, saveSettings } from './store.js?v=20261222124025';
+import { describeRule } from './rrule.js?v=20261222124025';
 import {
   T, listById, taskById, childrenOf, topLevel, createTask, updateTask, deleteTask, toggleDone, changeList, setParent, createList, renameList, deleteList,
   setListInCalendar, setListColor, PALETTE, cleanTag, parseTaskText, listColor, UNDO_MS, openCount, isArchived, activeLists,
-} from './tasks.js?v=20261222123240';
+} from './tasks.js?v=20261222124025';
 
 export function swatches(current, onPick, { allowDefault = true, idp = 'sw' } = {}) {
   const box = h('div', { class: 'swatches', id: idp });
@@ -34,13 +34,13 @@ export function dueLabel(day, today = D.today()) {
   return D.fmtDayShort(day, D.ymd(day).y !== D.ymd(today).y);
 }
 
-// ---- „Don't do” -------------------------------------------------------------------------------------------------------------
+// ---- „Won't do” -------------------------------------------------------------------------------------------------------------
 // menu po przytrzymaniu kółka (jak w Things): dopiero wybór coś zmienia; zwraca 'done' | 'skip' | null
 export function askClose(title, { withDone = true } = {}) {
   return actionSheet({
     title: title || 'Task',
-    message: "Don't do closes this task without completing it. It stays in the Done list with a ✕, and you can restore it anytime.",
-    actions: [...(withDone ? [{ label: 'Mark as done', value: 'done' }] : []), { label: "Don't do this task", value: 'skip' }],
+    message: "Won't do closes this task without completing it. It stays in the Done list with a ✕, and you can restore it anytime.",
+    actions: [...(withDone ? [{ label: 'Mark as done', value: 'done' }] : []), { label: "Won't do this task", value: 'skip' }],
   });
 }
 
@@ -62,13 +62,13 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
     // istniejące zadanie: ptaszek od razu zapisuje (razem z innymi zmianami) i zamyka okno, bez Save
     if (!isNew) setTimeout(() => save(dr.done ? 'Done' : 'Task restored'), 420); } });
   check.innerHTML = dr.skip ? ICON.close : dr.done ? ICON.check : '';
-  // „Don't do”: przycisk na dole albo przytrzymanie kółka; tak jak ptaszek zapisuje i zamyka od razu
+  // „Won't do”: przycisk na dole albo przytrzymanie kółka; tak jak ptaszek zapisuje i zamyka od razu
   const dontDo = async (withDone) => {
     if (dr.skip) return;
     const v = await askClose(withEmoji(emo.get(), dr.title.trim()), { withDone: withDone === true && !dr.done });
     if (v === 'done') { delete check.dataset.held; check.click(); return; }
     if (v !== 'skip') return;
-    dr.done = true; dr.skip = true; check.classList.add('on', 'skip'); check.innerHTML = ICON.close; sound('undo'); setTimeout(() => save("Marked as Don't do"), 420); };
+    dr.done = true; dr.skip = true; check.classList.add('on', 'skip'); check.innerHTML = ICON.close; sound('undo'); setTimeout(() => save("Marked as Won't do"), 420); };
   if (!isNew) onHold(check, () => dontDo(true));
   const notes = notesField({ id: 'tf-notes', placeholder: 'Notes', rows: 3 }, dr.notes, (v) => { dr.notes = v; });
 
@@ -149,7 +149,7 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
     gradientPicker(dr.color && dr.grad ? `${dr.color.slice(1)}-${dr.grad}` : null, (g) => { if (g) { const [a, b, d] = g.split('-'); dr.color = '#' + a; dr.grad = `${b}-${d}`; } else dr.grad = null; }, 'tf-grad'),
     subCard, err,
     !isNew ? h('button', { class: 'btn wide', id: 'tf-toevent', onclick: () => { s.close('next'); setTimeout(() => taskToEvent(ctx, task, { ...dr, title: withEmoji(emo.get(), dr.title.trim()), tags: parseTags(tags.value) }), 240); } }, h('span', { html: ICON.cals }), 'Convert to event') : null,
-    !isNew && !dr.skip ? h('button', { class: 'btn wide', id: 'tf-skip', onclick: () => dontDo(false) }, h('span', { html: ICON.close }), "Don't do") : null,
+    !isNew && !dr.skip ? h('button', { class: 'btn wide', id: 'tf-skip', onclick: () => dontDo(false) }, h('span', { html: ICON.close }), "Won't do") : null,
     !isNew ? h('button', { class: 'btn danger wide', id: 'tf-del', onclick: () => { const undo = deleteTask(task); s.close(); toast('Task deleted', { action: { label: 'Undo', fn: () => undo() }, ms: UNDO_MS }); } }, h('span', { html: ICON.trash }), 'Delete task') : null);
 
   function save(msg) {

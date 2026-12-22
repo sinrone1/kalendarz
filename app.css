@@ -777,7 +777,7 @@ a.lnk, .notes a, .notes-view a { color: var(--blue); text-decoration: underline;
 .tdot.p1 { background: #0a84ff; border-color: #0a84ff; } .tdot.p2 { background: #ff9f0a; border-color: #ff9f0a; } .tdot.p3 { background: #ff453a; border-color: #ff453a; }
 .tdot.p1, .tdot.p2, .tdot.p3 { width: .84em; height: .84em; margin-right: .26em; vertical-align: -.09em; }
 .pill .tdot { margin-right: 0 !important; }
-/* „Don't do”: szare kółko z krzyżykiem zamiast ptaszka */
+/* „Won't do”: szare kółko z krzyżykiem zamiast ptaszka */
 .t-check { touch-action: manipulation; -webkit-touch-callout: none; }
 .t-check.on.skip, .t-row.done .t-check.skip { background: #8e8e93 !important; border-color: #8e8e93 !important; }
 /* suwak wielkości tekstu; litery przy suwaku mają stały rozmiar */

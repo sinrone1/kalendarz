@@ -1,14 +1,14 @@
-import { grouped } from './accounts.js?v=20261222123240';
-import { eventToTask } from './convert.js?v=20261222123240';
-import { tasksEnabled } from './tasks.js?v=20261222123240';
+import { grouped } from './accounts.js?v=20261222124025';
+import { eventToTask } from './convert.js?v=20261222124025';
+import { tasksEnabled } from './tasks.js?v=20261222124025';
 // Arkusze: szczegóły wydarzenia, edytor, szybkie dodawanie (język naturalny + dyktowanie), wybór zakresu serii.
-import * as D from './dates.js?v=20261222123240';
-import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261222123240';
-import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261222123240';
-import { parseQuick } from './parser.js?v=20261222123240';
-import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker } from './ui.js?v=20261222123240';
-import { placePhotoUrl, mapSnapshotUrl, shrinkImage, uploadImage, eventImageUrl, imageUrlNow } from './api.js?v=20261222123240';
-import { timeBtn } from './timepick.js?v=20261222123240';
+import * as D from './dates.js?v=20261222124025';
+import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261222124025';
+import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261222124025';
+import { parseQuick } from './parser.js?v=20261222124025';
+import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker } from './ui.js?v=20261222124025';
+import { placePhotoUrl, mapSnapshotUrl, shrinkImage, uploadImage, eventImageUrl, imageUrlNow } from './api.js?v=20261222124025';
+import { timeBtn } from './timepick.js?v=20261222124025';
 
 export const remText = (m) => m === 0 ? 'At time of event' : m < 60 ? `${m} min before` : m < 1440 ? `${m / 60} h before` : m % 10080 === 0 ? `${m / 10080} ${m / 10080 === 1 ? 'week' : 'weeks'} before` : `${m / 1440} ${m / 1440 === 1 ? 'day' : 'days'} before`;
 export const REM_OPTIONS = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
