@@ -1,14 +1,14 @@
-import { accounts, canAdd, nsOf, needsSignIn, grouped, addAccount, signInAccount, removeAccount } from './accounts.js?v=20261222204750';
-import { sound, setSoundOn } from './sound.js?v=20261222204750';
+import { accounts, canAdd, nsOf, needsSignIn, grouped, addAccount, signInAccount, removeAccount } from './accounts.js?v=20261222210343';
+import { sound, setSoundOn } from './sound.js?v=20261222210343';
 // Panele: wyszukiwarka, kalendarze, ustawienia.
-import * as D from './dates.js?v=20261222204750';
-import { S, subscribe, calById, calSets, activeSet, createSet, applySet, renameSet, deleteSet, dropAccount, createCalendar, editCalendar, removeCalendar, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261222204750';
-import { MAP_APPS } from './places.js?v=20261222204750';
-import { h, sheet, actionSheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent, TEXT_SIZES, applyTextScale, FONTS, applyFont, TEMPLATES, applyTemplate } from './ui.js?v=20261222204750';
-import { support, requestPermission } from './notify.js?v=20261222204750';
-import * as db from './db.js?v=20261222204750';
-import { searchTasks, syncEverything, tasksEnabled, T, listById, setListInCalendar, listColor, activeLists, dropAccountTasks } from './tasks.js?v=20261222204750';
-import { dueLabel, openListSheet } from './tasksheets.js?v=20261222204750';
+import * as D from './dates.js?v=20261222210343';
+import { S, subscribe, calById, calSets, activeSet, createSet, applySet, renameSet, deleteSet, dropAccount, createCalendar, editCalendar, removeCalendar, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261222210343';
+import { MAP_APPS } from './places.js?v=20261222210343';
+import { h, sheet, actionSheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent, TEXT_SIZES, applyTextScale, FONTS, applyFont, fontOf, TEMPLATES, applyTemplate } from './ui.js?v=20261222210343';
+import { support, requestPermission } from './notify.js?v=20261222210343';
+import * as db from './db.js?v=20261222210343';
+import { searchTasks, syncEverything, tasksEnabled, T, listById, setListInCalendar, listColor, activeLists, dropAccountTasks } from './tasks.js?v=20261222210343';
+import { dueLabel, openListSheet } from './tasksheets.js?v=20261222210343';
 
 // ---- wyszukiwarka ---------------------------------------------------------------------------------------
 export function openSearch(ctx) {
@@ -209,7 +209,7 @@ export function openAppearance(ctx, onDone) {
         };
         const box = h('div', { class: 'tpl-grid', id: 'set-template', role: 'radiogroup', 'aria-label': 'Template' }, TEMPLATES.map(([k, name]) => h('button', { type: 'button', role: 'radio', class: `tpl-b ${k} ${k === cur() ? 'on' : ''}`, 'data-tpl-k': k, 'aria-checked': String(k === cur()), onclick: async () => {
           if (k === cur()) return; S.settings.template = k; if (k !== 'classic' && (S.settings.theme === 'pink' || S.settings.theme === 'blue')) S.settings.theme = 'light';
-          applyTheme(S.settings.theme || 'light'); applyTemplate(k); sound('into'); lock();
+          applyTheme(S.settings.theme || 'light'); applyTemplate(k); sound('into'); lock(); for (const b of document.querySelectorAll('#set-font .font-b')) { const on = b.dataset.font === fontOf(S.settings.font, k); b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }
           for (const b of box.children) { const on = b.dataset.tplK === k; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }
           await saveSettings(); ctx.setChanged(); ctx.rebuild();
         } }, h('span', { class: 'tpl-p' }, h('b', {}, 'May'), h('i'), h('i'), h('i'), h('em')), h('span', { class: 'tpl-n' }, name))));
@@ -228,7 +228,7 @@ export function openAppearance(ctx, onDone) {
         return h('div', { class: 'row col ts-row' }, h('div', { class: 'ts-head' }, h('label', { for: 'set-textsize' }, 'Text size'), val), h('div', { class: 'ts-line' }, h('span', { class: 'ts-a' }, 'A'), rng, h('span', { class: 'ts-A' }, 'A')));
       })(),
       (() => {
-        const cur = () => S.settings.font || 'sf';
+        const cur = () => fontOf(S.settings.font, S.settings.template);
         const box = h('div', { class: 'font-grid', role: 'radiogroup', 'aria-label': 'Font', id: 'set-font' }, FONTS.map(([k, name, stack]) => h('button', { type: 'button', role: 'radio', class: `font-b ${k === cur() ? 'on' : ''}`, 'data-font': k, 'aria-checked': String(k === cur()), style: { fontFamily: stack }, onclick: async () => {
           S.settings.font = k; applyFont(k); sound('pick');
           for (const b of box.children) { b.classList.toggle('on', b.dataset.font === k); b.setAttribute('aria-checked', String(b.dataset.font === k)); }

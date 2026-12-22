@@ -1,13 +1,13 @@
-import { needsSignIn, nsOf } from './accounts.js?v=20261222204750';
+import { needsSignIn, nsOf } from './accounts.js?v=20261222210343';
 // Zadania: Google Tasks (listy = projekty, podzadania, termin jako sama data) + pola, których Google nie ma
 // (priorytet, godzina, tagi, powtarzanie), zapisywane w stopce notatki zadania: "[kal: p3 t17:30 #dom r:FREQ=WEEKLY]".
 // Zmiany działają offline: są zapisywane lokalnie od razu i wysyłane w kolejności, gdy wróci łączność.
-import * as D from './dates.js?v=20261222204750';
-import { api, ApiError } from './api.js?v=20261222204750';
-import * as db from './db.js?v=20261222204750';
-import { S, emit, bus, uid, syncAll, saveSettings, captureSet, noteNew, keyHash } from './store.js?v=20261222204750';
-import { parseQuick } from './parser.js?v=20261222204750';
-import { parseRule, expandDays } from './rrule.js?v=20261222204750';
+import * as D from './dates.js?v=20261222210343';
+import { api, ApiError } from './api.js?v=20261222210343';
+import * as db from './db.js?v=20261222210343';
+import { S, emit, bus, uid, syncAll, saveSettings, captureSet, noteNew, keyHash } from './store.js?v=20261222210343';
+import { parseQuick } from './parser.js?v=20261222210343';
+import { parseRule, expandDays } from './rrule.js?v=20261222210343';
 
 export const T = { lists: [], tasks: [], queue: [], status: 'idle', syncing: false, lastSync: 0, loaded: false, message: '', kvIds: {}, metaKnown: false };
 export const SEP = '\u0001';
@@ -73,6 +73,7 @@ const TPL_PALETTE = {
   bloom: ['#c2587f', '#7f9f78', '#d9a441', '#d98273', '#9e69af', '#b98a9a', '#cf5f6f', '#8f7f86'],
   iron: ['#e2501f', '#7d8791', '#d9a100', '#5f8a3c', '#b0743a', '#a33b2a', '#55606b', '#8c7f5a'],
   cyber: ['#ff2e88', '#19b8d8', '#8a5cff', '#e0b000', '#1fb88a', '#ff6a3d', '#4f6bff', '#8088a8'],
+  pixel: ['#2a9c43', '#e23b3b', '#3b8fe8', '#e08a00', '#a04fd6', '#12a594', '#b0713a', '#7a7890'],
 };
 const autoPalette = () => {
   const p = TPL_PALETTE[S.settings.template]; if (p) return p;

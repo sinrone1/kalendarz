@@ -62,6 +62,11 @@ function blip(f, { at = 0, vol = 0.16, dur = 0.05, to = f } = {}) {
   o.connect(fl); fl.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.01);
 }
 const CYBER = { done: () => [523, 784, 1047, 1568].forEach((f, i) => blip(f, { at: i * 0.055, dur: i === 3 ? 0.13 : 0.05 })), drop: () => { dropAt = Date.now(); blip(620, { vol: 0.12, dur: 0.07, to: 210 }); }, lift: () => blip(300, { vol: 0.1, dur: 0.06, to: 720 }), delete: () => blip(420, { vol: 0.15, dur: 0.16, to: 70 }) };
+// Pixel: dźwięki starej konsoli (te same prostokątne bipy: gama w górę, skok, zsuwanie w dół)
+const PIXEL = {
+  done: () => [659, 880, 1109, 1319, 1760].forEach((f, i) => blip(f, { at: i * 0.05, vol: 0.14, dur: i === 4 ? 0.2 : 0.048 })), add: () => { blip(440, { dur: 0.05 }); blip(660, { at: 0.055, dur: 0.09 }); },
+  lift: () => blip(260, { vol: 0.12, dur: 0.13, to: 780 }), drop: () => { dropAt = Date.now(); blip(330, { vol: 0.14, dur: 0.09, to: 110 }); }, delete: () => [494, 392, 311, 233].forEach((f, i) => blip(f, { at: i * 0.06, dur: 0.058 })),
+};
 const IRON = { done: () => { clank(0, 0.5, 470); clank(0.11, 0.55, 610, 0.42); }, drop: () => { dropAt = Date.now(); clank(0, 0.28, 330, 0.18); } }; // własne dźwięki szablonu
 let dropAt = 0; // po odłożeniu klocka komunikat „Task moved” nie dokłada drugiego dźwięku
 const view = (f) => () => tap(f, { vol: 0.6, dur: 0.035, click: 0.3 });
@@ -87,7 +92,7 @@ const SOUNDS = {
   // widoki: to samo tapnięcie, minimalnie wyższe im dalej w prawo na pasku
   view_day: view(400), view_days3: view(440), view_week: view(480), view_month: view(525), view_year: view(550), view_agenda: view(575), view_tasks: view(630),
 };
-export function sound(name) { if (!on || !SOUNDS[name]) return; try { if (ac()) ({ iron: IRON, cyber: CYBER }[document.documentElement.dataset.tpl]?.[name] || SOUNDS[name])(); } catch { /* brak dźwięku to nie błąd */ } }
+export function sound(name) { if (!on || !SOUNDS[name]) return; try { if (ac()) ({ iron: IRON, cyber: CYBER, pixel: PIXEL }[document.documentElement.dataset.tpl]?.[name] || SOUNDS[name])(); } catch { /* brak dźwięku to nie błąd */ } }
 
 // dobór dźwięku do komunikatu (toast), żeby nie wpinać się w każde miejsce osobno
 export function soundForToast(msg, kind) {
