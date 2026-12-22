@@ -1,9 +1,9 @@
-import { needsSignIn, nsOf, rawOf } from './accounts.js?v=20261222191039';
+import { needsSignIn, nsOf, rawOf } from './accounts.js?v=20261222191356';
 // Stan aplikacji, cache, synchronizacja dwukierunkowa z Google Calendar, kolejka zmian offline.
-import * as D from './dates.js?v=20261222191039';
-import { api, ApiError } from './api.js?v=20261222191039';
-import * as db from './db.js?v=20261222191039';
-import { parseRule, buildRule, countBefore, untilString, untilFromMs } from './rrule.js?v=20261222191039';
+import * as D from './dates.js?v=20261222191356';
+import { api, ApiError } from './api.js?v=20261222191356';
+import * as db from './db.js?v=20261222191356';
+import { parseRule, buildRule, countBefore, untilString, untilFromMs } from './rrule.js?v=20261222191356';
 
 const blocked = (op) => needsSignIn(op.calId) || (op.dest && needsSignIn(op.dest)); // zmiana czeka na ponowne logowanie do swojego konta
 export const KEY_SEP = '\u0001';
@@ -180,6 +180,7 @@ let evRev = 0; const touched = new Map();
 const touch = (calId, id, x = {}) => { if (touched.size > 500) for (const [k, v] of touched) if (Date.now() - v.at > 180000) touched.delete(k); touched.set(keyOf(calId, id), { ...x, rev: ++evRev, at: Date.now() }); };
 const touchedAt = (k) => { const t = touched.get(k); return t && Date.now() - t.at < 180000 ? t : null; };
 function outdated(calId, raw, rev0) {
+  if (raw.recurringEventId && raw.status !== 'cancelled' && touchedAt(keyOf(calId, raw.recurringEventId))?.gone) return true; // cała seria przed chwilą usunięta
   if (S.queue.some((q) => q.id === raw.id && (q.calId === calId || q.dest === calId))) return true;
   const t = touchedAt(keyOf(calId, raw.id)); if (!t) return false;
   return t.rev > rev0 || (t.gone && raw.status !== 'cancelled') || !!(t.updated && raw.updated && raw.updated < t.updated);
@@ -615,20 +616,19 @@ export async function deleteEvent(ev, scope = 'this') {
   const targetId = inst && scope === 'all' ? ev.recurringId : ev.id;
   const removed = [];
   if (inst && scope === 'all') for (const x of S.events.values()) { if (x.calId === ev.calId && (x.recurringId === ev.recurringId || x.id === ev.recurringId)) removed.push(x); }
-  else { const x = S.events.get(ev.key); if (x) removed.push(x); }
+  else for (const x of S.events.values()) if (x.key === ev.key || (!inst && x.calId === ev.calId && x.recurringId === ev.id)) removed.push(x); // wzorzec serii razem z wystąpieniami
   for (const x of removed) await delLocal(x.calId, x.id);
-  const wasQueuedInsert = S.queue.some((q) => q.type === 'insert' && q.calId === ev.calId && q.id === targetId);
   const snapshot = [...S.queue];
   const op = { type: 'delete', calId: ev.calId, id: targetId, hold: Date.now() + UNDO_MS };
   await enqueue(op);
+  const dropped = snapshot.filter((q) => !S.queue.includes(q)); // zmiany, które usunięcie wyparło z kolejki
   emit('data');
   setTimeout(() => kick(), UNDO_MS + 50);
   return async function undo() {
     // przywróć lokalnie i usuń wstrzymaną operację
-    S.queue = snapshot; await db.queueTable.clear(); await db.queueTable.putMany(S.queue);
+    await dropOp(op); touch(ev.calId, targetId); S.queue.push(...dropped); await db.queueTable.putMany(dropped);
     for (const x of removed) await putLocal(x.raw, x.calId);
-    emit('data');
-    void wasQueuedInsert;
+    emit('data'); kick();
   };
 }
 

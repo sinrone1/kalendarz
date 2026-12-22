@@ -1,7 +1,7 @@
 // Widok roku: 12 miesięcy na jednym ekranie. Im więcej zaplanowane, tym mocniejsze tło dnia. Stuknięcie w miesiąc go otwiera.
-import * as D from '../dates.js?v=20261222191039';
-import { dayData } from '../store.js?v=20261222191039';
-import { h, bindPointer } from '../ui.js?v=20261222191039';
+import * as D from '../dates.js?v=20261222191356';
+import { dayData } from '../store.js?v=20261222191356';
+import { h, bindPointer } from '../ui.js?v=20261222191356';
 
 export function createYear(ctx, anchor) {
   const y = D.ymd(anchor).y, el = h('div', { class: 'page year' }), grid = h('div', { class: 'y-grid' }), cells = new Map(), names = [];
