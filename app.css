@@ -1115,11 +1115,13 @@ button.pill-btn { border: 0; } .row.quick .pill-btn { background: var(--s3); col
   --sep: rgba(40, 42, 40, .1); --sep2: rgba(40, 42, 40, .06); --gridline: rgba(40, 42, 40, .06); --topline: rgba(40, 42, 40, .07);
   --t1: #2c2e2d; --t2: rgba(44, 46, 45, .56); --t3: rgba(44, 46, 45, .32); --red: #b4574f; --green: #6d8a74;
   --edge-down: none; --edge-up: none;
+  --blk: #ffffff; --lift: 0 0 0 .5px rgba(40, 42, 40, .07), 0 1px 2px rgba(40, 42, 40, .07), 0 3px 9px rgba(40, 42, 40, .1);
 }
 :root[data-tpl="calm"][data-theme="dark"] {
   --bg: #121313; --s1: #121313; --s2: #121313; --s3: #2a2c2b;
   --sep: rgba(235, 238, 236, .12); --sep2: rgba(235, 238, 236, .07); --gridline: rgba(235, 238, 236, .07); --topline: rgba(235, 238, 236, .08);
   --t1: #e6e8e6; --t2: rgba(230, 232, 230, .56); --t3: rgba(230, 232, 230, .32); --red: #d98a80; --green: #93b19b;
+  --blk: #212322; --lift: 0 0 0 .5px rgba(235, 238, 236, .09), 0 2px 8px rgba(0, 0, 0, .5);
 }
 /* litery: lekkie, bez pogrubień */
 :root[data-tpl="calm"] body :is(#app, #overlays, #toasts, #banners) * { font-weight: 400; }
@@ -1138,10 +1140,14 @@ button.pill-btn { border: 0; } .row.quick .pill-btn { background: var(--s3); col
 :root[data-tpl="calm"] .ev:not(.has-grad), :root[data-tpl="calm"] .chip:not(.has-grad) { --fg: var(--t1) !important; } :root[data-tpl="calm"] .ev:not(.has-grad) .tm { color: var(--t2); }
 :root[data-tpl="calm"] .ev.task:not(.task-grad, .ghost), :root[data-tpl="calm"] .chip.task:not(.task-grad, .chip-ghost) { box-shadow: none !important; } :root[data-tpl="calm"] .ev.task:not(.task-grad, .ghost) { box-shadow: inset 2px 0 0 color-mix(in srgb, var(--c) 45%, transparent) !important; }
 :root[data-tpl="calm"] .t-chip em, :root[data-tpl="calm"] .t-chip.on em { color: var(--t3); } :root[data-tpl="calm"] .pill-btn, :root[data-tpl="calm"] .tbtn { box-shadow: none !important; outline: 0; border: 0 !important; background: none !important; color: var(--t2); padding-left: 0; }
+/* bloki leżą na delikatnym cieniu, żeby było widać, gdzie się kończą */
+:root[data-tpl="calm"] .ev:not(.has-grad, .ghost), :root[data-tpl="calm"] .ev.task:not(.task-grad, .ghost) { background: var(--blk) !important; border-radius: 5px; box-shadow: inset 2px 0 0 var(--c), var(--lift) !important; } :root[data-tpl="calm"] .ev.has-grad:not(.ghost) { border-radius: 5px; box-shadow: var(--lift) !important; }
+:root[data-tpl="calm"] .chip:not(.has-grad, .chip-ghost), :root[data-tpl="calm"] .chip.task:not(.task-grad, .chip-ghost) { background: var(--blk) !important; border-radius: 4px; box-shadow: inset 2px 0 0 var(--c), var(--lift) !important; }
+:root[data-tpl="calm"] .pill.all, :root[data-tpl="calm"] .pill.all.task { background: var(--blk) !important; border-radius: 3px; box-shadow: inset 2px 0 0 var(--c, var(--t3)), var(--lift); padding-left: 5px; } :root[data-tpl="calm"] .pill:not(.all, .more) { background: var(--blk); border-radius: 3px; box-shadow: var(--lift); }
 /* dzisiaj: numer w pełnym kolorze, reszta przygaszona; pod nim kropka */
 :root[data-tpl="calm"] .wk-day .n, :root[data-tpl="calm"] .wk-day .l { color: var(--t2); } :root[data-tpl="calm"] .wk-day .l { font-size: .7059rem; }
 :root[data-tpl="calm"] :is(.wk-day.today .n, .cell.today .dn, .sd.sel.today .n) { background: radial-gradient(circle, currentColor 0 1.6px, transparent 2.2px) 50% 100% / 7px 7px no-repeat !important; border-radius: 0 !important; color: var(--t1) !important; } :root[data-tpl="calm"] .wk-day.today .l { color: var(--t1); }
-:root[data-tpl="calm"] .cell.today .dn { padding-bottom: 5px; height: auto; margin-bottom: -5px; }
+:root[data-tpl="calm"] .cell.today .dn { padding-bottom: 4px; height: auto; margin-bottom: 0; line-height: 1.2; }
 /* listy i okna: bez kart i ramek */
 :root[data-tpl="calm"] .card { background: none; border-radius: 0; box-shadow: none; border-bottom: 1px solid var(--sep2); } :root[data-tpl="calm"] .card:last-of-type { border-bottom: 0; } :root[data-tpl="calm"] .row { border-bottom-color: transparent; }
 :root[data-tpl="calm"] .sheet { box-shadow: 0 0 0 1px var(--sep2); } :root[data-tpl="calm"] .backdrop { background: rgba(120, 124, 122, .22); } :root[data-tpl="calm"][data-theme="dark"] .backdrop { background: rgba(0, 0, 0, .55); }
