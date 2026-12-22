@@ -1,4 +1,4 @@
-import { sound, soundForToast } from './sound.js?v=20261222203034';
+import { sound, soundForToast } from './sound.js?v=20261222203703';
 // Drobne narzędzia UI: tworzenie DOM, ikony, arkusze (bottom sheets), toasty, gesty wspólne.
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
@@ -203,15 +203,6 @@ export const SKINS = { pink: { accent: '#d4618f', bar: '#fff4f8' }, blue: { acce
 // Szablony: cały wygląd naraz (kolory, krój tytułów, ozdoby, kształty). Jasny, ciemny i Auto działają w każdym z nich.
 export const TEMPLATES = [['classic', 'Classic'], ['bloom', 'Bloom'], ['iron', 'Iron']];
 const TPL = { bloom: { light: { accent: '#b8527a', bar: '#fff9f7' }, dark: { accent: '#dd6f96', bar: '#1d1118' } }, iron: { light: { accent: '#d63d12', bar: '#15181a' }, dark: { accent: '#ff5a1f', bar: '#15181a' } } };
-// powitanie szablonu Iron: auto przejeżdża przez dół ekranu z odgłosem silnika
-export function templateIntro(k) {
-  if (k !== 'iron') return sound('into');
-  sound('engine'); if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const w = innerWidth, el = h('div', { class: 'iron-car' }); document.body.append(el);
-  const X = (x, r = 0) => `translateX(${x}px) rotate(${r}deg)`;
-  const a = el.animate([{ transform: X(w + 20), easing: 'cubic-bezier(.2,.7,.4,1)' }, { transform: X(w * 0.12, 0), offset: 0.45, easing: 'ease-in-out' }, { transform: X(w * 0.14, 1.6), offset: 0.6, easing: 'cubic-bezier(.6,0,.9,.4)' }, { transform: X(-380, 1) }], { duration: 1900 });
-  a.onfinish = a.oncancel = () => el.remove();
-}
 let tplNow = null, themeNow = 'light';
 export function applyTemplate(k) { tplNow = TPL[k] ? k : null; if (tplNow) document.documentElement.dataset.tpl = tplNow; else delete document.documentElement.dataset.tpl; applyTheme(themeNow); }
 export function applyTheme(t) {
@@ -236,6 +227,8 @@ export function applyAccent(c) {
   const v = tplNow ? TPL[tplNow][document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'].accent : sk ? sk.accent : /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#007aff';
   document.documentElement.style.setProperty('--blue', v);
   document.documentElement.style.setProperty('--accent', v);
+  // priorytet Low ma kolor akcentu; przy pomarańczowym i czerwonym byłby nie do odróżnienia od Medium i High, więc wtedy stalowy
+  document.documentElement.style.setProperty('--p1', tplNow === 'iron' || v === '#ff9500' || v === '#ff3b30' ? '#7d8791' : v);
 }
 // tło i tekst wydarzenia: w jasnym motywie pastelowe tło i przyciemniony kolor, w ciemnym odwrotnie
 const dk = (hex, k) => { const [r, g, b] = hexToRgb(hex); const f = (x) => Math.round(x * (1 - k)); return `rgb(${f(r)},${f(g)},${f(b)})`; };
@@ -356,7 +349,7 @@ export function emojiButton(initial, onChange) {
     const s = sheet({ title: 'Emoji', tall: true, cls: 'emoji-sheet', body: h('div', {}, h('div', { class: 'emo-top' }, search, cats), list),
       left: { label: 'Cancel', onClick: (a) => a.close() }, right: cur ? { label: 'Remove', onClick: (a) => { set(''); a.close(); }, attrs: { id: 'emo-remove' } } : null });
     let groups;
-    try { groups = (await import('./emoji-data.js?v=20261222203034')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
+    try { groups = (await import('./emoji-data.js?v=20261222203703')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
     catch { list.replaceChildren(h('div', { class: 'muted emo-loading' }, 'Could not load emoji. Check the connection.')); return; }
     const sections = [];
     const renderAll = () => {

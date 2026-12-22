@@ -48,26 +48,16 @@ function pop() {
   g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.42, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
   o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.09);
 }
-// Iron: brzęk żelaza (nieharmoniczne składowe, jak talerz o talerz) i silnik (piła przez filtr, obroty rosną i opadają)
+// Iron: brzęk żelaza (nieharmoniczne składowe, jak talerz o talerz)
 function clank(at = 0, vol = 0.5, f = 520, dur = 0.32) {
   const a = ctx, t = a.currentTime + 0.005 + at;
   [[1, 1], [2.32, 0.6], [3.87, 0.42], [5.41, 0.25]].forEach(([k, v]) => { const o = a.createOscillator(), g = a.createGain(); o.type = 'triangle'; o.frequency.value = f * k; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol * v * 0.5, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + dur / Math.sqrt(k)); o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02); });
   tap(120, { at, vol: vol * 1.5, dur: 0.09, click: 0.5, bright: 3200 });
 }
-function engine() {
-  const a = ctx, t = a.currentTime + 0.01, fl = a.createBiquadFilter(), g = a.createGain(), ch = a.createGain(), lfo = a.createOscillator(), lg = a.createGain();
-  const rpm = (p, k) => { p.setValueAtTime(46 * k, t); p.exponentialRampToValueAtTime(120 * k, t + 0.4); p.exponentialRampToValueAtTime(58 * k, t + 0.85); p.exponentialRampToValueAtTime(190 * k, t + 1.7); };
-  fl.type = 'lowpass'; fl.Q.value = 2.5; fl.frequency.setValueAtTime(320, t); fl.frequency.linearRampToValueAtTime(900, t + 0.4); fl.frequency.linearRampToValueAtTime(380, t + 0.85); fl.frequency.linearRampToValueAtTime(1300, t + 1.6);
-  for (const [k, v] of [[1, 0.5], [1.503, 0.3], [2.01, 0.22]]) { const o = a.createOscillator(), og = a.createGain(); o.type = 'sawtooth'; rpm(o.frequency, k); og.gain.value = v; o.connect(og); og.connect(ch); o.start(t); o.stop(t + 2); }
-  lfo.type = 'square'; rpm(lfo.frequency, 0.25); lg.gain.value = 0.3; ch.gain.value = 0.7; lfo.connect(lg); lg.connect(ch.gain); lfo.start(t); lfo.stop(t + 2);
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.6, t + 0.12); g.gain.setValueAtTime(0.6, t + 1.35); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.95);
-  ch.connect(fl); fl.connect(g); g.connect(master);
-}
 const IRON = { done: () => { clank(0, 0.5, 470); clank(0.11, 0.55, 610, 0.42); }, drop: () => { dropAt = Date.now(); clank(0, 0.28, 330, 0.18); } }; // własne dźwięki szablonu
 let dropAt = 0; // po odłożeniu klocka komunikat „Task moved” nie dokłada drugiego dźwięku
 const view = (f) => () => tap(f, { vol: 0.6, dur: 0.035, click: 0.3 });
 const SOUNDS = {
-  engine: () => engine(),
   lift: () => pop(),                                                                             // klocek w górę
   drop: () => { dropAt = Date.now(); tap(290, { vol: 0.5, dur: 0.06, click: 0.18, bright: 1100 }); },   // klocek odłożony: ciche, głuche puknięcie
   close: () => whoosh({ dur: 0.24, vol: 0.7, from: 2000, to: 500 }),                              // zamknięcie: ten sam łusz w dół, cichszy

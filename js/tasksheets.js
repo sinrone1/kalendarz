@@ -1,17 +1,17 @@
-import { grouped, multi, accounts } from './accounts.js?v=20261222203034';
-import { taskToEvent } from './convert.js?v=20261222203034';
-import { sound } from './sound.js?v=20261222203034';
+import { grouped, multi, accounts } from './accounts.js?v=20261222203703';
+import { taskToEvent } from './convert.js?v=20261222203703';
+import { sound } from './sound.js?v=20261222203703';
 // Arkusze zadań: edytor zadania (z podzadaniami), szybkie dodawanie, edycja projektu.
-import * as D from './dates.js?v=20261222203034';
-import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti, onHold, wasHeld } from './ui.js?v=20261222203034';
-import { timeBtn } from './timepick.js?v=20261222203034';
-import { S, saveSettings } from './store.js?v=20261222203034';
-import { ruleToState, composeRule, repeatRows } from './repeat.js?v=20261222203034';
-import { describeRule } from './rrule.js?v=20261222203034';
+import * as D from './dates.js?v=20261222203703';
+import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti, onHold, wasHeld } from './ui.js?v=20261222203703';
+import { timeBtn } from './timepick.js?v=20261222203703';
+import { S, saveSettings } from './store.js?v=20261222203703';
+import { ruleToState, composeRule, repeatRows } from './repeat.js?v=20261222203703';
+import { describeRule } from './rrule.js?v=20261222203703';
 import {
   T, listById, taskById, childrenOf, topLevel, createTask, updateTask, deleteTask, toggleDone, changeList, setParent, createList, renameList, deleteList,
   setListInCalendar, setListColor, PALETTE, cleanTag, parseTaskText, listColor, UNDO_MS, openCount, isArchived, activeLists, headsOf, headId, kvGet, kvSet,
-} from './tasks.js?v=20261222203034';
+} from './tasks.js?v=20261222203703';
 
 export function swatches(current, onPick, { allowDefault = true, idp = 'sw' } = {}) {
   const box = h('div', { class: 'swatches', id: idp });
@@ -22,7 +22,7 @@ export function swatches(current, onPick, { allowDefault = true, idp = 'sw' } = 
 }
 const SR = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
 export const PRIO = [['0', 'None'], ['1', 'Low'], ['2', 'Medium'], ['3', 'High']];
-export const PRIO_COLOR = { 1: '#0a84ff', 2: '#ff9f0a', 3: '#ff453a' };
+export const PRIO_COLOR = { 1: 'var(--p1)', 2: '#ff9f0a', 3: '#ff453a' };
 const sw = (checked, onChange, id) => h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked, id, onchange: (e) => onChange(e.target.checked) }), h('i'));
 const parseTags = (s) => [...new Set(String(s || '').split(/[\s,]+/).map(cleanTag).filter(Boolean))];
 

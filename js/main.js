@@ -1,22 +1,22 @@
-import { expired } from './accounts.js?v=20261222203034';
-import { sound, setSoundOn } from './sound.js?v=20261222203034';
+import { expired } from './accounts.js?v=20261222203703';
+import { sound, setSoundOn } from './sound.js?v=20261222203703';
 // Start aplikacji, nawigacja (widoki, daty, gesty przesunięcia), synchronizacja w tle.
-import * as D from './dates.js?v=20261222203034';
-import { api } from './api.js?v=20261222203034';
-import { S, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, calSets, activeSet, flush, ensureRange } from './store.js?v=20261222203034';
-import { h, $, $$, ICON, onHold, wasHeld, bindPointer, lock, toast, rgba, applyTheme, applyAccent, applyTextScale, applyFont, applyTemplate } from './ui.js?v=20261222203034';
-import { createGrid, stripN } from './views/grid.js?v=20261222203034';
-import { setStripIcon, stripIcon, setMonthIcon, monthIcon } from './chrome.js?v=20261222203034';
-import { createYear } from './views/year.js?v=20261222203034';
-import { createMonth } from './views/month.js?v=20261222203034';
-import { createAgenda } from './views/agenda.js?v=20261222203034';
-import { createTasksView } from './views/tasks.js?v=20261222203034';
-import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261222203034';
-import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261222203034';
-import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261222203034';
-import { openSearch, openCalendars, openSettings, connectAccount } from './panels.js?v=20261222203034';
-import { initNotify, bodyText } from './notify.js?v=20261222203034';
-import { newDraft } from './store.js?v=20261222203034';
+import * as D from './dates.js?v=20261222203703';
+import { api } from './api.js?v=20261222203703';
+import { S, emit, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, calSets, activeSet, flush, ensureRange } from './store.js?v=20261222203703';
+import { h, $, $$, ICON, onHold, wasHeld, bindPointer, lock, toast, rgba, applyTheme, applyAccent, applyTextScale, applyFont, applyTemplate } from './ui.js?v=20261222203703';
+import { createGrid, stripN } from './views/grid.js?v=20261222203703';
+import { setStripIcon, stripIcon, setMonthIcon, monthIcon } from './chrome.js?v=20261222203703';
+import { createYear } from './views/year.js?v=20261222203703';
+import { createMonth } from './views/month.js?v=20261222203703';
+import { createAgenda } from './views/agenda.js?v=20261222203703';
+import { createTasksView } from './views/tasks.js?v=20261222203703';
+import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261222203703';
+import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261222203703';
+import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261222203703';
+import { openSearch, openCalendars, openSettings, connectAccount } from './panels.js?v=20261222203703';
+import { initNotify, bodyText } from './notify.js?v=20261222203703';
+import { newDraft } from './store.js?v=20261222203703';
 
 const host = $('#view'), strip = $('#strip'), titleText = $('#titleText'), subtitle = $('#subtitle'), statusChip = $('#status');
 const st = { view: 'day', cursor: D.today(), inst: null, busy: false };
@@ -365,7 +365,7 @@ function applyTasksSetting() {
   if (!on && st.view === 'tasks') setView('day'); else { st.inst?.paint(); updateChrome(); }
 }
 // zmiana zestawu: zadania są osobnym źródłem na siatce, więc przeliczamy je razem z kalendarzami
-ctx.setChanged = () => { rebuildEvents(); st.inst?.paint(); updateChrome(); };
+ctx.setChanged = () => { rebuildEvents(); emit('data'); st.inst?.paint(); updateChrome(); };
 ctx.accountsChanged = () => { toldExpired = ''; updateChrome(); syncEverything(); };
 // dodatkowe konto wymaga ponownego logowania: jeden komunikat z przyciskiem (okno Google otworzy się tylko po tapnięciu)
 let toldExpired = '';

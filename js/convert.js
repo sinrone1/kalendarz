@@ -1,11 +1,11 @@
 // Zamiana zadania na wydarzenie i odwrotnie. Google nie ma takiej operacji: otwieramy wypełniony edytor, po „Add” powstaje nowa pozycja, a stara jest usuwana (z Undo).
-import * as D from './dates.js?v=20261222203034';
-import { S, newDraft, deleteEvent, evColor, getMaster, flush } from './store.js?v=20261222203034';
-import { T, childrenOf, deleteTask, flushTasks, isTmp, parseNotes, UNDO_MS } from './tasks.js?v=20261222203034';
-import { toast, actionSheet } from './ui.js?v=20261222203034';
-import { openEditor, applyDefaultReminder } from './sheets.js?v=20261222203034';
-import { openTaskEditor } from './tasksheets.js?v=20261222203034';
-import { parseRule, buildRule, countBefore } from './rrule.js?v=20261222203034';
+import * as D from './dates.js?v=20261222203703';
+import { S, newDraft, deleteEvent, evColor, getMaster, flush } from './store.js?v=20261222203703';
+import { T, childrenOf, deleteTask, flushTasks, isTmp, parseNotes, UNDO_MS } from './tasks.js?v=20261222203703';
+import { toast, actionSheet } from './ui.js?v=20261222203703';
+import { openEditor, applyDefaultReminder } from './sheets.js?v=20261222203703';
+import { openTaskEditor } from './tasksheets.js?v=20261222203703';
+import { parseRule, buildRule, countBefore } from './rrule.js?v=20261222203703';
 
 const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 function nearestColorId(hex) { // wydarzenia mają stałą paletę Google: bierzemy najbliższy kolor

@@ -1,13 +1,13 @@
-import { needsSignIn, nsOf } from './accounts.js?v=20261222203034';
+import { needsSignIn, nsOf } from './accounts.js?v=20261222203703';
 // Zadania: Google Tasks (listy = projekty, podzadania, termin jako sama data) + pola, których Google nie ma
 // (priorytet, godzina, tagi, powtarzanie), zapisywane w stopce notatki zadania: "[kal: p3 t17:30 #dom r:FREQ=WEEKLY]".
 // Zmiany działają offline: są zapisywane lokalnie od razu i wysyłane w kolejności, gdy wróci łączność.
-import * as D from './dates.js?v=20261222203034';
-import { api, ApiError } from './api.js?v=20261222203034';
-import * as db from './db.js?v=20261222203034';
-import { S, emit, bus, uid, syncAll, saveSettings, captureSet, noteNew, keyHash } from './store.js?v=20261222203034';
-import { parseQuick } from './parser.js?v=20261222203034';
-import { parseRule, expandDays } from './rrule.js?v=20261222203034';
+import * as D from './dates.js?v=20261222203703';
+import { api, ApiError } from './api.js?v=20261222203703';
+import * as db from './db.js?v=20261222203703';
+import { S, emit, bus, uid, syncAll, saveSettings, captureSet, noteNew, keyHash } from './store.js?v=20261222203703';
+import { parseQuick } from './parser.js?v=20261222203703';
+import { parseRule, expandDays } from './rrule.js?v=20261222203703';
 
 export const T = { lists: [], tasks: [], queue: [], status: 'idle', syncing: false, lastSync: 0, loaded: false, message: '', kvIds: {}, metaKnown: false };
 export const SEP = '\u0001';
@@ -68,7 +68,17 @@ const dueIso = (day) => D.isoDate(day) + 'T00:00:00.000Z';
 export const isTmp = (id) => String(id).startsWith('tmp_');
 export const listById = (id) => T.lists.find((l) => l.id === id);
 export const taskById = (listId, id) => T.tasks.find((t) => t.listId === listId && t.id === id);
-export const listColor = (listId) => { const ov = S.settings.listColors?.[listId]; if (ov) return ov; const i = T.lists.findIndex((l) => l.id === listId); return PALETTE[(i < 0 ? 0 : i) % PALETTE.length]; };
+// projekt bez wybranego koloru: paleta szablonu, a w Classic pierwszy kolor idzie za akcentem
+const TPL_PALETTE = {
+  bloom: ['#c2587f', '#7f9f78', '#d9a441', '#d98273', '#9e69af', '#b98a9a', '#cf5f6f', '#8f7f86'],
+  iron: ['#e2501f', '#7d8791', '#d9a100', '#5f8a3c', '#b0743a', '#a33b2a', '#55606b', '#8c7f5a'],
+};
+const autoPalette = () => {
+  const p = TPL_PALETTE[S.settings.template]; if (p) return p;
+  const a = S.settings.theme === 'pink' ? '#d4618f' : S.settings.accent;
+  return a && a !== '#007aff' ? [a, ...PALETTE.slice(1)] : PALETTE;
+};
+export const listColor = (listId) => { const ov = S.settings.listColors?.[listId]; if (ov) return ov; const i = T.lists.findIndex((l) => l.id === listId); const pal = autoPalette(); return pal[(i < 0 ? 0 : i) % pal.length]; };
 const bySibling = (a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : a.seq - b.seq);
 let seqN = 0;
 export function childrenOf(t) { return T.tasks.filter((x) => x.listId === t.listId && x.parent === t.id).sort(bySibling); }
@@ -551,7 +561,7 @@ export function renameList(l, title) {
 }
 export function deleteList(l) {
   const cr = T.queue.find((q) => q.type === 'lcreate' && q.tmp === l.id);
-  S.settings.listColors = { ...Object.fromEntries(T.lists.map((x) => [x.id, listColor(x.id)])), ...(S.settings.listColors || {}) }; delete S.settings.listColors[l.id]; saveSettings(); // domyślne kolory idą po kolejności: bez tego pozostałe projekty zmieniłyby kolor
+  S.settings.listColors = { ...Object.fromEntries(T.lists.map((x, i) => [x.id, PALETTE[i % PALETTE.length]])), ...(S.settings.listColors || {}) }; delete S.settings.listColors[l.id]; saveSettings(); // domyślne kolory idą po kolejności: bez tego pozostałe projekty zmieniłyby kolor
   T.tasks = T.tasks.filter((t) => t.listId !== l.id);
   T.lists = T.lists.filter((x) => x !== l);
   dropOps((q) => q.listId === l.id || q.tmp === l.id || (q.type.startsWith('l') && q.id === l.id));
