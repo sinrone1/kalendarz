@@ -1,22 +1,22 @@
-import { expired } from './accounts.js?v=20261223192142';
-import { sound, setSoundOn } from './sound.js?v=20261223192142';
+import { expired } from './accounts.js?v=20261223214612';
+import { sound, setSoundOn } from './sound.js?v=20261223214612';
 // Start aplikacji, nawigacja (widoki, daty, gesty przesunięcia), synchronizacja w tle.
-import * as D from './dates.js?v=20261223192142';
-import { api } from './api.js?v=20261223192142';
-import { S, emit, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, calSets, activeSet, flush, ensureRange } from './store.js?v=20261223192142';
-import { h, $, $$, ICON, onHold, wasHeld, bindPointer, lock, toast, rgba, applyTheme, applyAccent, applyTextScale, applyFont, applyTemplate } from './ui.js?v=20261223192142';
-import { createGrid, stripN } from './views/grid.js?v=20261223192142';
-import { setStripIcon, stripIcon, setMonthIcon, monthIcon } from './chrome.js?v=20261223192142';
-import { createYear } from './views/year.js?v=20261223192142';
-import { createMonth } from './views/month.js?v=20261223192142';
-import { createAgenda } from './views/agenda.js?v=20261223192142';
-import { createTasksView } from './views/tasks.js?v=20261223192142';
-import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261223192142';
-import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261223192142';
-import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261223192142';
-import { openSearch, openCalendars, openSettings, connectAccount } from './panels.js?v=20261223192142';
-import { initNotify, bodyText } from './notify.js?v=20261223192142';
-import { newDraft } from './store.js?v=20261223192142';
+import * as D from './dates.js?v=20261223214612';
+import { api } from './api.js?v=20261223214612';
+import { S, emit, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, calSets, activeSet, flush, ensureRange } from './store.js?v=20261223214612';
+import { h, $, $$, ICON, onHold, wasHeld, bindPointer, lock, toast, rgba, applyTheme, applyAccent, applyTextScale, applyFont, applyTemplate } from './ui.js?v=20261223214612';
+import { createGrid, stripN } from './views/grid.js?v=20261223214612';
+import { setStripIcon, stripIcon, setMonthIcon, monthIcon } from './chrome.js?v=20261223214612';
+import { createYear } from './views/year.js?v=20261223214612';
+import { createMonth } from './views/month.js?v=20261223214612';
+import { createAgenda } from './views/agenda.js?v=20261223214612';
+import { createTasksView } from './views/tasks.js?v=20261223214612';
+import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261223214612';
+import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261223214612';
+import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261223214612';
+import { openSearch, openCalendars, openSettings, connectAccount } from './panels.js?v=20261223214612';
+import { initNotify, bodyText } from './notify.js?v=20261223214612';
+import { newDraft } from './store.js?v=20261223214612';
 
 const host = $('#view'), strip = $('#strip'), titleText = $('#titleText'), subtitle = $('#subtitle'), statusChip = $('#status');
 const st = { view: 'day', cursor: D.today(), inst: null, busy: false };
@@ -45,6 +45,19 @@ const ctx = {
     let scope = 'this';
     if (ev.recurringId) { scope = await askScope(kind === 'move' ? 'Move event?' : 'Change duration?'); if (!scope) { st.inst?.paint(); return; } }
     try { await storeReschedule(ev, ch, scope); toast(kind === 'move' ? 'Moved' : 'Duration changed'); }
+    catch (e) { toast(e.message, { kind: 'error' }); st.inst?.paint(); }
+  },
+  readOnly: (ev) => toast(ev.task ? 'Completed tasks stay where they are' : 'Read-only calendar. This event cannot be moved.', { kind: 'error' }),
+  // blok z siatki upuszczony na pasku całodniowym
+  async toAllDay(ev, day) {
+    if (ev.task) {
+      const t = ev.task, was = { due: t.due, time: t.time, end: t.end };
+      updateTask(t, { due: day, time: null, end: null });
+      toast('Moved to all day', { action: { label: 'Undo', fn: () => { const x = T.tasks.find((y) => y.listId === t.listId && y.id === t.id) || t; updateTask(x, was); } } }); return;
+    }
+    let scope = 'this';
+    if (ev.recurringId) { scope = await askScope('Move event?'); if (!scope) { st.inst?.paint(); return; } }
+    try { const d = draftFromEvent(ev); d.allDay = true; d.startDay = day; d.endDay = day; d.travel = 0; await updateEvent(ev, d, scope); toast('Moved to all day'); }
     catch (e) { toast(e.message, { kind: 'error' }); st.inst?.paint(); }
   },
   // przeciągnięcie wydarzenia/zadania całodniowego: min == null -> inny dzień (dalej całodniowe), min -> godzina na siatce (60 min)

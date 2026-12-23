@@ -1,10 +1,10 @@
-import { sound } from '../sound.js?v=20261223192142';
+import { sound } from '../sound.js?v=20261223214612';
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261223192142';
-import { eventImageUrl, imageUrlNow } from '../api.js?v=20261223192142';
-import { setAllDayOrder } from '../tasks.js?v=20261223192142';
-import { S, adSorter, adHash, adOrder, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261223192142';
-import { h, createFader, easeHeight, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261223192142';
+import * as D from '../dates.js?v=20261223214612';
+import { eventImageUrl, imageUrlNow } from '../api.js?v=20261223214612';
+import { setAllDayOrder } from '../tasks.js?v=20261223214612';
+import { S, adSorter, adHash, adOrder, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261223214612';
+import { h, createFader, easeHeight, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261223214612';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
@@ -173,7 +173,7 @@ export function createGrid(ctx, mode, anchor) {
     fade([...colEls.flatMap((c) => [...c.querySelectorAll('.ev')]), ...allday.querySelectorAll('.chip')], (e) => { const day = e.parentElement.dataset.day || ''; return [`${day}|${e.dataset.key}`, `${day}|${e.textContent}`]; });
   }
   function paintNow() {
-    if (dragging || (g && g.node && g.mode === 'pending')) { dirty = true; return; }
+    if (dragging || ad || (g && g.node && g.mode === 'pending')) { dirty = true; return; }
     dirty = false;
     // całodniowe
     const adTop = allday.scrollTop; allday.replaceChildren(); allday.style.maxHeight = '';
@@ -333,8 +333,22 @@ export function createGrid(ctx, mode, anchor) {
     if (full <= h0) return;
     gh.style.minHeight = `${h0}px`; void gh.offsetHeight; gh.style.transition = 'min-height .18s ease-out'; gh.style.minHeight = `${full}px`;
   }
+  // blok z siatki przeciągnięty nad pasek całodniowy: pod palcem płynie jako pasek, a po puszczeniu traci godzinę
+  function overAllDay(pt, ge) {
+    const on = g.mode === 'drag' && pt.y < scroller.getBoundingClientRect().top;
+    if (!on) { if (g.fly) { g.fly.remove(); g.fly = null; g.ghost.style.visibility = ''; allday.classList.remove('ad-over'); } g.toAll = null; return false; }
+    if (!g.fly) {
+      const cs = g.node.style; g.lbl = h('div', { class: 'drag-time' });
+      g.fly = h('div', { class: 'chip chip-ghost fly', style: { '--c': cs.getPropertyValue('--c'), '--bg': cs.getPropertyValue('--bg'), '--fg': cs.getPropertyValue('--fg'), position: 'fixed', width: '150px', margin: 0, zIndex: 60 } }, h('span', { class: 'ct' }, g.ev.title || '(No title)'), g.lbl);
+      document.body.append(g.fly); g.ghost.style.visibility = 'hidden'; allday.classList.add('ad-over'); sound('pick');
+    }
+    const day = days[nd === 1 ? 0 : clamp(Math.floor((pt.x - ge.left) / ge.w), LO, HI)]; g.toAll = day;
+    Object.assign(g.fly.style, { left: `${clamp(pt.x - 75, 12, innerWidth - 162)}px`, top: `${pt.y - 14}px` });
+    g.lbl.textContent = `${D.WD_SHORT[D.dow(day)]} ${D.ymd(day).d} · all day`; return true;
+  }
   function place(pt) {
     const ge = geo();
+    if (overAllDay(pt, ge)) return;
     const min = (pt.y - ge.top) / ppm;
     if (g.mode === 'drag') {
       const idx = nd === 1 ? 0 : clamp(Math.floor((pt.x - ge.left) / ge.w), LO, HI);
@@ -353,7 +367,7 @@ export function createGrid(ctx, mode, anchor) {
   function autoscroll() {
     if (!g || !(g.mode === 'drag' || g.mode === 'resize') || !lastPt) { raf = 0; return; }
     const r = scroller.getBoundingClientRect(); let dy = 0;
-    if (lastPt.y < r.top + 56) dy = -Math.ceil((r.top + 56 - lastPt.y) / 5);
+    if (lastPt.y < r.top) { /* nad paskiem całodniowym siatka stoi */ } else if (lastPt.y < r.top + 56) dy = -Math.ceil((r.top + 56 - lastPt.y) / 5);
     else if (lastPt.y > r.bottom - 56) dy = Math.ceil((lastPt.y - (r.bottom - 56)) / 5);
     if (dy) { scroller.scrollTop += clamp(dy, -18, 18); place(lastPt); }
     raf = requestAnimationFrame(autoscroll);
@@ -376,11 +390,12 @@ export function createGrid(ctx, mode, anchor) {
     const gg = g; g = null;
     if (wasDrag) {
       if (commit) sound('drop');
-      gg.ghost.remove(); gg.node.classList.remove('lifted');
+      gg.ghost.remove(); gg.fly?.remove(); allday.classList.remove('ad-over'); gg.node.classList.remove('lifted');
       dragging = false; lock.drag = false; document.body.classList.remove('no-select');
       if (commit) {
         const { ev, seg } = gg;
-        if (gg.mode === 'drag') {
+        if (gg.toAll != null) ctx.toAllDay(ev, gg.toAll);
+        else if (gg.mode === 'drag') {
           const day = days[gg.idx];
           if (!(day === gg.day && gg.start === seg.a)) {
             // odcinek wydarzenia wielodniowego: przesuwamy cały czas trwania o różnicę położenia odcinka
@@ -407,7 +422,7 @@ export function createGrid(ctx, mode, anchor) {
           const mode = 'drag'; // przytrzymanie zawsze przenosi
           g.timer = setTimeout(() => { if (g && g.mode === 'pending' && !g.moved) begin(mode, node, g.start); }, HOLD);
         }
-        void ev;
+        else g.timer = setTimeout(() => { if (g && g.mode === 'pending' && !g.moved) { g.mode = 'locked'; ctx.readOnly(ev); } }, 480);
       } else {
         g.target = 'empty';
         g.timer = setTimeout(() => {
@@ -548,6 +563,7 @@ export function createGrid(ctx, mode, anchor) {
   }
   function findChipEv(node) { const k = node.dataset.key; for (const d of days) for (const ev of dayData(d).allDay) if (ev.key === k) return ev; return null; }
   allday.addEventListener('touchstart', adDown, { passive: true });
+  allday.addEventListener('touchmove', (e) => { if (ad?.lifted && e.cancelable) e.preventDefault(); }, { passive: false }); // stały nasłuch: iOS nie zawsze uwzględnia ten dodany w trakcie dotyku
   allday.addEventListener('mousedown', (e) => { if (!('ontouchstart' in window)) adDown(e); });
   allday.addEventListener('click', (e) => { if (adSkipClick) { e.stopPropagation(); e.preventDefault(); } }, true);
   allday.addEventListener('contextmenu', (e) => { if (ad) e.preventDefault(); });

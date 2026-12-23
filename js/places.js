@@ -1,7 +1,7 @@
 // Podpowiedzi miejsc w polu Location: najpierw miejsca z własnych wydarzeń, potem prawdziwa mapa.
 // Mapa: Photon (photon.komoot.io), wyszukiwarka OpenStreetMap robiona pod wpisywanie; bez klucza i bez konta.
-import { S, saveSettings } from './store.js?v=20261223192142';
-import { h, ICON } from './ui.js?v=20261223192142';
+import { S, saveSettings } from './store.js?v=20261223214612';
+import { h, ICON } from './ui.js?v=20261223214612';
 
 const API = 'https://photon.komoot.io/api/', cache = new Map();
 const fold = (s) => String(s || '').toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
