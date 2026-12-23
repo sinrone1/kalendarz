@@ -1,4 +1,4 @@
-import { sound, soundForToast } from './sound.js?v=20261223121543';
+import { sound, soundForToast } from './sound.js?v=20261223121953';
 // Drobne narzędzia UI: tworzenie DOM, ikony, arkusze (bottom sheets), toasty, gesty wspólne.
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
@@ -201,8 +201,8 @@ export const isLight = () => document.documentElement.dataset.theme === 'light';
 // motywy-szablony: własne tło (CSS [data-skin]) i własny akcent
 export const SKINS = { pink: { accent: '#d4618f', bar: '#fff4f8' }, blue: { accent: '#4a82c3', bar: '#f3f8ff' } };
 // Szablony: cały wygląd naraz (kolory, krój tytułów, ozdoby, kształty). Jasny, ciemny i Auto działają w każdym z nich.
-export const TEMPLATES = [['classic', 'Classic'], ['bloom', 'Bloom'], ['iron', 'Iron'], ['cyber', 'Cyber'], ['pixel', 'Pixel'], ['calm', 'Calm'], ['paper', 'Paper']];
-const TPL = { bloom: { light: { accent: '#b8527a', bar: '#fff9f7' }, dark: { accent: '#dd6f96', bar: '#1d1118' } }, iron: { light: { accent: '#d63d12', bar: '#15181a' }, dark: { accent: '#ff5a1f', bar: '#15181a' }, p1: '#7d8791' }, cyber: { light: { accent: '#d4146f', bar: '#07081a' }, dark: { accent: '#ff3d90', bar: '#07081a' }, p1: '#12b5d6' }, pixel: { light: { accent: '#1f8f3a', bar: '#2f7fe0' }, dark: { accent: '#4fcf66', bar: '#0b0b2b' }, p1: '#3b8fe8' }, calm: { light: { accent: '#4a4f4d', bar: '#fcfcfb' }, dark: { accent: '#8b9490', bar: '#121313' }, p1: '#8fa39b' }, paper: { light: { accent: '#3f5fc4', bar: '#ffffff' }, dark: { accent: '#6388ea', bar: '#131519' } } };
+export const TEMPLATES = [['classic', 'Classic'], ['bloom', 'Bloom'], ['iron', 'Iron'], ['cyber', 'Cyber'], ['pixel', 'Pixel'], ['calm', 'Calm'], ['paper', 'Paper'], ['ruby', 'Ruby']];
+const TPL = { bloom: { light: { accent: '#b8527a', bar: '#fff9f7' }, dark: { accent: '#dd6f96', bar: '#1d1118' } }, iron: { light: { accent: '#d63d12', bar: '#15181a' }, dark: { accent: '#ff5a1f', bar: '#15181a' }, p1: '#7d8791' }, cyber: { light: { accent: '#d4146f', bar: '#07081a' }, dark: { accent: '#ff3d90', bar: '#07081a' }, p1: '#12b5d6' }, pixel: { light: { accent: '#1f8f3a', bar: '#2f7fe0' }, dark: { accent: '#4fcf66', bar: '#0b0b2b' }, p1: '#3b8fe8' }, calm: { light: { accent: '#4a4f4d', bar: '#fcfcfb' }, dark: { accent: '#8b9490', bar: '#121313' }, p1: '#8fa39b' }, paper: { light: { accent: '#3f5fc4', bar: '#ffffff' }, dark: { accent: '#6388ea', bar: '#131519' } }, ruby: { light: { accent: '#cf2f3d', bar: '#ffffff' }, dark: { accent: '#e5525a', bar: '#1b1918' }, p1: '#4b7fb8' } };
 let fontNow, tplNow = null, themeNow = 'light';
 export function applyTemplate(k) { const was = tplNow; tplNow = TPL[k] ? k : null; if (was !== tplNow) applyFont(fontNow); if (tplNow) document.documentElement.dataset.tpl = tplNow; else delete document.documentElement.dataset.tpl; applyTheme(themeNow); }
 export function applyTheme(t) {
@@ -355,7 +355,7 @@ export function emojiButton(initial, onChange) {
     const s = sheet({ title: 'Emoji', tall: true, cls: 'emoji-sheet', body: h('div', {}, h('div', { class: 'emo-top' }, search, cats), list),
       left: { label: 'Cancel', onClick: (a) => a.close() }, right: cur ? { label: 'Remove', onClick: (a) => { set(''); a.close(); }, attrs: { id: 'emo-remove' } } : null });
     let groups;
-    try { groups = (await import('./emoji-data.js?v=20261223121543')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
+    try { groups = (await import('./emoji-data.js?v=20261223121953')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
     catch { list.replaceChildren(h('div', { class: 'muted emo-loading' }, 'Could not load emoji. Check the connection.')); return; }
     const sections = [];
     const renderAll = () => {
