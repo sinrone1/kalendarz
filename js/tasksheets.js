@@ -1,17 +1,17 @@
-import { grouped, multi, accounts } from './accounts.js?v=20261223131310';
-import { taskToEvent } from './convert.js?v=20261223131310';
-import { sound } from './sound.js?v=20261223131310';
+import { grouped, multi, accounts } from './accounts.js?v=20261223162756';
+import { taskToEvent } from './convert.js?v=20261223162756';
+import { sound } from './sound.js?v=20261223162756';
 // Arkusze zadań: edytor zadania (z podzadaniami), szybkie dodawanie, edycja projektu.
-import * as D from './dates.js?v=20261223131310';
-import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti, onHold, wasHeld } from './ui.js?v=20261223131310';
-import { timeBtn } from './timepick.js?v=20261223131310';
-import { S, saveSettings } from './store.js?v=20261223131310';
-import { ruleToState, composeRule, repeatRows } from './repeat.js?v=20261223131310';
-import { describeRule } from './rrule.js?v=20261223131310';
+import * as D from './dates.js?v=20261223162756';
+import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti, onHold, wasHeld } from './ui.js?v=20261223162756';
+import { timeBtn } from './timepick.js?v=20261223162756';
+import { S, saveSettings } from './store.js?v=20261223162756';
+import { ruleToState, composeRule, repeatRows } from './repeat.js?v=20261223162756';
+import { describeRule } from './rrule.js?v=20261223162756';
 import {
   T, listById, taskById, childrenOf, topLevel, createTask, updateTask, deleteTask, toggleDone, changeList, setParent, createList, renameList, deleteList,
   setListInCalendar, setListColor, PALETTE, cleanTag, parseTaskText, listColor, UNDO_MS, openCount, isArchived, activeLists, headsOf, headId, kvGet, kvSet,
-} from './tasks.js?v=20261223131310';
+} from './tasks.js?v=20261223162756';
 
 export function swatches(current, onPick, { allowDefault = true, idp = 'sw' } = {}) {
   const box = h('div', { class: 'swatches', id: idp });
@@ -45,7 +45,7 @@ export function askClose(title, { withDone = true } = {}) {
 }
 
 // ---- edytor zadania --------------------------------------------------------------------------------------------------------
-export function openTaskEditor(ctx, { task = null, listId = null, parentId = null, preset = null, heading = null, hint = null, onAdded = null } = {}) {
+export function openTaskEditor(ctx, { task = null, listId = null, parentId = null, preset = null, heading = null, hint = null, onAdded = null, subs = null } = {}) { // subs: podzadania kopiowane razem z duplikatem
   if (!T.lists.length) { toast('No projects. Sync tasks or add a project.', { kind: 'error' }); return null; }
   const isNew = !task;
   const sel = S.settings.tasksList;
@@ -126,6 +126,12 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
   const subCard = h('div', { class: 'card', id: 'tf-subs' });
   function renderSubs() {
     subCard.replaceChildren();
+    if (isNew && subs?.length) {
+      subCard.append(h('div', { class: 'row sub-h' }, h('label', {}, 'Subtasks')));
+      for (const k of subs) subCard.append(h('div', { class: 'row subtask' }, h('span', { class: 'sub-title', style: { flex: '1' } }, k.title || '(No title)'),
+        h('button', { type: 'button', class: 'icon-x', 'aria-label': 'Do not copy this subtask', onclick: () => { subs = subs.filter((x) => x !== k); renderSubs(); }, html: ICON.close })));
+      return;
+    }
     if (isNew || task.parent) return;
     subCard.append(h('div', { class: 'row sub-h' }, h('label', {}, 'Subtasks')));
     for (const k of childrenOf(task)) {
@@ -150,10 +156,17 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
     h('div', { class: 'card' }, h('div', { class: 'row col-row' }, h('label', {}, 'Priority'), prio), h('div', { class: 'row' }, h('label', { for: 'tf-tags' }, 'Tags'), tags), h('div', { class: 'row col-row' }, h('label', {}, 'Color'), colorPick)),
     gradientPicker(dr.color && dr.grad ? `${dr.color.slice(1)}-${dr.grad}` : null, (g) => { if (g) { const [a, b, d] = g.split('-'); dr.color = '#' + a; dr.grad = `${b}-${d}`; } else dr.grad = null; }, 'tf-grad'),
     subCard, err,
+    !isNew ? h('button', { class: 'btn wide', id: 'tf-dup', onclick: duplicate }, h('span', { html: ICON.copy }), 'Duplicate') : null,
     !isNew ? h('button', { class: 'btn wide', id: 'tf-toevent', onclick: () => { s.close('next'); setTimeout(() => taskToEvent(ctx, task, { ...dr, title: withEmoji(emo.get(), dr.title.trim()), tags: parseTags(tags.value) }), 240); } }, h('span', { html: ICON.cals }), 'Convert to event') : null,
     !isNew && !dr.skip ? h('button', { class: 'btn wide', id: 'tf-skip', onclick: () => dontDo(false) }, h('span', { html: ICON.close }), "Won't do") : null,
     !isNew ? h('button', { class: 'btn danger wide', id: 'tf-del', onclick: () => { const undo = deleteTask(task); s.close(); toast('Task deleted', { action: { label: 'Undo', fn: () => undo() }, ms: UNDO_MS }); } }, h('span', { html: ICON.trash }), 'Delete task') : null);
 
+  // kopia otwiera się jako nowe zadanie (niezrobione), więc przed dodaniem można zmienić datę albo tytuł
+  function duplicate() {
+    const kids = task.parent ? [] : childrenOf(task).map((k) => ({ title: k.title, notes: k.notes, due: k.due, time: k.time, end: k.end, color: k.color, grad: k.grad, p: k.p, tags: [...k.tags], rep: k.rep }));
+    const copy = { ...dr, title: withEmoji(emo.get(), dr.title.trim()), tags: parseTags(tags.value), done: false, skip: false };
+    s.close('next'); setTimeout(() => openTaskEditor(ctx, { heading: 'Duplicate task', listId: copy.listId, parentId: copy.parentId, preset: copy, subs: kids }), 240);
+  }
   function save(msg) {
     err.textContent = '';
     const t = withEmoji(emo.get(), dr.title.trim());
@@ -163,6 +176,7 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
     let made = null;
     try {
       if (isNew) made = createTask({ listId: dr.listId, title: t, notes: dr.notes, due: dr.due, time, end, color: dr.color, grad: dr.grad, p: dr.p, tags: tg, rep, head: dr.head, parent: dr.parentId, done: dr.done });
+      if (made && subs && !made.parent) for (const k of subs) createTask({ ...k, listId: made.listId, parent: made.id });
       else {
         updateTask(task, { title: t, notes: dr.notes, due: dr.due, time, end, color: dr.color, grad: dr.grad, p: dr.p, tags: tg, rep, head: dr.head, done: dr.done, skip: !!dr.skip });
         if (dr.listId !== task.listId) { if (!task.parent) { const nt = changeList(task, dr.listId); if (dr.head) updateTask(nt, { head: dr.head }); } }
@@ -175,7 +189,7 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
   }
   const s = sheet({ whoosh: true, title: heading || (isNew ? 'New task' : 'Task'), body, tall: true, modal: true, cls: 'editor-sheet', left: { label: 'Cancel', onClick: (a) => a.close(), attrs: { id: 'tf-cancel' } }, right: { label: isNew ? 'Add' : 'Save', onClick: save, attrs: { id: 'tf-save' } } });
   renderProj(); renderDue(); renderSubs();
-  if (isNew && !onAdded) setTimeout(() => title.focus(), 320);
+  if (isNew && !onAdded && !subs) setTimeout(() => title.focus(), 320);
   return s;
 }
 

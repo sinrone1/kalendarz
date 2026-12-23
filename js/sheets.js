@@ -1,16 +1,16 @@
-import { grouped } from './accounts.js?v=20261223131310';
-import { eventToTask } from './convert.js?v=20261223131310';
-import { tasksEnabled } from './tasks.js?v=20261223131310';
+import { grouped } from './accounts.js?v=20261223162756';
+import { eventToTask } from './convert.js?v=20261223162756';
+import { tasksEnabled } from './tasks.js?v=20261223162756';
 // Arkusze: szczegóły wydarzenia, edytor, szybkie dodawanie (język naturalny + dyktowanie), wybór zakresu serii.
-import * as D from './dates.js?v=20261223131310';
-import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261223131310';
-import { placeSuggest, mapLink } from './places.js?v=20261223131310';
-import { ruleToState, composeRule, repeatRows } from './repeat.js?v=20261223131310';
-import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261223131310';
-import { parseQuick } from './parser.js?v=20261223131310';
-import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker } from './ui.js?v=20261223131310';
-import { placePhotoUrl, mapSnapshotUrl, shrinkImage, uploadImage, eventImageUrl, imageUrlNow } from './api.js?v=20261223131310';
-import { timeBtn } from './timepick.js?v=20261223131310';
+import * as D from './dates.js?v=20261223162756';
+import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261223162756';
+import { placeSuggest, mapLink } from './places.js?v=20261223162756';
+import { ruleToState, composeRule, repeatRows } from './repeat.js?v=20261223162756';
+import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261223162756';
+import { parseQuick } from './parser.js?v=20261223162756';
+import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker } from './ui.js?v=20261223162756';
+import { placePhotoUrl, mapSnapshotUrl, shrinkImage, uploadImage, eventImageUrl, imageUrlNow } from './api.js?v=20261223162756';
+import { timeBtn } from './timepick.js?v=20261223162756';
 
 export const remText = (m) => m === 0 ? 'At time of event' : m < 60 ? `${m} min before` : m < 1440 ? `${m / 60} h before` : m % 10080 === 0 ? `${m / 10080} ${m / 10080 === 1 ? 'week' : 'weeks'} before` : `${m / 1440} ${m / 1440 === 1 ? 'day' : 'days'} before`;
 export const REM_OPTIONS = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
@@ -244,6 +244,7 @@ export function openEditor(ctx, { ev = null, draft = null, duplicateOf = null, h
     h('div', { class: 'card' }, h('div', { class: 'row col' }, h('label', {}, 'Color'), colorRow)),
     h('div', { class: 'card' }, notes),
     err,
+    ev && canEdit(ev) ? h('button', { class: 'btn wide', id: 'btn-dup2', onclick: () => { const copy = { ...dr, id: null, rrule: null, title: withEmoji(emo.get(), title.value.trim()) }; s.close('next'); setTimeout(() => openEditor(ctx, { draft: copy, heading: 'Duplicate event' }), 240); } }, h('span', { html: ICON.copy }), 'Duplicate') : null,
     ev && canEdit(ev) ? h('button', { class: 'btn danger wide', id: 'btn-del', onclick: async () => { if (await deleteFlow(ev, ctx)) s.close(); } }, h('span', { html: ICON.trash }), 'Delete event') : null);
 
   let saving = false;
