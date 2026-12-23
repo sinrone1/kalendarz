@@ -1,14 +1,14 @@
-import { createSorter } from '../dragsort.js?v=20261223214612';
-import { askText } from '../panels.js?v=20261223214612';
-import { sound } from '../sound.js?v=20261223214612';
+import { createSorter } from '../dragsort.js?v=20261223214635';
+import { askText } from '../panels.js?v=20261223214635';
+import { sound } from '../sound.js?v=20261223214635';
 // Widok „Zadania”: Dziś, Nadchodzące, Bez terminu oraz projekty (listy Google Tasks) z podzadaniami.
-import * as D from '../dates.js?v=20261223214612';
-import { S, saveSettings } from '../store.js?v=20261223214612';
-import { h, createFader, glideFrom, linkify, actionSheet, toast, ICON, confetti, onHold, wasHeld } from '../ui.js?v=20261223214612';
+import * as D from '../dates.js?v=20261223214635';
+import { S, saveSettings } from '../store.js?v=20261223214635';
+import { h, createFader, glideFrom, linkify, actionSheet, toast, ICON, confetti, onHold, wasHeld } from '../ui.js?v=20261223214635';
 import {
   T, listById, childrenOf, topLevel, toggleDone, skipTask, updateTask, bucketOf, sortFlat, listColor, openCount, syncTasks, tasksEnabled, isArchived, isPinned, setPinned, setArchived, projSort, setProjSort, sortProjects, kvGet, headsOf, headId, addHead, setHeads, moveTask, taskCmp, viewSort, sortsFor, setViewSort, setViewOrder, isLate, shownDay,
-} from '../tasks.js?v=20261223214612';
-import { openTaskEditor, openListSheet, askDeleteProject, askClose, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261223214612';
+} from '../tasks.js?v=20261223214635';
+import { openTaskEditor, openListSheet, askDeleteProject, askClose, dueLabel, PRIO, PRIO_COLOR } from '../tasksheets.js?v=20261223214635';
 
 export const SMART = [['today', 'Today'], ['upcoming', 'Upcoming'], ['none', 'No date'], ['projects', 'Projects'], ['all', 'All tasks'], ['completed', 'Done']];
 
