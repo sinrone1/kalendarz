@@ -67,6 +67,12 @@ const PIXEL = {
   done: () => [659, 880, 1109, 1319, 1760].forEach((f, i) => blip(f, { at: i * 0.05, vol: 0.14, dur: i === 4 ? 0.2 : 0.048 })), add: () => { blip(440, { dur: 0.05 }); blip(660, { at: 0.055, dur: 0.09 }); },
   lift: () => blip(260, { vol: 0.12, dur: 0.13, to: 780 }), drop: () => { dropAt = Date.now(); blip(330, { vol: 0.14, dur: 0.09, to: 110 }); }, delete: () => [494, 392, 311, 233].forEach((f, i) => blip(f, { at: i * 0.06, dur: 0.058 })),
 };
+// Silk: małe szklane dzwoneczki (czysty ton z cichą składową wyżej, długo wybrzmiewa)
+function chime(f, { at = 0, vol = 0.16, dur = 0.7 } = {}) {
+  const a = ctx, t = a.currentTime + 0.005 + at;
+  for (const [k, v, d] of [[1, 1, 1], [2.76, 0.28, 0.45], [5.4, 0.1, 0.22]]) { const o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.value = f * k; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol * v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dur * d); o.connect(g); g.connect(master); o.start(t); o.stop(t + dur * d + 0.02); }
+}
+const SILK = { done: () => [1047, 1319, 1568, 2093].forEach((f, i) => chime(f, { at: i * 0.075, vol: 0.15 })), add: () => { chime(1319, { dur: 0.45 }); chime(1760, { at: 0.08, dur: 0.6 }); }, drop: () => { dropAt = Date.now(); chime(880, { vol: 0.1, dur: 0.3 }); }, delete: () => { chime(988, { vol: 0.12, dur: 0.35 }); chime(740, { at: 0.08, vol: 0.12, dur: 0.5 }); } };
 // Calm: prawie cisza, zostają tylko ciche potwierdzenia
 const CALM = { done: () => tap(520, { vol: 0.3, dur: 0.11, click: 0 }), drop: () => { dropAt = Date.now(); tap(300, { vol: 0.2, dur: 0.06, click: 0 }); }, delete: () => tap(260, { vol: 0.25, dur: 0.09, click: 0 }), error: () => tap(230, { vol: 0.4, dur: 0.12, click: 0 }) };
 const IRON = { done: () => { clank(0, 0.5, 470); clank(0.11, 0.55, 610, 0.42); }, drop: () => { dropAt = Date.now(); clank(0, 0.28, 330, 0.18); } }; // własne dźwięki szablonu
@@ -94,7 +100,7 @@ const SOUNDS = {
   // widoki: to samo tapnięcie, minimalnie wyższe im dalej w prawo na pasku
   view_day: view(400), view_days3: view(440), view_week: view(480), view_month: view(525), view_year: view(550), view_agenda: view(575), view_tasks: view(630),
 };
-export function sound(name) { if (!on || !SOUNDS[name] || (document.documentElement.dataset.tpl === 'calm' && !CALM[name])) return; try { if (ac()) ({ iron: IRON, cyber: CYBER, pixel: PIXEL, calm: CALM }[document.documentElement.dataset.tpl]?.[name] || SOUNDS[name])(); } catch { /* brak dźwięku to nie błąd */ } }
+export function sound(name) { if (!on || !SOUNDS[name] || (document.documentElement.dataset.tpl === 'calm' && !CALM[name])) return; try { if (ac()) ({ iron: IRON, cyber: CYBER, pixel: PIXEL, calm: CALM, silk: SILK }[document.documentElement.dataset.tpl]?.[name] || SOUNDS[name])(); } catch { /* brak dźwięku to nie błąd */ } }
 
 // dobór dźwięku do komunikatu (toast), żeby nie wpinać się w każde miejsce osobno
 export function soundForToast(msg, kind) {
