@@ -1,10 +1,10 @@
-import { sound } from '../sound.js?v=20261222211501';
+import { sound } from '../sound.js?v=20261223121543';
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261222211501';
-import { eventImageUrl, imageUrlNow } from '../api.js?v=20261222211501';
-import { setAllDayOrder } from '../tasks.js?v=20261222211501';
-import { S, adSorter, adHash, adOrder, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261222211501';
-import { h, createFader, easeHeight, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261222211501';
+import * as D from '../dates.js?v=20261223121543';
+import { eventImageUrl, imageUrlNow } from '../api.js?v=20261223121543';
+import { setAllDayOrder } from '../tasks.js?v=20261223121543';
+import { S, adSorter, adHash, adOrder, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261223121543';
+import { h, createFader, easeHeight, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261223121543';
 
 const SNAP = 15;
 const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć

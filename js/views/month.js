@@ -1,9 +1,9 @@
-import { sound } from '../sound.js?v=20261222211501';
+import { sound } from '../sound.js?v=20261223121543';
 // Widok miesiąca: siatka 6×7 (poniedziałek pierwszy) + lista wydarzeń zaznaczonego dnia pod spodem.
-import * as D from '../dates.js?v=20261222211501';
-import { S, dayData, agendaForDay, evColor, calById, calName } from '../store.js?v=20261222211501';
-import { listById } from '../tasks.js?v=20261222211501';
-import { h, createFader, taskDot, bindPointer, rgba, lighten } from '../ui.js?v=20261222211501';
+import * as D from '../dates.js?v=20261223121543';
+import { S, dayData, agendaForDay, evColor, calById, calName } from '../store.js?v=20261223121543';
+import { listById } from '../tasks.js?v=20261223121543';
+import { h, createFader, taskDot, bindPointer, rgba, lighten, onColor } from '../ui.js?v=20261223121543';
 
 export function agendaRow(ctx, item, day) {
   const { ev } = item;
@@ -49,7 +49,7 @@ export function createMonth(ctx, anchor) {
       const shown = items.length > max ? max - 1 : items.length;
       for (const it of items.slice(0, Math.max(0, shown))) {
         const c = evColor(it.ev);
-        pills.append(it.ev.task ? h('span', { class: `pill all task ${it.ev.done ? 'done' : ''}`, style: { '--c': c } }, taskDot(it.ev), (it.ev.task.time != null ? D.fmtTime(it.ev.task.time) + ' ' : '') + it.ev.title) : it.all ? h('span', { class: 'pill all', style: { '--c': c, background: rgba(c, 0.85) } }, it.ev.title)
+        pills.append(it.ev.task ? h('span', { class: `pill all task ${it.ev.done ? 'done' : ''}`, style: { '--c': c } }, taskDot(it.ev), (it.ev.task.time != null ? D.fmtTime(it.ev.task.time) + ' ' : '') + it.ev.title) : it.all ? h('span', { class: 'pill all', style: { '--c': c, '--fg': onColor(c), background: rgba(c, 0.85) } }, it.ev.title)
           : h('span', { class: 'pill' }, h('i', { style: { background: c } }), h('em', {}, it.ev.title)));
       }
       if (items.length > shown) pills.append(h('span', { class: 'pill more' }, `+${items.length - shown}`));

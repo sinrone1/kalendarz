@@ -1,14 +1,14 @@
-import { accounts, canAdd, nsOf, needsSignIn, grouped, addAccount, signInAccount, removeAccount } from './accounts.js?v=20261222211501';
-import { sound, setSoundOn } from './sound.js?v=20261222211501';
+import { accounts, canAdd, nsOf, needsSignIn, grouped, addAccount, signInAccount, removeAccount } from './accounts.js?v=20261223121543';
+import { sound, setSoundOn } from './sound.js?v=20261223121543';
 // Panele: wyszukiwarka, kalendarze, ustawienia.
-import * as D from './dates.js?v=20261222211501';
-import { S, subscribe, calById, calSets, activeSet, createSet, applySet, renameSet, deleteSet, dropAccount, createCalendar, editCalendar, removeCalendar, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261222211501';
-import { MAP_APPS } from './places.js?v=20261222211501';
-import { h, sheet, actionSheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent, TEXT_SIZES, applyTextScale, FONTS, applyFont, fontOf, TEMPLATES, applyTemplate } from './ui.js?v=20261222211501';
-import { support, requestPermission } from './notify.js?v=20261222211501';
-import * as db from './db.js?v=20261222211501';
-import { searchTasks, syncEverything, tasksEnabled, T, listById, setListInCalendar, listColor, activeLists, dropAccountTasks } from './tasks.js?v=20261222211501';
-import { dueLabel, openListSheet } from './tasksheets.js?v=20261222211501';
+import * as D from './dates.js?v=20261223121543';
+import { S, subscribe, calById, calSets, activeSet, createSet, applySet, renameSet, deleteSet, dropAccount, createCalendar, editCalendar, removeCalendar, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261223121543';
+import { MAP_APPS } from './places.js?v=20261223121543';
+import { h, sheet, actionSheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent, TEXT_SIZES, applyTextScale, FONTS, applyFont, fontOf, TEMPLATES, applyTemplate } from './ui.js?v=20261223121543';
+import { support, requestPermission } from './notify.js?v=20261223121543';
+import * as db from './db.js?v=20261223121543';
+import { searchTasks, syncEverything, tasksEnabled, T, listById, setListInCalendar, listColor, activeLists, dropAccountTasks } from './tasks.js?v=20261223121543';
+import { dueLabel, openListSheet } from './tasksheets.js?v=20261223121543';
 
 // ---- wyszukiwarka ---------------------------------------------------------------------------------------
 export function openSearch(ctx) {
