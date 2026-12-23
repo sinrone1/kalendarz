@@ -1,17 +1,17 @@
-import { grouped, multi, accounts } from './accounts.js?v=20261223162756';
-import { taskToEvent } from './convert.js?v=20261223162756';
-import { sound } from './sound.js?v=20261223162756';
+import { grouped, multi, accounts } from './accounts.js?v=20261223192142';
+import { taskToEvent } from './convert.js?v=20261223192142';
+import { sound } from './sound.js?v=20261223192142';
 // Arkusze zadań: edytor zadania (z podzadaniami), szybkie dodawanie, edycja projektu.
-import * as D from './dates.js?v=20261223162756';
-import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti, onHold, wasHeld } from './ui.js?v=20261223162756';
-import { timeBtn } from './timepick.js?v=20261223162756';
-import { S, saveSettings } from './store.js?v=20261223162756';
-import { ruleToState, composeRule, repeatRows } from './repeat.js?v=20261223162756';
-import { describeRule } from './rrule.js?v=20261223162756';
+import * as D from './dates.js?v=20261223192142';
+import { h, sheet, actionSheet, toast, ICON, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker, confetti, onHold, wasHeld } from './ui.js?v=20261223192142';
+import { timeBtn } from './timepick.js?v=20261223192142';
+import { S, saveSettings } from './store.js?v=20261223192142';
+import { ruleToState, composeRule, repeatRows } from './repeat.js?v=20261223192142';
+import { describeRule } from './rrule.js?v=20261223192142';
 import {
   T, listById, taskById, childrenOf, topLevel, createTask, updateTask, deleteTask, toggleDone, changeList, setParent, createList, renameList, deleteList,
   setListInCalendar, setListColor, PALETTE, cleanTag, parseTaskText, listColor, UNDO_MS, openCount, isArchived, activeLists, headsOf, headId, kvGet, kvSet,
-} from './tasks.js?v=20261223162756';
+} from './tasks.js?v=20261223192142';
 
 export function swatches(current, onPick, { allowDefault = true, idp = 'sw' } = {}) {
   const box = h('div', { class: 'swatches', id: idp });
@@ -175,9 +175,10 @@ export function openTaskEditor(ctx, { task = null, listId = null, parentId = nul
     const time = dr.due != null ? dr.time : null, end = time != null ? dr.end : null, rep = dr.due != null ? dr.rep : null;
     let made = null;
     try {
-      if (isNew) made = createTask({ listId: dr.listId, title: t, notes: dr.notes, due: dr.due, time, end, color: dr.color, grad: dr.grad, p: dr.p, tags: tg, rep, head: dr.head, parent: dr.parentId, done: dr.done });
-      if (made && subs && !made.parent) for (const k of subs) createTask({ ...k, listId: made.listId, parent: made.id });
-      else {
+      if (isNew) {
+        made = createTask({ listId: dr.listId, title: t, notes: dr.notes, due: dr.due, time, end, color: dr.color, grad: dr.grad, p: dr.p, tags: tg, rep, head: dr.head, parent: dr.parentId, done: dr.done });
+        if (subs && !made.parent) for (const k of subs) createTask({ ...k, listId: made.listId, parent: made.id });
+      } else {
         updateTask(task, { title: t, notes: dr.notes, due: dr.due, time, end, color: dr.color, grad: dr.grad, p: dr.p, tags: tg, rep, head: dr.head, done: dr.done, skip: !!dr.skip });
         if (dr.listId !== task.listId) { if (!task.parent) { const nt = changeList(task, dr.listId); if (dr.head) updateTask(nt, { head: dr.head }); } }
         else if ((dr.parentId || null) !== (task.parent || null)) setParent(task, dr.parentId);
