@@ -1,16 +1,16 @@
-import { grouped } from './accounts.js?v=20261223121953';
-import { eventToTask } from './convert.js?v=20261223121953';
-import { tasksEnabled } from './tasks.js?v=20261223121953';
+import { grouped } from './accounts.js?v=20261223122305';
+import { eventToTask } from './convert.js?v=20261223122305';
+import { tasksEnabled } from './tasks.js?v=20261223122305';
 // Arkusze: szczegóły wydarzenia, edytor, szybkie dodawanie (język naturalny + dyktowanie), wybór zakresu serii.
-import * as D from './dates.js?v=20261223121953';
-import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261223121953';
-import { placeSuggest, mapLink } from './places.js?v=20261223121953';
-import { ruleToState, composeRule, repeatRows } from './repeat.js?v=20261223121953';
-import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261223121953';
-import { parseQuick } from './parser.js?v=20261223121953';
-import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker } from './ui.js?v=20261223121953';
-import { placePhotoUrl, mapSnapshotUrl, shrinkImage, uploadImage, eventImageUrl, imageUrlNow } from './api.js?v=20261223121953';
-import { timeBtn } from './timepick.js?v=20261223121953';
+import * as D from './dates.js?v=20261223122305';
+import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261223122305';
+import { placeSuggest, mapLink } from './places.js?v=20261223122305';
+import { ruleToState, composeRule, repeatRows } from './repeat.js?v=20261223122305';
+import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261223122305';
+import { parseQuick } from './parser.js?v=20261223122305';
+import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker } from './ui.js?v=20261223122305';
+import { placePhotoUrl, mapSnapshotUrl, shrinkImage, uploadImage, eventImageUrl, imageUrlNow } from './api.js?v=20261223122305';
+import { timeBtn } from './timepick.js?v=20261223122305';
 
 export const remText = (m) => m === 0 ? 'At time of event' : m < 60 ? `${m} min before` : m < 1440 ? `${m / 60} h before` : m % 10080 === 0 ? `${m / 10080} ${m / 10080 === 1 ? 'week' : 'weeks'} before` : `${m / 1440} ${m / 1440 === 1 ? 'day' : 'days'} before`;
 export const REM_OPTIONS = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
