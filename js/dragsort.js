@@ -1,5 +1,5 @@
 // Układanie wierszy palcem: podniesiony element idzie za palcem, reszta rozsuwa się i robi mu miejsce.
-import { sound } from './sound.js?v=20261223214635';
+import { sound } from './sound.js?v=20261226130903';
 export function createSorter(scroller) {
   let d = null;
   const api = {
@@ -33,11 +33,11 @@ export function createSorter(scroller) {
     if (v) { const b = scroller.scrollTop; scroller.scrollTop += Math.max(-14, Math.min(14, v)); if (scroller.scrollTop !== b) place(); }
     d.raf = requestAnimationFrame(loop);
   }
-  // podniesienie po przytrzymaniu (ok. 0,3 s); zwykłe stuknięcie i przewijanie działają bez zmian
+  // podniesienie po przytrzymaniu (0,5 s); zwykłe stuknięcie i przewijanie działają bez zmian
   api.hold = (el, begin, { skip = '' } = {}) => {
     let t = null, x = 0, y = 0, on = false, sup = false;
     const stop = () => { clearTimeout(t); t = null; };
-    const arm = (px, py) => { sup = false; x = px; y = py; stop(); t = setTimeout(() => { t = null; on = begin(y) !== false && api.active; if (on) sup = true; }, 320); };
+    const arm = (px, py) => { sup = false; x = px; y = py; stop(); t = setTimeout(() => { t = null; on = begin(y) !== false && api.active; if (on) sup = true; }, 500); };
     const fin = (ok) => { stop(); if (on) { on = false; api.end(ok); } };
     el.addEventListener('touchstart', (e) => { if (e.touches.length !== 1) { fin(false); return; } if (skip && e.target.closest(skip)) return; arm(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
     el.addEventListener('touchmove', (e) => { const p = e.touches[0]; if (on) { if (e.cancelable) e.preventDefault(); api.move(p.clientY); } else if (t && Math.hypot(p.clientX - x, p.clientY - y) > 9) stop(); }, { passive: false });

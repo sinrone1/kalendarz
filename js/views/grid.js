@@ -1,13 +1,14 @@
-import { sound } from '../sound.js?v=20261223214635';
+import { sound } from '../sound.js?v=20261226130903';
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261223214635';
-import { eventImageUrl, imageUrlNow } from '../api.js?v=20261223214635';
-import { setAllDayOrder } from '../tasks.js?v=20261223214635';
-import { S, adSorter, adHash, adOrder, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261223214635';
-import { h, createFader, easeHeight, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261223214635';
+import * as D from '../dates.js?v=20261226130903';
+import { eventImageUrl, imageUrlNow } from '../api.js?v=20261226130903';
+import { setAllDayOrder } from '../tasks.js?v=20261226130903';
+import { S, adSorter, adHash, adOrder, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261226130903';
+import { h, createFader, easeHeight, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261226130903';
 
 const SNAP = 15;
-const HOLD = 300; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
+const SLOP = 14; // px: o tyle trzeba ruszyć palcem po podniesieniu, żeby cokolwiek się przesunęło (drgnięcie palca nic nie zmienia)
+const HOLD = 500; // ms przytrzymania, zanim wydarzenie da się przenieść lub rozciągnąć
 // Układ jak w Fantastical/Kalendarzu Apple: wydarzenia nachodzą na siebie (późniejsze leży wyżej, z lekkim wcięciem),
 // a obok siebie stają tylko te, które zaczynają się tak blisko, że ich teksty by się zakryły (różnica startu < textMin).
 export const travelLbl = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`);
@@ -366,6 +367,7 @@ export function createGrid(ctx, mode, anchor) {
   }
   function autoscroll() {
     if (!g || !(g.mode === 'drag' || g.mode === 'resize') || !lastPt) { raf = 0; return; }
+    if (!g.armed) { raf = requestAnimationFrame(autoscroll); return; }
     const r = scroller.getBoundingClientRect(); let dy = 0;
     if (lastPt.y < r.top) { /* nad paskiem całodniowym siatka stoi */ } else if (lastPt.y < r.top + 56) dy = -Math.ceil((r.top + 56 - lastPt.y) / 5);
     else if (lastPt.y > r.bottom - 56) dy = Math.ceil((lastPt.y - (r.bottom - 56)) / 5);
@@ -381,7 +383,7 @@ export function createGrid(ctx, mode, anchor) {
     dragging = true; lock.drag = true;
     sound('lift'); if (navigator.vibrate) navigator.vibrate(8);
     document.body.classList.add('no-select');
-    place(pt); fitGhost(g.ghost, node.offsetHeight); lastPt = pt; raf = requestAnimationFrame(autoscroll);
+    g.ghost.querySelector('.drag-time').textContent = seg.pin ? D.fmtTime(seg.a) : `${D.fmtTime(seg.a)}–${D.fmtTime(seg.b)}`; fitGhost(g.ghost, node.offsetHeight); lastPt = pt; raf = requestAnimationFrame(autoscroll);
   }
   function end(commit) {
     if (!g) return;
@@ -392,7 +394,7 @@ export function createGrid(ctx, mode, anchor) {
       if (commit) sound('drop');
       gg.ghost.remove(); gg.fly?.remove(); allday.classList.remove('ad-over'); gg.node.classList.remove('lifted');
       dragging = false; lock.drag = false; document.body.classList.remove('no-select');
-      if (commit) {
+      if (commit && gg.armed) {
         const { ev, seg } = gg;
         if (gg.toAll != null) ctx.toAllDay(ev, gg.toAll);
         else if (gg.mode === 'drag') {
@@ -446,7 +448,7 @@ export function createGrid(ctx, mode, anchor) {
         }
         return;
       }
-      if (g.mode === 'drag' || g.mode === 'resize') { if (e.cancelable) e.preventDefault(); place(pt); }
+      if (g.mode === 'drag' || g.mode === 'resize') { if (e.cancelable) e.preventDefault(); if (!g.armed && dist > SLOP) g.armed = true; if (g.armed) place(pt); }
     },
     up(pt) {
       if (!g) return;
@@ -495,6 +497,7 @@ export function createGrid(ctx, mode, anchor) {
   }
   function adScroll() {
     if (!ad || !ad.lifted) return;
+    if (!ad.armed) { ad.raf = requestAnimationFrame(adScroll); return; }
     const r = scroller.getBoundingClientRect(), y = ad.pt.y; let dy = 0;
     { const ar = allday.getBoundingClientRect(); // długa belka przewija się sama przy krawędzi
       if (allday.scrollHeight > allday.clientHeight + 2 && y < ar.bottom) { const v = y < ar.top + 16 ? -3 : y > ar.bottom - 18 ? 3 : 0; if (v) { const b0 = allday.scrollTop; allday.scrollTop += v; if (allday.scrollTop !== b0) adPlace(ad.pt); } } }
@@ -532,7 +535,7 @@ export function createGrid(ctx, mode, anchor) {
     if (commit) sound('drop');
     a.ghost.remove(); a.box.remove(); a.line.remove(); a.node.classList.remove('lifted');
     dragging = false; lock.drag = false; document.body.classList.remove('no-select');
-    if (commit && a.t) {
+    if (commit && a.armed && a.t) {
       if (a.t.min == null && (a.t.before || a.t.after)) { // nowe miejsce w kolejności
         const all = new Map(); for (const d of days) for (const ev of dayData(d).allDay) all.set(ev.key, ev);
         const me = adHash(a.ev), ord = [...new Set([...adOrder(), ...[...all.values()].sort(adSorter()).map(adHash)])].filter((x) => x !== me);
@@ -548,7 +551,8 @@ export function createGrid(ctx, mode, anchor) {
     const pt = adPt(e);
     if (!ad.lifted) { if (Math.hypot(pt.x - ad.start.x, pt.y - ad.start.y) > 8) adEnd(false); return; }
     if (e.cancelable) e.preventDefault();
-    adPlace(pt);
+    if (!ad.armed && Math.hypot(pt.x - ad.start.x, pt.y - ad.start.y) > SLOP) ad.armed = true;
+    if (ad.armed) adPlace(pt);
   }
   const adUp = () => adEnd(true), adCancel = () => adEnd(false);
   function adDown(e) {

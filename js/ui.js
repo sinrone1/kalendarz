@@ -1,4 +1,4 @@
-import { sound, soundForToast } from './sound.js?v=20261223214635';
+import { sound, soundForToast } from './sound.js?v=20261226130903';
 // Drobne narzędzia UI: tworzenie DOM, ikony, arkusze (bottom sheets), toasty, gesty wspólne.
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
@@ -170,8 +170,9 @@ export function toast(msg, { kind = 'info', action, ms = 3200 } = {}) {
 
 // Rozpoznawanie dotyku/myszy w jednym API. h: { down(pt,e)->true|false, move(pt,e), up(pt,e), cancel(e) }
 export function bindPointer(el, hd) {
-  let active = null;
+  let active = null, touched = 0; // po dotyku przeglądarka dosyła udawane zdarzenia myszy: pomijamy je
   const pt = (e, t) => ({ x: t.clientX, y: t.clientY, t: Date.now() });
+  for (const n of ['touchstart', 'touchend', 'touchcancel']) el.addEventListener(n, () => { touched = Date.now(); }, { passive: true });
   el.addEventListener('touchstart', (e) => {
     if (e.touches.length !== 1) { if (active) { hd.cancel?.(e); active = null; } return; }
     // poprzedni dotyk nie dostał touchend (np. element zniknął z ekranu): zamknij go, zamiast zawiesić gesty
@@ -182,7 +183,7 @@ export function bindPointer(el, hd) {
   el.addEventListener('touchend', (e) => { if (active === 'touch') { active = null; hd.up(pt(e, e.changedTouches[0]), e); } });
   el.addEventListener('touchcancel', (e) => { if (active === 'touch') { active = null; hd.cancel?.(e); } });
   el.addEventListener('mousedown', (e) => {
-    if (e.button !== 0 || active) return;
+    if (e.button !== 0 || active || Date.now() - touched < 800) return;
     active = 'mouse';
     if (hd.down(pt(e, e), e) === false) { active = null; return; }
     const mm = (ev) => hd.move(pt(ev, ev), ev);
@@ -355,7 +356,7 @@ export function emojiButton(initial, onChange) {
     const s = sheet({ title: 'Emoji', tall: true, cls: 'emoji-sheet', body: h('div', {}, h('div', { class: 'emo-top' }, search, cats), list),
       left: { label: 'Cancel', onClick: (a) => a.close() }, right: cur ? { label: 'Remove', onClick: (a) => { set(''); a.close(); }, attrs: { id: 'emo-remove' } } : null });
     let groups;
-    try { groups = (await import('./emoji-data.js?v=20261223214635')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
+    try { groups = (await import('./emoji-data.js?v=20261226130903')).EMOJI_GROUPS.map(([name, icon, rows]) => ({ name, icon, items: rows.split('\n').map((r) => r.split('\t')) })); }
     catch { list.replaceChildren(h('div', { class: 'muted emo-loading' }, 'Could not load emoji. Check the connection.')); return; }
     const sections = [];
     const renderAll = () => {

@@ -1,27 +1,29 @@
-import { expired } from './accounts.js?v=20261223214635';
-import { sound, setSoundOn } from './sound.js?v=20261223214635';
+import { expired } from './accounts.js?v=20261226130903';
+import { sound, setSoundOn } from './sound.js?v=20261226130903';
 // Start aplikacji, nawigacja (widoki, daty, gesty przesunięcia), synchronizacja w tle.
-import * as D from './dates.js?v=20261223214635';
-import { api } from './api.js?v=20261223214635';
-import { S, emit, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, calSets, activeSet, flush, ensureRange } from './store.js?v=20261223214635';
-import { h, $, $$, ICON, onHold, wasHeld, bindPointer, lock, toast, rgba, applyTheme, applyAccent, applyTextScale, applyFont, applyTemplate } from './ui.js?v=20261223214635';
-import { createGrid, stripN } from './views/grid.js?v=20261223214635';
-import { setStripIcon, stripIcon, setMonthIcon, monthIcon } from './chrome.js?v=20261223214635';
-import { createYear } from './views/year.js?v=20261223214635';
-import { createMonth } from './views/month.js?v=20261223214635';
-import { createAgenda } from './views/agenda.js?v=20261223214635';
-import { createTasksView } from './views/tasks.js?v=20261223214635';
-import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261223214635';
-import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261223214635';
-import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261223214635';
-import { openSearch, openCalendars, openSettings, connectAccount } from './panels.js?v=20261223214635';
-import { initNotify, bodyText } from './notify.js?v=20261223214635';
-import { newDraft } from './store.js?v=20261223214635';
+import * as D from './dates.js?v=20261226130903';
+import { api } from './api.js?v=20261226130903';
+import { S, emit, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, calSets, activeSet, flush, ensureRange } from './store.js?v=20261226130903';
+import { h, $, $$, ICON, onHold, wasHeld, bindPointer, lock, toast, rgba, applyTheme, applyAccent, applyTextScale, applyFont, applyTemplate } from './ui.js?v=20261226130903';
+import { createGrid, stripN } from './views/grid.js?v=20261226130903';
+import { setStripIcon, stripIcon, setMonthIcon, monthIcon } from './chrome.js?v=20261226130903';
+import { createYear } from './views/year.js?v=20261226130903';
+import { createMonth } from './views/month.js?v=20261226130903';
+import { createAgenda } from './views/agenda.js?v=20261226130903';
+import { createTasksView } from './views/tasks.js?v=20261226130903';
+import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261226130903';
+import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261226130903';
+import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261226130903';
+import { openSearch, openCalendars, openSettings, connectAccount } from './panels.js?v=20261226130903';
+import { initNotify, bodyText } from './notify.js?v=20261226130903';
+import { newDraft } from './store.js?v=20261226130903';
 
 const host = $('#view'), strip = $('#strip'), titleText = $('#titleText'), subtitle = $('#subtitle'), statusChip = $('#status');
 const st = { view: 'day', cursor: D.today(), inst: null, busy: false };
 let notify = null;
 
+// Undo po przeniesieniu zadania: przywraca poprzedni dzień i godzinę
+const undoTask = (t) => { const was = { due: t.due, time: t.time, end: t.end }; return { ms: 6000, action: { label: 'Undo', fn: () => { const x = T.tasks.find((y) => y.listId === t.listId && y.id === t.id); if (x) updateTask(x, was); } } }; };
 const ctx = {
   cursor: () => st.cursor,
   goDay: (d) => goDay(d), selectDay: (d) => selectDay(d),
@@ -34,17 +36,18 @@ const ctx = {
   },
   async reschedule(ev, ch, kind) {
     if (ev.task) { // zadanie z godziną: przesunięcie lub zmiana długości = nowy termin/godzina/koniec
-      const t = ev.task;
+      const t = ev.task, undo = undoTask(t);
       if (kind === 'move') {
         const day = D.dayOf(ch.startMs), a = D.minOf(ch.startMs), dur = t.end != null ? t.end - t.time : null;
         updateTask(t, { due: day, time: a, end: dur != null ? Math.min(1440, a + dur) : null });
-        toast('Task moved');
-      } else { updateTask(t, { end: Math.min(1440, Math.round((ch.endMs - D.msAt(t.due, 0)) / 60000)) }); toast('Duration changed'); }
+        toast('Task moved', undo);
+      } else { updateTask(t, { end: Math.min(1440, Math.round((ch.endMs - D.msAt(t.due, 0)) / 60000)) }); toast('Duration changed', undo); }
       return;
     }
     let scope = 'this';
     if (ev.recurringId) { scope = await askScope(kind === 'move' ? 'Move event?' : 'Change duration?'); if (!scope) { st.inst?.paint(); return; } }
-    try { await storeReschedule(ev, ch, scope); toast(kind === 'move' ? 'Moved' : 'Duration changed'); }
+    const was = { startMs: ev.s, endMs: ev.e };
+    try { await storeReschedule(ev, ch, scope); toast(kind === 'move' ? 'Moved' : 'Duration changed', ev.recurringId ? {} : { ms: 6000, action: { label: 'Undo', fn: () => { const x = [...S.events.values()].find((y) => y.calId === ev.calId && y.id === ev.id); if (x) storeReschedule(x, was, 'this').catch((e) => toast(e.message, { kind: 'error' })); } } }); }
     catch (e) { toast(e.message, { kind: 'error' }); st.inst?.paint(); }
   },
   readOnly: (ev) => toast(ev.task ? 'Completed tasks stay where they are' : 'Read-only calendar. This event cannot be moved.', { kind: 'error' }),
@@ -63,10 +66,10 @@ const ctx = {
   // przeciągnięcie wydarzenia/zadania całodniowego: min == null -> inny dzień (dalej całodniowe), min -> godzina na siatce (60 min)
   async dropAllDay(ev, day, min) {
     if (ev.task) {
-      const t = ev.task;
-      if (min == null) { if (ev.s === day) return; updateTask(t, { due: day }); toast('Task moved'); }
+      const t = ev.task, undo = undoTask(t);
+      if (min == null) { if (ev.s === day) return; updateTask(t, { due: day }); toast('Task moved', undo); }
       else { updateTask(t, { due: day, time: min, end: null }); // bez długości; można ją dodać w oknie zadania (Duration)
-        toast('Task scheduled'); }
+        toast('Task scheduled', undo); }
       return;
     }
     let scope = 'this';
