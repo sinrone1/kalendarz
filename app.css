@@ -821,13 +821,10 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text !i
 .chip-ghost { max-width: calc(100vw - 16px); box-sizing: border-box; } .chip-ghost .ct { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chip-ghost .ct { max-width: 100%; }
 .ad-drop .t { display: none; } /* tytuł jest na przeciąganej pozycji, pole pokazuje tylko miejsce */
-/* podczas przenoszenia po siatce klocek pokazuje cały tytuł, a ramka go obejmuje */
-.ev.ghost.pin .tx { display: block; white-space: normal; -webkit-line-clamp: none; line-clamp: none; } .ev.ghost.s .t { white-space: normal; }
 /* napis o synchronizacji nie zmienia wysokości nagłówka */
 #status { white-space: nowrap; flex: none; line-height: 1.2; margin: -4px 0; }
 :root[data-theme="light"] #status.pending { color: #9a6700; }
 .ev .t.one { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ev .t.cl { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
-.ev.ghost .t.one, .ev.ghost .t.cl { display: block; white-space: normal; -webkit-line-clamp: none !important; line-clamp: none; }
 /* przenoszony klocek: tło półprzezroczyste, widać, co jest pod spodem */
 :root .see.see.see { background: none !important; }
 .gbg { position: absolute; inset: 0; border-radius: inherit; z-index: -1; opacity: .6; pointer-events: none; }
@@ -1321,3 +1318,5 @@ button.pill-btn { border: 0; } .row.quick .pill-btn { background: var(--s3); col
 /* SILK:end */
 .icon-x { flex: none; width: 34px; height: 34px; display: grid; place-items: center; background: none; border: 0; padding: 0; color: var(--t3); } .icon-x svg { width: 16px; height: 16px; }
 .ad-over { background: color-mix(in srgb, var(--blue) 12%, var(--appbg)) !important; } .chip-ghost.fly { background: linear-gradient(var(--bg), var(--bg)), var(--appbg) !important; color: var(--fg); }
+/* przenoszony klocek zachowuje swój rozmiar i skrócony tytuł: tekst nie wychodzi poza dolną krawędź, dymek z godziną nad nim zostaje */
+.ev.ghost:not(.ad-drop) { clip-path: inset(-60px -240px -2px -240px); }

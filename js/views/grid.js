@@ -1,10 +1,10 @@
-import { sound } from '../sound.js?v=20261226130903';
+import { sound } from '../sound.js?v=20261226170335';
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261226130903';
-import { eventImageUrl, imageUrlNow } from '../api.js?v=20261226130903';
-import { setAllDayOrder } from '../tasks.js?v=20261226130903';
-import { S, adSorter, adHash, adOrder, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261226130903';
-import { h, createFader, easeHeight, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261226130903';
+import * as D from '../dates.js?v=20261226170335';
+import { eventImageUrl, imageUrlNow } from '../api.js?v=20261226170335';
+import { setAllDayOrder } from '../tasks.js?v=20261226170335';
+import { S, adSorter, adHash, adOrder, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261226170335';
+import { h, createFader, easeHeight, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261226170335';
 
 const SNAP = 15;
 const SLOP = 14; // px: o tyle trzeba ruszyć palcem po podniesieniu, żeby cokolwiek się przesunęło (drgnięcie palca nic nie zmienia)
@@ -328,23 +328,17 @@ export function createGrid(ctx, mode, anchor) {
     seeThrough(gh, node); cols.append(gh); node.classList.add('lifted');
     return gh;
   }
-  // ramka rozsuwa się w dół, żeby na czas przenoszenia objąć cały tytuł; po odłożeniu wraca zwykły wygląd
-  function fitGhost(gh, h0) {
-    const keep = gh.style.height; gh.style.height = 'auto'; const full = gh.offsetHeight; gh.style.height = keep;
-    if (full <= h0) return;
-    gh.style.minHeight = `${h0}px`; void gh.offsetHeight; gh.style.transition = 'min-height .18s ease-out'; gh.style.minHeight = `${full}px`;
-  }
   // blok z siatki przeciągnięty nad pasek całodniowy: pod palcem płynie jako pasek, a po puszczeniu traci godzinę
   function overAllDay(pt, ge) {
     const on = g.mode === 'drag' && pt.y < scroller.getBoundingClientRect().top;
     if (!on) { if (g.fly) { g.fly.remove(); g.fly = null; g.ghost.style.visibility = ''; allday.classList.remove('ad-over'); } g.toAll = null; return false; }
     if (!g.fly) {
       const cs = g.node.style; g.lbl = h('div', { class: 'drag-time' });
-      g.fly = h('div', { class: 'chip chip-ghost fly', style: { '--c': cs.getPropertyValue('--c'), '--bg': cs.getPropertyValue('--bg'), '--fg': cs.getPropertyValue('--fg'), position: 'fixed', width: '150px', margin: 0, zIndex: 60 } }, h('span', { class: 'ct' }, g.ev.title || '(No title)'), g.lbl);
+      g.fly = h('div', { class: 'chip chip-ghost fly', style: { '--c': cs.getPropertyValue('--c'), '--bg': cs.getPropertyValue('--bg'), '--fg': cs.getPropertyValue('--fg'), position: 'fixed', width: `${g.fw = Math.max(64, g.node.offsetWidth)}px`, margin: 0, zIndex: 60 } }, h('span', { class: 'ct' }, g.ev.title || '(No title)'), g.lbl);
       document.body.append(g.fly); g.ghost.style.visibility = 'hidden'; allday.classList.add('ad-over'); sound('pick');
     }
     const day = days[nd === 1 ? 0 : clamp(Math.floor((pt.x - ge.left) / ge.w), LO, HI)]; g.toAll = day;
-    Object.assign(g.fly.style, { left: `${clamp(pt.x - 75, 12, innerWidth - 162)}px`, top: `${pt.y - 14}px` });
+    Object.assign(g.fly.style, { left: `${clamp(pt.x - g.fw / 2, 12, innerWidth - 12 - g.fw)}px`, top: `${pt.y - 14}px` });
     g.lbl.textContent = `${D.WD_SHORT[D.dow(day)]} ${D.ymd(day).d} · all day`; return true;
   }
   function place(pt) {
@@ -383,7 +377,7 @@ export function createGrid(ctx, mode, anchor) {
     dragging = true; lock.drag = true;
     sound('lift'); if (navigator.vibrate) navigator.vibrate(8);
     document.body.classList.add('no-select');
-    g.ghost.querySelector('.drag-time').textContent = seg.pin ? D.fmtTime(seg.a) : `${D.fmtTime(seg.a)}–${D.fmtTime(seg.b)}`; fitGhost(g.ghost, node.offsetHeight); lastPt = pt; raf = requestAnimationFrame(autoscroll);
+    g.ghost.querySelector('.drag-time').textContent = seg.pin ? D.fmtTime(seg.a) : `${D.fmtTime(seg.a)}–${D.fmtTime(seg.b)}`; lastPt = pt; raf = requestAnimationFrame(autoscroll);
   }
   function end(commit) {
     if (!g) return;
@@ -512,12 +506,10 @@ export function createGrid(ctx, mode, anchor) {
     sound('lift'); if (navigator.vibrate) navigator.vibrate(8);
     ad.dx = ad.start.x - r.left; ad.dy = ad.start.y - r.top;
     ad.ghost = node.cloneNode(true); ad.ghost.classList.add('chip-ghost');
-    Object.assign(ad.ghost.style, { position: 'fixed', width: 'max-content', height: `${r.height}px`, margin: 0, paddingLeft: '', zIndex: 60, gridColumn: '', gridRow: '' });
+    Object.assign(ad.ghost.style, { position: 'fixed', width: `${r.width}px`, height: `${r.height}px`, margin: 0, zIndex: 60, gridColumn: '', gridRow: '' });
     ad.label = h('div', { class: 'drag-time' }); ad.ghost.append(ad.label); seeThrough(ad.ghost, node);
     document.body.append(ad.ghost);
-    // ramka rozsuwa się razem z tytułem: od szerokości z belki do pełnego tekstu (najwyżej do szerokości ekranu)
-    const w0 = Math.max(90, Math.min(r.width, 200)); ad.gw = Math.min(innerWidth - 32, Math.max(w0, Math.ceil(ad.ghost.getBoundingClientRect().width) + 1));
-    ad.ghost.style.width = `${w0}px`; void ad.ghost.offsetWidth; ad.ghost.style.transition = 'width .18s ease-out'; ad.ghost.style.width = `${ad.gw}px`;
+    ad.gw = r.width; // przenoszony pasek wygląda tak samo jak przed podniesieniem
     ad.box = h('div', { class: 'ev ghost ad-drop', hidden: true, style: { '--c': ad.node.style.getPropertyValue('--c'), '--bg': ad.node.style.getPropertyValue('--bg'), '--fg': ad.node.style.getPropertyValue('--fg') } }, h('div', { class: 't' }, ad.ev.title || '(No title)'));
     cols.append(ad.box);
     ad.line = h('div', { class: 'ad-line', hidden: true }); document.body.append(ad.line);
