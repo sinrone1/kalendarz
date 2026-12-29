@@ -1,14 +1,15 @@
-import { accounts, canAdd, nsOf, needsSignIn, grouped, addAccount, signInAccount, removeAccount } from './accounts.js?v=20261229195123';
-import { sound, setSoundOn } from './sound.js?v=20261229195123';
+import { accounts, canAdd, nsOf, needsSignIn, grouped, addAccount, signInAccount, removeAccount } from './accounts.js?v=20261229195733';
+import { fireworks } from './fireworks.js?v=20261229195733';
+import { sound, setSoundOn } from './sound.js?v=20261229195733';
 // Panele: wyszukiwarka, kalendarze, ustawienia.
-import * as D from './dates.js?v=20261229195123';
-import { S, subscribe, calById, calSets, activeSet, createSet, applySet, renameSet, deleteSet, dropAccount, createCalendar, editCalendar, removeCalendar, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261229195123';
-import { MAP_APPS } from './places.js?v=20261229195123';
-import { h, sheet, actionSheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent, TEXT_SIZES, applyTextScale, FONTS, applyFont, fontOf, TEMPLATES, applyTemplate } from './ui.js?v=20261229195123';
-import { support, requestPermission } from './notify.js?v=20261229195123';
-import * as db from './db.js?v=20261229195123';
-import { searchTasks, syncEverything, tasksEnabled, T, listById, setListInCalendar, listColor, activeLists, dropAccountTasks } from './tasks.js?v=20261229195123';
-import { dueLabel, openListSheet } from './tasksheets.js?v=20261229195123';
+import * as D from './dates.js?v=20261229195733';
+import { S, subscribe, calById, calSets, activeSet, createSet, applySet, renameSet, deleteSet, dropAccount, createCalendar, editCalendar, removeCalendar, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261229195733';
+import { MAP_APPS } from './places.js?v=20261229195733';
+import { h, sheet, actionSheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent, TEXT_SIZES, applyTextScale, FONTS, applyFont, fontOf, TEMPLATES, applyTemplate } from './ui.js?v=20261229195733';
+import { support, requestPermission } from './notify.js?v=20261229195733';
+import * as db from './db.js?v=20261229195733';
+import { searchTasks, syncEverything, tasksEnabled, T, listById, setListInCalendar, listColor, activeLists, dropAccountTasks } from './tasks.js?v=20261229195733';
+import { dueLabel, openListSheet } from './tasksheets.js?v=20261229195733';
 
 // ---- wyszukiwarka ---------------------------------------------------------------------------------------
 export function openSearch(ctx) {
@@ -248,7 +249,8 @@ export function openAppearance(ctx, onDone) {
             mixed ? h('button', { type: 'button', class: 'row nav', id: 'set-hour-reset', onclick: () => { sound('pick'); setAll(96); } }, h('span', { class: 'nav-t reset-t' }, 'Reset all views')) : '');
         };
         draw(); return box;
-      })()));
+      })()),
+    h('div', { class: 'card' }, h('button', { type: 'button', class: 'row nav', id: 'set-fireworks', onclick: () => fireworks(new Date().getFullYear() + (new Date().getMonth() > 5 ? 1 : 0)) }, h('span', { class: 'nav-t' }, 'New Year fireworks'), h('span', { class: 'muted' }, 'Play'))));
   sound('into');
   return sheet({ title: 'Appearance', body, tall: true, cls: 'push', left: { label: 'Settings', attrs: { class: 'sheet-btn back', id: 'ap-back' }, onClick: (a) => { sound('back'); a.close(); } }, onClose: () => onDone?.() });
 }

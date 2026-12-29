@@ -1324,3 +1324,11 @@ button.pill-btn { border: 0; } .row.quick .pill-btn { background: var(--s3); col
 /* 5 dni: węższe kolumny, więc mniejszy tekst i węższe marginesy */
 .n5 .ev, .n5 .ev .t, .n5 .ev .tmr, .n5 .chip { font-size: 0.7647rem; } .n5 .ev .m { font-size: .7059rem; } .page.n5 .ev { padding-left: 7px; padding-right: 3px; } .page.n5 .chip { padding-left: 7px; padding-right: 3px; }
 :root[data-tpl="cloud"] .page.n5 .ev:not(.task) { padding-left: 10px; } :root[data-tpl="cloud"] .page.n5 .chip:not(.task) { padding-left: 10px; }
+/* fajerwerki noworoczne */
+.fw { position: fixed; inset: 0; z-index: 2147482000; background: rgba(5, 7, 20, .94); animation: fw-in .5s ease both; touch-action: none; user-select: none; -webkit-user-select: none; transition: opacity .7s ease; }
+.fw.out { opacity: 0; pointer-events: none; animation: none; } @keyframes fw-in { from { opacity: 0; } }
+.fw canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fw-t { position: absolute; left: 16px; right: 16px; top: 56%; text-align: center; color: #fff; pointer-events: none; text-shadow: 0 2px 24px rgba(5, 7, 20, .9); animation: fw-t .9s .35s cubic-bezier(.2, .9, .3, 1.2) both; }
+.fw-t span { display: block; font-size: 26px; font-weight: 600; } .fw-t b { display: block; font-size: 84px; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; }
+@keyframes fw-t { from { opacity: 0; transform: translateY(18px) scale(.9); } }
+.fw-skip { position: absolute; left: 50%; bottom: calc(34px + var(--sab)); transform: translateX(-50%); min-height: 44px; padding: 0 26px; border: 0; border-radius: 22px; background: rgba(255, 255, 255, .16); color: #fff; font: inherit; font-size: 16px; font-weight: 600; }

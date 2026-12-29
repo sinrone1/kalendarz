@@ -78,7 +78,17 @@ const CALM = { done: () => tap(520, { vol: 0.3, dur: 0.11, click: 0 }), drop: ()
 const IRON = { done: () => { clank(0, 0.5, 470); clank(0.11, 0.55, 610, 0.42); }, drop: () => { dropAt = Date.now(); clank(0, 0.28, 330, 0.18); } }; // własne dźwięki szablonu
 let dropAt = 0; // po odłożeniu klocka komunikat „Task moved” nie dokłada drugiego dźwięku
 const view = (f) => () => tap(f, { vol: 0.6, dur: 0.035, click: 0.3 });
+// fajerwerki: świst rakiety i głuchy huk z trzaskami; tylko gdy dźwięk jest już odblokowany (bez tego iPhone zagrałby wszystko naraz po pierwszym dotknięciu)
+const live = () => ctx && ctx.state === 'running';
+let boomAt = 0;
+function boom() {
+  if (!live() || Date.now() - boomAt < 90) return; boomAt = Date.now();
+  whoosh({ dur: 0.38, vol: 0.9, from: 700, to: 160 }); tap(62, { vol: 0.9, dur: 0.34, click: 0.5, bright: 500 });
+  for (let i = 0; i < 7; i++) tap(900 + Math.random() * 900, { at: 0.18 + Math.random() * 0.5, vol: 0.07, dur: 0.02, click: 2, bright: 4200 });
+}
 const SOUNDS = {
+  rocket: () => { if (live()) whoosh({ dur: 0.36, vol: 0.28, from: 700, to: 2600 }); },
+  boom: () => boom(),
   lift: () => pop(),                                                                             // klocek w górę
   drop: () => { dropAt = Date.now(); tap(290, { vol: 0.5, dur: 0.06, click: 0.18, bright: 1100 }); },   // klocek odłożony: ciche, głuche puknięcie
   close: () => whoosh({ dur: 0.24, vol: 0.7, from: 2000, to: 500 }),                              // zamknięcie: ten sam łusz w dół, cichszy
