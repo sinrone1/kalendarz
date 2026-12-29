@@ -1320,3 +1320,4 @@ button.pill-btn { border: 0; } .row.quick .pill-btn { background: var(--s3); col
 .ad-over { background: color-mix(in srgb, var(--blue) 12%, var(--appbg)) !important; } .chip-ghost.fly { background: linear-gradient(var(--bg), var(--bg)), var(--appbg) !important; color: var(--fg); }
 /* przenoszony klocek zachowuje swój rozmiar i skrócony tytuł: tekst nie wychodzi poza dolną krawędź, dymek z godziną nad nim zostaje */
 .ev.ghost:not(.ad-drop) { clip-path: inset(-60px -240px -2px -240px); }
+.hour-box .row { border-bottom: 0; } .hour-box .hint-row { padding-top: 0; min-height: 0; padding-bottom: 12px; } .hour-box .hint-row .muted { white-space: normal; flex: 1; font-size: .8235rem; line-height: 1.35; text-align: left; } .hour-box .row.nav { border-top: 1px solid var(--sep2); } .reset-t { color: var(--blue); font-weight: 600; }

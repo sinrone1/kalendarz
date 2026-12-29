@@ -1,10 +1,10 @@
-import { sound } from '../sound.js?v=20261226170335';
+import { sound } from '../sound.js?v=20261229194744';
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261226170335';
-import { eventImageUrl, imageUrlNow } from '../api.js?v=20261226170335';
-import { setAllDayOrder } from '../tasks.js?v=20261226170335';
-import { S, adSorter, adHash, adOrder, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261226170335';
-import { h, createFader, easeHeight, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261226170335';
+import * as D from '../dates.js?v=20261229194744';
+import { eventImageUrl, imageUrlNow } from '../api.js?v=20261229194744';
+import { setAllDayOrder } from '../tasks.js?v=20261229194744';
+import { S, adSorter, adHash, adOrder, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261229194744';
+import { h, createFader, easeHeight, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261229194744';
 
 const SNAP = 15;
 const SLOP = 14; // px: o tyle trzeba ruszyć palcem po podniesieniu, żeby cokolwiek się przesunęło (drgnięcie palca nic nie zmienia)
@@ -44,9 +44,13 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export const stripN = () => ([2, 3, 4].includes(S.settings.stripDays) ? S.settings.stripDays : 3); // ile dni pokazuje widok kilku dni
 
+// wysokość godziny: wspólna z Appearance (hourH), a po zmianie palcami osobna dla każdego widoku (hourBy)
+const hourKey = (mode) => (mode === 'days3' ? 'days' + stripN() : mode);
+const hourOf = (key) => S.settings.hourBy?.[key] || S.settings.hourH || 96;
 export function createGrid(ctx, mode, anchor) {
+  const HK = hourKey(mode);
   const TS = Math.min(2.4, Math.max(0.8, textScale())); // większy tekst systemowy = wyższe godziny, żeby tytuły się mieściły
-  let HH = Math.round((S.settings.hourH || 96) * TS);
+  let HH = Math.round(hourOf(HK) * TS);
   let ppm = HH / 60;
   // widoczny zakres godzin (Settings > Day starts / Day ends); wydarzenia poza nim dalej istnieją, siatka ich po prostu nie pokazuje
   let H0 = Math.max(0, Math.min(23, S.settings.dayStart ?? 0)), H1 = Math.max(H0 + 1, Math.min(24, S.settings.dayEnd ?? 24));
@@ -301,7 +305,7 @@ export function createGrid(ctx, mode, anchor) {
   const pinchEnd = (e) => {
     if (!pinch || (e.touches && e.touches.length >= 2)) return;
     cancelAnimationFrame(pinch.raf); pinch = null;
-    const base = Math.round(HH / TS); if (S.settings.hourH !== base) { S.settings.hourH = base; saveSettings(); }
+    const base = Math.round(HH / TS); if (hourOf(HK) !== base) { S.settings.hourBy = { ...S.settings.hourBy, [HK]: base }; saveSettings(); }
   };
   scroller.addEventListener('touchend', pinchEnd); scroller.addEventListener('touchcancel', pinchEnd);
   el.addEventListener('gesturestart', (e) => e.preventDefault()); // Safari: bez powiększania całej strony

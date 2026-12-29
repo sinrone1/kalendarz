@@ -1,5 +1,5 @@
 // Układanie wierszy palcem: podniesiony element idzie za palcem, reszta rozsuwa się i robi mu miejsce.
-import { sound } from './sound.js?v=20261226170335';
+import { sound } from './sound.js?v=20261229194744';
 export function createSorter(scroller) {
   let d = null;
   const api = {

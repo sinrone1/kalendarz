@@ -1,14 +1,14 @@
-import { accounts, canAdd, nsOf, needsSignIn, grouped, addAccount, signInAccount, removeAccount } from './accounts.js?v=20261226170335';
-import { sound, setSoundOn } from './sound.js?v=20261226170335';
+import { accounts, canAdd, nsOf, needsSignIn, grouped, addAccount, signInAccount, removeAccount } from './accounts.js?v=20261229194744';
+import { sound, setSoundOn } from './sound.js?v=20261229194744';
 // Panele: wyszukiwarka, kalendarze, ustawienia.
-import * as D from './dates.js?v=20261226170335';
-import { S, subscribe, calById, calSets, activeSet, createSet, applySet, renameSet, deleteSet, dropAccount, createCalendar, editCalendar, removeCalendar, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261226170335';
-import { MAP_APPS } from './places.js?v=20261226170335';
-import { h, sheet, actionSheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent, TEXT_SIZES, applyTextScale, FONTS, applyFont, fontOf, TEMPLATES, applyTemplate } from './ui.js?v=20261226170335';
-import { support, requestPermission } from './notify.js?v=20261226170335';
-import * as db from './db.js?v=20261226170335';
-import { searchTasks, syncEverything, tasksEnabled, T, listById, setListInCalendar, listColor, activeLists, dropAccountTasks } from './tasks.js?v=20261226170335';
-import { dueLabel, openListSheet } from './tasksheets.js?v=20261226170335';
+import * as D from './dates.js?v=20261229194744';
+import { S, subscribe, calById, calSets, activeSet, createSet, applySet, renameSet, deleteSet, dropAccount, createCalendar, editCalendar, removeCalendar, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261229194744';
+import { MAP_APPS } from './places.js?v=20261229194744';
+import { h, sheet, actionSheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent, TEXT_SIZES, applyTextScale, FONTS, applyFont, fontOf, TEMPLATES, applyTemplate } from './ui.js?v=20261229194744';
+import { support, requestPermission } from './notify.js?v=20261229194744';
+import * as db from './db.js?v=20261229194744';
+import { searchTasks, syncEverything, tasksEnabled, T, listById, setListInCalendar, listColor, activeLists, dropAccountTasks } from './tasks.js?v=20261229194744';
+import { dueLabel, openListSheet } from './tasksheets.js?v=20261229194744';
 
 // ---- wyszukiwarka ---------------------------------------------------------------------------------------
 export function openSearch(ctx) {
@@ -237,7 +237,18 @@ export function openAppearance(ctx, onDone) {
         return h('div', { class: 'row col font-row' }, h('div', { class: 'ts-head' }, h('span', {}, 'Font')), box);
       })()),
     h('div', { class: 'card' },
-      h('div', { class: 'row' }, h('label', { for: 'set-density' }, 'Hour height'), sel('set-density', [[64, 'Compact'], [80, 'Medium'], [96, 'Standard'], [120, 'Large']], S.settings.hourH, async (v) => { S.settings.hourH = +v; await saveSettings(); ctx.rebuild(); }))));
+      (() => { // wybór ustawia wszystkie widoki naraz; rozsuwanie palcami zmienia tylko bieżący
+        const PRE = [[64, 'Compact'], [80, 'Medium'], [96, 'Standard'], [120, 'Large']], box = h('div', { class: 'hour-box' });
+        const own = () => Object.keys(S.settings.hourBy || {}).length > 0;
+        const setAll = async (v) => { S.settings.hourH = v; S.settings.hourBy = {}; draw(); await saveSettings(); ctx.rebuild(); };
+        const draw = () => {
+          const preset = PRE.some(([v]) => v === S.settings.hourH), mixed = own() || !preset;
+          box.replaceChildren(h('div', { class: 'row' }, h('label', { for: 'set-density' }, 'Hour height'), sel('set-density', mixed ? [['', 'Custom'], ...PRE] : PRE, mixed ? '' : S.settings.hourH, (v) => { if (v) setAll(+v); })),
+            h('div', { class: 'row hint-row' }, h('span', { class: 'muted' }, own() ? 'Some views have their own height. Pick a size or reset to make them all the same.' : 'Applies to all views. Pinch the grid to change only the view you are in.')),
+            mixed ? h('button', { type: 'button', class: 'row nav', id: 'set-hour-reset', onclick: () => { sound('pick'); setAll(96); } }, h('span', { class: 'nav-t reset-t' }, 'Reset all views')) : '');
+        };
+        draw(); return box;
+      })()));
   sound('into');
   return sheet({ title: 'Appearance', body, tall: true, cls: 'push', left: { label: 'Settings', attrs: { class: 'sheet-btn back', id: 'ap-back' }, onClick: (a) => { sound('back'); a.close(); } }, onClose: () => onDone?.() });
 }
