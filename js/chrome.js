@@ -1,5 +1,5 @@
 // Wstawia ikony SVG do statycznych przycisków (wykonuje się przed main.js).
-import { ICON } from './ui.js?v=20261229194744';
+import { ICON } from './ui.js?v=20261229195123';
 const put = (sel, svg) => { const el = document.querySelector(sel); if (el) el.innerHTML = svg; };
 put('#search-btn', ICON.search); put('#settings-btn', ICON.gear); put('#cals-btn', ICON.cals); put('#fab', ICON.plus);
 // ikony dolnego paska: jedna siatka 28×28, kreska 1,75, ta sama ramka kalendarza we wszystkich widokach
@@ -7,12 +7,12 @@ const TI = (d) => `<svg viewBox="0 0 28 28" width="28" height="28" fill="none" s
 const FRAME = '<rect x="4" y="5.5" width="20" height="18" rx="4.5"/><path d="M4 10.5h20"/><path d="M9.5 3.5v3M18.5 3.5v3"/>';
 // widok kilku dni: tyle słupków, ile kolumn (2, 3 albo 4)
 export function stripIcon(n) {
-  const w = { 2: 5.5, 3: 3.5, 4: 2.5 }[n], gap = { 2: 1.5, 3: 1, 4: 0.9 }[n], x0 = 14 - (n * w + (n - 1) * gap) / 2;
-  return TI(FRAME + Array.from({ length: n }, (_, i) => `<rect x="${(x0 + i * (w + gap)).toFixed(2)}" y="13.5" width="${w}" height="6.5" rx="1" fill="currentColor" stroke="none"/>`).join(''));
+  const w = { 2: 5.5, 3: 3.5, 4: 2.5, 5: 1.9 }[n], gap = { 2: 1.5, 3: 1, 4: 0.9, 5: 0.85 }[n], x0 = 14 - (n * w + (n - 1) * gap) / 2;
+  return TI(FRAME + Array.from({ length: n }, (_, i) => `<rect x="${(x0 + i * (w + gap)).toFixed(2)}" y="13.5" width="${w}" height="6.5" rx="${n === 5 ? 0.8 : 1}" fill="currentColor" stroke="none"/>`).join(''));
 }
-// kropki przy ikonie: ile kolumn jest wybranych (2 obok siebie, 3 w trójkąt, 4 w kwadrat); znak, że ikonę można przytrzymać
-const DOTS = { 2: [[2, 2], [7.5, 2]], 3: [[4.75, 2], [2, 7], [7.5, 7]], 4: [[2, 2], [7.5, 2], [2, 7.5], [7.5, 7.5]] };
-const stripDots = (n) => `<svg class="dots-n" viewBox="0 0 9.5 9.5" aria-hidden="true">${DOTS[n].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2"/>`).join('')}</svg>`;
+// kropki przy ikonie: ile kolumn jest wybranych (2 obok siebie, 3 w trójkąt, 4 w kwadrat, 5 jak na kostce); znak, że ikonę można przytrzymać
+const DOTS = { 2: [[2, 2], [7.5, 2]], 3: [[4.75, 2], [2, 7], [7.5, 7]], 4: [[2, 2], [7.5, 2], [2, 7.5], [7.5, 7.5]], 5: [[1.6, 1.6], [7.9, 1.6], [4.75, 4.75], [1.6, 7.9], [7.9, 7.9]] };
+const stripDots = (n) => `<svg class="dots-n" viewBox="0 0 9.5 9.5" aria-hidden="true">${DOTS[n].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${n === 5 ? 1.6 : 2}"/>`).join('')}</svg>`;
 // miesiąc / rok pod jedną ikoną; jedna kropka: ikonę też można przytrzymać
 export const monthIcon = (mode) => (mode === 'year' ? TI(FRAME + [13, 17.25].flatMap((y) => [8, 12.4, 16.8].map((x) => `<rect x="${x}" y="${y}" width="3.2" height="3" rx=".9" fill="currentColor" stroke="none"/>`)).join('')) : TAB.month);
 export const setMonthIcon = (mode) => put('#tabs [data-view="month"] .i', monthIcon(mode) + '<svg class="dots-n" viewBox="0 0 9.5 9.5" aria-hidden="true"><circle cx="2" cy="2" r="2"/></svg>');

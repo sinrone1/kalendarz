@@ -1,10 +1,10 @@
-import { sound } from '../sound.js?v=20261229194744';
+import { sound } from '../sound.js?v=20261229195123';
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261229194744';
-import { eventImageUrl, imageUrlNow } from '../api.js?v=20261229194744';
-import { setAllDayOrder } from '../tasks.js?v=20261229194744';
-import { S, adSorter, adHash, adOrder, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261229194744';
-import { h, createFader, easeHeight, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261229194744';
+import * as D from '../dates.js?v=20261229195123';
+import { eventImageUrl, imageUrlNow } from '../api.js?v=20261229195123';
+import { setAllDayOrder } from '../tasks.js?v=20261229195123';
+import { S, adSorter, adHash, adOrder, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261229195123';
+import { h, createFader, easeHeight, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261229195123';
 
 const SNAP = 15;
 const SLOP = 14; // px: o tyle trzeba ruszyć palcem po podniesieniu, żeby cokolwiek się przesunęło (drgnięcie palca nic nie zmienia)
@@ -30,11 +30,11 @@ export function layoutCluster(items, textMin = 30) {
 }
 // zadanie bez czasu trwania: blok ma tylko wysokość tekstu (1–2 linie), niezależnie od wysokości godziny
 let mctx = null;
-function pinH(ev, colW, week, TS, max = 2) {
-  const fs = (week ? 11 : 16) * TS, lh = Math.ceil(fs * 1.18), pad = 4;
+function pinH(ev, colW, fz, TS, max = 2) { // fz: wielkość tekstu bloku (tydzień 11, 5 dni 13, reszta 16)
+  const fs = fz * TS, lh = Math.ceil(fs * 1.18), pad = 4;
   if (max === 1) return lh + pad;
   mctx = mctx || document.createElement('canvas').getContext('2d'); mctx.font = `500 ${fs}px ${getComputedStyle(document.body).fontFamily}`;
-  const room = Math.max(16, colW - 3 - (week ? 9 : 16) - fs * 1.1); // bez marginesów i kółka
+  const room = Math.max(16, colW - 3 - (fz < 16 ? 9 : 16) - fs * 1.1); // bez marginesów i kółka
   let lines = 1, x = 0;
   for (const w of `${ev.title || '(No title)'}`.split(/\s+/)) { const t = mctx.measureText(w).width; if (x > 0 && x + t > room) { lines++; x = 0; } if (t > room) return lh + pad; x += t + fs * 0.27; } // słowo dłuższe niż kolumna: jedna linia z wielokropkiem
   return Math.min(2, lines) * lh + pad;
@@ -42,19 +42,19 @@ function pinH(ev, colW, week, TS, max = 2) {
 const snap = (m) => Math.round(m / SNAP) * SNAP;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-export const stripN = () => ([2, 3, 4].includes(S.settings.stripDays) ? S.settings.stripDays : 3); // ile dni pokazuje widok kilku dni
+export const stripN = () => ([2, 3, 4, 5].includes(S.settings.stripDays) ? S.settings.stripDays : 3); // ile dni pokazuje widok kilku dni
 
 // wysokość godziny: wspólna z Appearance (hourH), a po zmianie palcami osobna dla każdego widoku (hourBy)
 const hourKey = (mode) => (mode === 'days3' ? 'days' + stripN() : mode);
 const hourOf = (key) => S.settings.hourBy?.[key] || S.settings.hourH || 96;
 export function createGrid(ctx, mode, anchor) {
-  const HK = hourKey(mode);
+  const HK = hourKey(mode), FZ = mode === 'week' ? 11 : mode === 'days3' && stripN() === 5 ? 13 : 16;
   const TS = Math.min(2.4, Math.max(0.8, textScale())); // większy tekst systemowy = wyższe godziny, żeby tytuły się mieściły
   let HH = Math.round(hourOf(HK) * TS);
   let ppm = HH / 60;
   // widoczny zakres godzin (Settings > Day starts / Day ends); wydarzenia poza nim dalej istnieją, siatka ich po prostu nie pokazuje
   let H0 = Math.max(0, Math.min(23, S.settings.dayStart ?? 0)), H1 = Math.max(H0 + 1, Math.min(24, S.settings.dayEnd ?? 24));
-  const strip = mode === 'days3', SN = stripN(), SP = 100 / (SN + 2); // 2, 3 albo 4 dni: pas kolumn (po jednej zapasowej z każdej strony), przesuwany o jeden dzień
+  const strip = mode === 'days3', SN = stripN(), SP = 100 / (SN + 2); // 2–5 dni: pas kolumn (po jednej zapasowej z każdej strony), przesuwany o jeden dzień
   const days = mode === 'day' ? [anchor] : strip ? Array.from({ length: SN + 2 }, (_, i) => anchor - 1 + i) : Array.from({ length: 7 }, (_, i) => D.weekStart(anchor) + i);
   const nd = days.length, LO = strip ? 1 : 0, HI = strip ? nd - 2 : nd - 1;
   const vis = strip ? days.slice(1, SN + 1) : days;
@@ -147,7 +147,7 @@ export function createGrid(ctx, mode, anchor) {
     null); // bez uchwytu do rozciągania: długość zmienia się w edytorze
     void time;
     if (!seg.pin && height >= 30 * TS) { // tytuł kończy się wielokropkiem na pełnej linii, zamiast być przeciętym w połowie liter
-      const wk = mode === 'week', lh = (wk ? 13 : 19) * TS, n = Math.max(1, Math.floor((height - (wk ? 4 : 6) - (short ? 0 : lh) - (height >= 84 * TS && ev.location ? lh : 0)) / lh));
+      const wk = mode === 'week', lh = (wk ? 13 : FZ === 13 ? 15.5 : 19) * TS, n = Math.max(1, Math.floor((height - (wk ? 4 : 6) - (short ? 0 : lh) - (height >= 84 * TS && ev.location ? lh : 0)) / lh));
       const t = node.querySelector('.t'); if (n === 1) t.classList.add('one'); else if (n < 8) { t.classList.add('cl'); t.style.webkitLineClamp = String(n); }
     }
     const gr = gradOf(ev);
@@ -235,10 +235,10 @@ export function createGrid(ctx, mode, anchor) {
       const colW = col.clientWidth || innerWidth / nd, wk = mode === 'week';
       const src = dayData(d).timed.map((t) => {
         if (!t.ev.noEnd) return { ...t };
-        const px = pinH(t.ev, colW, wk, TS, 1), a = Math.min(t.a, 1440 - px / ppm); return { ...t, b: a + px / ppm, pin: px, top: a };
+        const px = pinH(t.ev, colW, FZ, TS, 1), a = Math.min(t.a, 1440 - px / ppm); return { ...t, b: a + px / ppm, pin: px, top: a };
       });
       // druga linia tytułu tylko wtedy, gdy blok niczego przez to nie zasłoni
-      for (const t of src) if (t.pin) { const px = pinH(t.ev, colW, wk, TS), b2 = t.top + px / ppm; if (px > t.pin && b2 <= 1440 && !src.some((o) => o !== t && o.a < b2 && o.b > t.top)) { t.pin = px; t.b = b2; t.two = true; } }
+      for (const t of src) if (t.pin) { const px = pinH(t.ev, colW, FZ, TS), b2 = t.top + px / ppm; if (px > t.pin && b2 <= 1440 && !src.some((o) => o !== t && o.a < b2 && o.b > t.top)) { t.pin = px; t.b = b2; t.two = true; } }
       const segs = layoutCluster(src, textMin);
       for (const seg of segs) {
         const node = evBox(seg, d);
@@ -489,7 +489,7 @@ export function createGrid(ctx, mode, anchor) {
       ad.label.style.display = t.idx === ad.idx0 ? 'none' : ''; // ten sam dzień: zmienia się tylko kolejność, etykieta zasłaniałaby wiersze
     } else {
       ad.box.hidden = false; ad.line.hidden = true; ad.spot = null; ad.label.style.display = '';
-      Object.assign(ad.box.style, { top: `${t.min * ppm}px`, left: `${t.idx * ge.w + 2}px`, width: `${ge.w - 5}px`, height: `${ad.ev.task ? pinH(ad.ev, ge.w, mode === 'week', TS) : 60 * ppm - 1}px` });
+      Object.assign(ad.box.style, { top: `${t.min * ppm}px`, left: `${t.idx * ge.w + 2}px`, width: `${ge.w - 5}px`, height: `${ad.ev.task ? pinH(ad.ev, ge.w, FZ, TS) : 60 * ppm - 1}px` });
       ad.label.textContent = `${nd > 1 ? D.WD_SHORT[D.dow(t.day)] + ' ' : ''}${D.fmtTime(t.min)}${ad.ev.task ? '' : '–' + D.fmtTime(Math.min(1440, t.min + 60))}`;
     }
   }

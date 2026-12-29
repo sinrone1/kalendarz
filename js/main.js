@@ -1,22 +1,22 @@
-import { expired } from './accounts.js?v=20261229194744';
-import { sound, setSoundOn } from './sound.js?v=20261229194744';
+import { expired } from './accounts.js?v=20261229195123';
+import { sound, setSoundOn } from './sound.js?v=20261229195123';
 // Start aplikacji, nawigacja (widoki, daty, gesty przesunięcia), synchronizacja w tle.
-import * as D from './dates.js?v=20261229194744';
-import { api } from './api.js?v=20261229194744';
-import { S, emit, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, calSets, activeSet, flush, ensureRange } from './store.js?v=20261229194744';
-import { h, $, $$, ICON, onHold, wasHeld, bindPointer, lock, toast, rgba, applyTheme, applyAccent, applyTextScale, applyFont, applyTemplate } from './ui.js?v=20261229194744';
-import { createGrid, stripN } from './views/grid.js?v=20261229194744';
-import { setStripIcon, stripIcon, setMonthIcon, monthIcon } from './chrome.js?v=20261229194744';
-import { createYear } from './views/year.js?v=20261229194744';
-import { createMonth } from './views/month.js?v=20261229194744';
-import { createAgenda } from './views/agenda.js?v=20261229194744';
-import { createTasksView } from './views/tasks.js?v=20261229194744';
-import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261229194744';
-import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261229194744';
-import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261229194744';
-import { openSearch, openCalendars, openSettings, connectAccount } from './panels.js?v=20261229194744';
-import { initNotify, bodyText } from './notify.js?v=20261229194744';
-import { newDraft } from './store.js?v=20261229194744';
+import * as D from './dates.js?v=20261229195123';
+import { api } from './api.js?v=20261229195123';
+import { S, emit, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, calSets, activeSet, flush, ensureRange } from './store.js?v=20261229195123';
+import { h, $, $$, ICON, onHold, wasHeld, bindPointer, lock, toast, rgba, applyTheme, applyAccent, applyTextScale, applyFont, applyTemplate } from './ui.js?v=20261229195123';
+import { createGrid, stripN } from './views/grid.js?v=20261229195123';
+import { setStripIcon, stripIcon, setMonthIcon, monthIcon } from './chrome.js?v=20261229195123';
+import { createYear } from './views/year.js?v=20261229195123';
+import { createMonth } from './views/month.js?v=20261229195123';
+import { createAgenda } from './views/agenda.js?v=20261229195123';
+import { createTasksView } from './views/tasks.js?v=20261229195123';
+import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261229195123';
+import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261229195123';
+import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261229195123';
+import { openSearch, openCalendars, openSettings, connectAccount } from './panels.js?v=20261229195123';
+import { initNotify, bodyText } from './notify.js?v=20261229195123';
+import { newDraft } from './store.js?v=20261229195123';
 
 const host = $('#view'), strip = $('#strip'), titleText = $('#titleText'), subtitle = $('#subtitle'), statusChip = $('#status');
 const st = { view: 'day', cursor: D.today(), inst: null, busy: false };
@@ -301,7 +301,7 @@ function holdMenu(btn, options, pick) { // options() -> [[wartość, ikona, napi
 }
 const stripBtn = $('#tabs [data-view="days3"]'), monthBtn = $('#tabs [data-view="month"]');
 function syncStripBtn() { setStripIcon(stripN()); stripBtn.setAttribute('aria-label', `${stripN()} days`); setMonthIcon(monthMode()); monthBtn.setAttribute('aria-label', monthMode() === 'year' ? 'Year' : 'Month'); }
-holdMenu(stripBtn, () => [2, 3, 4].map((n) => [n, stripIcon(n), `${n} days`, n === stripN()]), (n) => {
+holdMenu(stripBtn, () => [2, 3, 4, 5].map((n) => [n, stripIcon(n), `${n} days`, n === stripN()]), (n) => {
   if (st.view === 'days3' && n === stripN()) return;
   sound('view_days3'); S.settings.stripDays = n; S.settings.view = 'days3'; saveSettings(); syncStripBtn(); show('days3', st.cursor, 0);
 });

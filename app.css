@@ -1321,3 +1321,6 @@ button.pill-btn { border: 0; } .row.quick .pill-btn { background: var(--s3); col
 /* przenoszony klocek zachowuje swój rozmiar i skrócony tytuł: tekst nie wychodzi poza dolną krawędź, dymek z godziną nad nim zostaje */
 .ev.ghost:not(.ad-drop) { clip-path: inset(-60px -240px -2px -240px); }
 .hour-box .row { border-bottom: 0; } .hour-box .hint-row { padding-top: 0; min-height: 0; padding-bottom: 12px; } .hour-box .hint-row .muted { white-space: normal; flex: 1; font-size: .8235rem; line-height: 1.35; text-align: left; } .hour-box .row.nav { border-top: 1px solid var(--sep2); } .reset-t { color: var(--blue); font-weight: 600; }
+/* 5 dni: węższe kolumny, więc mniejszy tekst i węższe marginesy */
+.n5 .ev, .n5 .ev .t, .n5 .ev .tmr, .n5 .chip { font-size: 0.7647rem; } .n5 .ev .m { font-size: .7059rem; } .page.n5 .ev { padding-left: 7px; padding-right: 3px; } .page.n5 .chip { padding-left: 7px; padding-right: 3px; }
+:root[data-tpl="cloud"] .page.n5 .ev:not(.task) { padding-left: 10px; } :root[data-tpl="cloud"] .page.n5 .chip:not(.task) { padding-left: 10px; }
