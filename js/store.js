@@ -1,9 +1,9 @@
-import { needsSignIn, nsOf, rawOf } from './accounts.js?v=20261229195733';
+import { needsSignIn, nsOf, rawOf } from './accounts.js?v=20261230140825';
 // Stan aplikacji, cache, synchronizacja dwukierunkowa z Google Calendar, kolejka zmian offline.
-import * as D from './dates.js?v=20261229195733';
-import { api, ApiError } from './api.js?v=20261229195733';
-import * as db from './db.js?v=20261229195733';
-import { parseRule, buildRule, countBefore, untilString, untilFromMs } from './rrule.js?v=20261229195733';
+import * as D from './dates.js?v=20261230140825';
+import { api, ApiError } from './api.js?v=20261230140825';
+import * as db from './db.js?v=20261230140825';
+import { parseRule, buildRule, countBefore, untilString, untilFromMs, shiftRule, firstMatch, retypeRecurrence } from './rrule.js?v=20261230140825';
 
 const blocked = (op) => needsSignIn(op.calId) || (op.dest && needsSignIn(op.dest)); // zmiana czeka na ponowne logowanie do swojego konta
 export const KEY_SEP = '\u0001';
@@ -126,7 +126,7 @@ function buildIndex() {
   }
   for (const ev of S.taskEvents) {
     if (ev.allDay) { slot(ev.s).allDay.push(ev); continue; }
-    const a = D.minOf(ev.s), b = ev.e <= ev.s ? a : (ev.e - D.msAt(ev.startDay, 0)) / 60000;
+    const a = D.minOf(ev.s), b = ev.e <= ev.s ? a : D.minOf(ev.e - 1) + 1; // godziny ścienne: w dniu zmiany czasu doba ma 23 albo 25 godzin
     slot(ev.startDay).timed.push({ ev, a, b: Math.max(b, Math.min(1440, a + 15)), cont: false, contEnd: false });
   }
   const adCmp = adSorter();
@@ -244,7 +244,7 @@ export function syncAll(opts = {}) {
     S.syncing = true; emit('sync');
     try {
       const f = await flush();
-      if (f.stalled) { S.online = false; return; }
+      if (f.stalled) { if (!S.authRequired) S.online = false; return; }
       if (S.queue.some((op) => !(op.hold > Date.now()) && !blocked(op))) return;
       const c = await api.calendars();
       S.online = true; S.authRequired = false; S.lastError = null;
@@ -441,6 +441,7 @@ export function flush() {
         if (e instanceof ApiError && e.transient) { if (e.offline) S.online = false; return { stalled: true }; }
         // błąd trwały: porzucamy operację, pokazujemy powód i odświeżamy dane z serwera
         await dropOp(op); resync = true;
+        if (op.type === 'insert') { await delLocal(op.calId, op.id); touch(op.calId, op.id, { gone: true }); emit('data'); bus.dispatchEvent(new CustomEvent('insert-rejected', { detail: { id: op.id } })); } // Google nie przyjął wydarzenia: nie udajemy, że istnieje
         toast(`Could not save the change: ${e.message}`, 'error');
       }
     }
@@ -457,7 +458,7 @@ const kick = (ms = 0) => { clearTimeout(kickTimer); kickTimer = setTimeout(() =>
 // ---- szkic <-> zdarzenie -----------------------------------------------------------------------------------------
 export function draftFromEvent(ev) {
   const r = ev.raw.reminders;
-  const rem = !r || r.useDefault ? { mode: 'default', list: [] } : { mode: (r.overrides || []).length ? 'custom' : 'none', list: (r.overrides || []).map((x) => x.minutes) };
+  const rem = !r || r.useDefault ? { mode: 'default', list: [] } : { mode: (r.overrides || []).length ? 'custom' : 'none', list: [...new Set((r.overrides || []).map((x) => x.minutes))], raw: r.overrides || [] }; // raw: pamięta, które przypomnienia są mailowe
   return {
     id: ev.id, calId: ev.calId, title: ev.title, allDay: ev.allDay, location: ev.location, notes: ev.notes, colorId: ev.colorId, travel: ev.travel || 0, bgImage: ev.bgImage || null, grad: ev.grad || null,
     startMs: ev.allDay ? D.msAt(ev.s, 9 * 60) : ev.s, endMs: ev.allDay ? D.msAt(ev.s, 10 * 60) : ev.e,
@@ -487,7 +488,7 @@ export function toBody(dr, { instance = false } = {}) {
     b.end = { dateTime: D.toGoogleDateTime(dr.endMs), timeZone: D.TZ, date: null };
   }
   const r = dr.reminders;
-  b.reminders = r.mode === 'default' ? { useDefault: true } : { useDefault: false, overrides: (r.mode === 'none' ? [] : r.list).slice(0, 5).map((m) => ({ method: 'popup', minutes: m })) };
+  b.reminders = r.mode === 'default' ? { useDefault: true } : { useDefault: false, overrides: (r.mode === 'none' ? [] : r.list).flatMap((m) => { const own = (r.raw || []).filter((x) => x.minutes === m); return own.length ? own.map((x) => ({ method: x.method, minutes: m })) : [{ method: 'popup', minutes: m }]; }).slice(0, 5) };
   if (!instance && (dr.rruleChanged || !dr.id)) b.recurrence = dr.rrule ? [dr.rrule, ...(dr.rruleExtra || [])] : null;
   return b;
 }
@@ -540,59 +541,90 @@ export async function getMaster(ev) {
   const id = ev.recurringId || ev.id;
   try {
     const m = await api.getEvent(ev.calId, id);
-    S.masters[calMasterKey(ev.calId, id)] = { recurrence: m.recurrence || [], start: m.start, end: m.end }; persistMeta();
+    keepMaster(ev.calId, m); persistMeta();
     return m;
   } catch (e) { if (e instanceof ApiError && e.offline) throw new ApiError(0, { message: 'No connection. Cannot read the series rule.' }); throw e; }
 }
+const keepMaster = (calId, m) => { S.masters[calMasterKey(calId, m.id)] = { recurrence: m.recurrence || [], start: m.start, end: m.end }; };
 export const calMasterKey = (calId, id) => calId + KEY_SEP + id;
 export const cachedMaster = (ev) => S.masters[calMasterKey(ev.calId, ev.recurringId || ev.id)] || null;
-const sameInstant = (a, b) => a === b;
-function seriesStartFromDraft(ev, draft, master) {
-  // przenosi zmianę czasu z instancji na początek serii (arytmetyka w czasie ściennym, odporna na DST)
-  if (draft.allDay) {
-    const mS = D.dayFromIso(master.start.date);
-    const ns = mS + (draft.startDay - ev.startDay);
-    return { start: { date: D.isoDate(ns), dateTime: null, timeZone: null }, end: { date: D.isoDate(ns + (draft.endDay - draft.startDay) + 1), dateTime: null, timeZone: null } };
-  }
-  const mMs = Date.parse(master.start.dateTime);
-  const ns = D.msAt(D.dayOf(mMs) + (D.dayOf(draft.startMs) - ev.startDay), D.minOf(draft.startMs));
+// miejsce wystąpienia w serii: wydarzenie przesunięte osobno pamięta swój pierwotny termin
+function slotOf(ev) {
+  const o = ev.raw?.originalStartTime;
+  if (o?.date) return { day: D.dayFromIso(o.date), min: 0, ms: D.msAt(D.dayFromIso(o.date), 0) };
+  const ms = o?.dateTime ? Date.parse(o.dateTime) : ev.allDay ? D.msAt(ev.startDay, 0) : ev.s;
+  return { day: D.dayOf(ms), min: ev.allDay && !o ? 0 : D.minOf(ms), ms };
+}
+const masterStart = (m) => { const all = !!m.start.date, ms = all ? 0 : Date.parse(m.start.dateTime); return { all, day: all ? D.dayFromIso(m.start.date) : D.dayOf(ms), min: all ? 0 : D.minOf(ms) }; };
+const draftDay = (dr) => (dr.allDay ? dr.startDay : D.dayOf(dr.startMs));
+function whenBody(draft, day) { // początek i koniec z szkicu, ale od podanego dnia (czas ścienny, odporny na zmianę czasu)
+  if (draft.allDay) return { start: { date: D.isoDate(day), dateTime: null, timeZone: null }, end: { date: D.isoDate(day + (draft.endDay - draft.startDay) + 1), dateTime: null, timeZone: null } };
+  const ns = D.msAt(day, D.minOf(draft.startMs));
   return { start: { dateTime: D.toGoogleDateTime(ns), timeZone: D.TZ, date: null }, end: { dateTime: D.toGoogleDateTime(ns + (draft.endMs - draft.startMs)), timeZone: D.TZ, date: null } };
 }
+const waitsForNet = (e) => e instanceof ApiError && (e.transient || e.reauth || e.acct);
+// po udanym zapisie samo odświeżenie nie może zgłosić błędu: dane dociągnie najbliższa synchronizacja
+async function refreshCals(...ids) { for (const id of new Set(ids.filter(Boolean))) { try { await resyncCal(id); } catch { setTimeout(() => syncAll(), 3000); } } }
 async function patchSeries(ev, draft, master) {
   const body = toBody(draft, { instance: false });
-  const timeChanged = draft.allDay !== ev.allDay || (draft.allDay ? draft.startDay !== ev.startDay || draft.endDay !== ev.endDay : draft.startMs !== ev.s || draft.endMs !== ev.e);
-  if (timeChanged) Object.assign(body, seriesStartFromDraft(ev, draft, master)); else { delete body.start; delete body.end; }
+  const m = masterStart(master), timeChanged = draft.allDay !== ev.allDay || (draft.allDay ? draft.startDay !== ev.startDay || draft.endDay !== ev.endDay : draft.startMs !== ev.s || draft.endMs !== ev.e);
   if (!draft.rruleChanged) delete body.recurrence;
-  const r = await api.patch(ev.calId, master.id, body);
+  if (timeChanged) {
+    const to = draftDay(draft), slot = slotOf(ev), moved = to !== ev.startDay;
+    let day = m.day + (moved ? to - slot.day : 0), rec = null;
+    if (!draft.rruleChanged) {
+      const rule = ruleLine(master), next = rule && moved ? shiftRule(rule, slot.day, to) : null;
+      if (next) { rec = master.recurrence.map((x) => (x === rule ? next : x)); day = firstMatch(next, m.day, to - slot.day); } // dzień zapisany w regule idzie za wydarzeniem
+      if (draft.allDay !== m.all) rec = retypeRecurrence(rec || master.recurrence || [], draft.allDay, draft.allDay ? 0 : D.minOf(draft.startMs), m.min);
+    }
+    if (rec) body.recurrence = rec;
+    Object.assign(body, whenBody(draft, day));
+  } else { delete body.start; delete body.end; }
+  const r = await api.patch(ev.calId, master.id, body); keepMaster(ev.calId, r);
   if (draft.calId && draft.calId !== ev.calId) await api.move(ev.calId, master.id, draft.calId);
-  await resyncCal(ev.calId); if (draft.calId !== ev.calId) await resyncCal(draft.calId);
+  await refreshCals(ev.calId, draft.calId);
   return r;
 }
 function ruleLine(master) { return (master.recurrence || []).find((x) => /^RRULE:/i.test(x)); }
+// reguła urwana tuż przed tym wystąpieniem i liczba wystąpień, które zostają w pierwszej części
+function cutRule(master, rule, slot) {
+  const pr = parseRule(rule), m = masterStart(master), cut = { ...pr }; let n = null;
+  if (pr.count) { n = countBefore(rule, m.day, slot.day, m.min); cut.count = n; cut.until = null; }
+  else cut.until = m.all ? untilString(slot.day - 1, true) : untilFromMs(slot.ms - 1000);
+  return { rule: buildRule(cut), n };
+}
+// wystąpienia przesunięte osobno żyją poza regułą, więc po urwaniu serii usuwamy je wprost
+async function dropMovedFrom(ev, slot) {
+  const list = [...S.events.values()].filter((x) => x.calId === ev.calId && x.recurringId === ev.recurringId && x.raw?.originalStartTime && slotOf(x).ms >= slot.ms && (x.allDay ? D.msAt(x.startDay, 0) : x.s) !== slotOf(x).ms);
+  for (const x of list) { try { await api.remove(x.calId, x.id); } catch (e) { if (waitsForNet(e)) await enqueue({ type: 'delete', calId: x.calId, id: x.id }); } }
+}
 async function splitSeries(ev, draft, master) {
   const rule = ruleLine(master);
   if (!rule) return patchSeries(ev, draft, master);
-  const mAll = !!master.start.date;
-  const mStartDay = mAll ? D.dayFromIso(master.start.date) : D.dayOf(Date.parse(master.start.dateTime));
-  const mStartMin = mAll ? 0 : D.minOf(Date.parse(master.start.dateTime));
-  if (ev.startDay === mStartDay && (mAll || D.minOf(ev.s) === mStartMin)) return patchSeries(ev, draft, master);
-  const pr = parseRule(rule);
-  let first = { ...pr }, second = { ...pr };
-  if (pr.count) {
-    const n1 = countBefore(rule, mStartDay, ev.startDay, mStartMin);
-    first.count = n1; second.count = Math.max(1, pr.count - n1);
-  } else {
-    first.until = mAll ? untilString(ev.startDay - 1, true) : untilFromMs(ev.s - 1000);
-  }
-  first.until = pr.count ? null : first.until;
-  const others = (master.recurrence || []).filter((x) => x !== rule);
-  await api.patch(ev.calId, master.id, { recurrence: [buildRule({ ...first, byday: pr.byday, bymonthday: pr.bymonthday, bymonth: pr.bymonth }), ...others] });
+  const m = masterStart(master), slot = slotOf(ev), to = draftDay(draft);
+  if (slot.day === m.day && slot.min === m.min) return patchSeries(ev, draft, master);
+  const pr = parseRule(rule), cut = cutRule(master, rule, slot), others = (master.recurrence || []).filter((x) => x !== rule);
   const body = stripNulls(toBody({ ...draft, id: null }));
-  const newRule = draft.rruleChanged ? draft.rrule : buildRule({ ...second, byday: pr.byday, bymonthday: pr.bymonthday, bymonth: pr.bymonth });
-  body.recurrence = newRule ? [newRule, ...others] : undefined; if (!body.recurrence) delete body.recurrence;
+  let next = draft.rruleChanged ? draft.rrule : buildRule(pr.count ? { ...pr, count: Math.max(1, pr.count - cut.n) } : pr), day = to;
+  if (next && !draft.rruleChanged && to !== slot.day) { const sh = shiftRule(next, slot.day, to); if (sh) { next = sh; day = firstMatch(sh, slot.day, to - slot.day); } }
+  let rec = next ? [next, ...others] : [];
+  if (draft.allDay !== m.all) rec = [...(draft.rruleChanged ? rec.slice(0, 1) : []), ...retypeRecurrence(draft.rruleChanged ? rec.slice(1) : rec, draft.allDay, draft.allDay ? 0 : D.minOf(draft.startMs), m.min)];
+  delete body.recurrence; if (rec.length) body.recurrence = rec;
+  Object.assign(body, stripNulls(whenBody(draft, day)));
   body.id = uid();
-  await api.insert(draft.calId || ev.calId, body);
-  await resyncCal(ev.calId); if (draft.calId && draft.calId !== ev.calId) await resyncCal(draft.calId);
+  const calId = draft.calId || ev.calId;
+  // Najpierw nowa część, dopiero potem urwanie starej: zerwane połączenie nigdy nie zostawia dziury w kalendarzu.
+  const undoNew = () => enqueue({ type: 'delete', calId, id: body.id });
+  try { await api.insert(calId, body); }
+  catch (e) { if (e instanceof ApiError && e.transient) await undoNew(); throw e; } // nie wiemy, czy Google ją dostał: sprzątamy, gdy wróci łączność
+  const patch = { recurrence: [cut.rule, ...others] };
+  try { keepMaster(ev.calId, await api.patch(ev.calId, master.id, patch)); }
+  catch (e) {
+    if (!waitsForNet(e)) { await undoNew(); kick(); throw e; }
+    await enqueue({ type: 'patch', calId: ev.calId, id: master.id, body: patch }); emit('queue'); // nowa część już jest: urwanie starej poczeka w kolejce
+  }
+  await dropMovedFrom(ev, slot);
+  await refreshCals(ev.calId, draft.calId);
 }
 
 // Usuwanie. Zwraca funkcję "cofnij" (zmiana jest wstrzymana na kilka sekund, więc cofnięcie jest bezpieczne).
@@ -601,16 +633,11 @@ export async function deleteEvent(ev, scope = 'this') {
   const inst = !!ev.recurringId;
   if (inst && scope === 'following') {
     needOnline();
-    const master = await getMaster(ev); const rule = ruleLine(master);
-    const mAll = !!master.start.date;
-    const mStartDay = mAll ? D.dayFromIso(master.start.date) : D.dayOf(Date.parse(master.start.dateTime));
-    const mStartMin = mAll ? 0 : D.minOf(Date.parse(master.start.dateTime));
-    if (!rule || (ev.startDay === mStartDay && (mAll || D.minOf(ev.s) === mStartMin))) return deleteEvent({ ...ev, recurringId: ev.recurringId, id: ev.id }, 'all');
-    const pr = parseRule(rule);
-    const upd = { ...pr }; if (pr.count) upd.count = countBefore(rule, mStartDay, ev.startDay, mStartMin); else upd.until = mAll ? untilString(ev.startDay - 1, true) : untilFromMs(ev.s - 1000);
-    const others = (master.recurrence || []).filter((x) => x !== rule);
-    await api.patch(ev.calId, master.id, { recurrence: [buildRule(upd), ...others] });
-    await resyncCal(ev.calId);
+    const master = await getMaster(ev), rule = ruleLine(master), m = masterStart(master), slot = slotOf(ev);
+    if (!rule || (slot.day === m.day && slot.min === m.min)) return deleteEvent({ ...ev, recurringId: ev.recurringId, id: ev.id }, 'all');
+    keepMaster(ev.calId, await api.patch(ev.calId, master.id, { recurrence: [cutRule(master, rule, slot).rule, ...(master.recurrence || []).filter((x) => x !== rule)] }));
+    await dropMovedFrom(ev, slot);
+    await refreshCals(ev.calId);
     return null;
   }
   const targetId = inst && scope === 'all' ? ev.recurringId : ev.id;

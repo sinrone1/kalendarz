@@ -1,16 +1,16 @@
-import { grouped } from './accounts.js?v=20261229195733';
-import { eventToTask } from './convert.js?v=20261229195733';
-import { tasksEnabled } from './tasks.js?v=20261229195733';
+import { grouped } from './accounts.js?v=20261230140825';
+import { eventToTask } from './convert.js?v=20261230140825';
+import { tasksEnabled } from './tasks.js?v=20261230140825';
 // Arkusze: szczegóły wydarzenia, edytor, szybkie dodawanie (język naturalny + dyktowanie), wybór zakresu serii.
-import * as D from './dates.js?v=20261229195733';
-import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261229195733';
-import { placeSuggest, mapLink } from './places.js?v=20261229195733';
-import { ruleToState, composeRule, repeatRows } from './repeat.js?v=20261229195733';
-import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261229195733';
-import { parseQuick } from './parser.js?v=20261229195733';
-import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker } from './ui.js?v=20261229195733';
-import { placePhotoUrl, mapSnapshotUrl, shrinkImage, uploadImage, eventImageUrl, imageUrlNow } from './api.js?v=20261229195733';
-import { timeBtn } from './timepick.js?v=20261229195733';
+import * as D from './dates.js?v=20261230140825';
+import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261230140825';
+import { placeSuggest, mapLink } from './places.js?v=20261230140825';
+import { ruleToState, composeRule, repeatRows } from './repeat.js?v=20261230140825';
+import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261230140825';
+import { parseQuick } from './parser.js?v=20261230140825';
+import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker } from './ui.js?v=20261230140825';
+import { placePhotoUrl, mapSnapshotUrl, shrinkImage, uploadImage, eventImageUrl, imageUrlNow } from './api.js?v=20261230140825';
+import { timeBtn } from './timepick.js?v=20261230140825';
 
 export const remText = (m) => m === 0 ? 'At time of event' : m < 60 ? `${m} min before` : m < 1440 ? `${m / 60} h before` : m % 10080 === 0 ? `${m / 10080} ${m / 10080 === 1 ? 'week' : 'weeks'} before` : `${m / 1440} ${m / 1440 === 1 ? 'day' : 'days'} before`;
 export const REM_OPTIONS = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
@@ -164,7 +164,7 @@ export function openEditor(ctx, { ev = null, draft = null, duplicateOf = null, h
       remCard.append(h('div', { class: 'row sub' }, h('span', { class: 'muted' }, dflt.length ? 'From calendar: ' + dflt.map(remText).join(', ') : 'This calendar has no default reminders')));
     }
     if (dr.reminders.mode === 'custom') {
-      for (const m of dr.reminders.list) remCard.append(h('div', { class: 'row rem' }, h('span', {}, remText(m)), h('button', { type: 'button', class: 'x', 'aria-label': 'Remove reminder', onclick: () => { dr.reminders.list = dr.reminders.list.filter((x) => x !== m); if (!dr.reminders.list.length) dr.reminders.mode = 'none'; renderRem(); } }, h('span', { html: ICON.close }))));
+      for (const m of dr.reminders.list) remCard.append(h('div', { class: 'row rem' }, h('span', {}, remText(m) + (dr.reminders.raw?.some((x) => x.minutes === m && x.method === 'email') ? ' · email' : '')), h('button', { type: 'button', class: 'x', 'aria-label': 'Remove reminder', onclick: () => { dr.reminders.list = dr.reminders.list.filter((x) => x !== m); if (!dr.reminders.list.length) dr.reminders.mode = 'none'; renderRem(); } }, h('span', { html: ICON.close }))));
       if (dr.reminders.list.length < 5) remCard.append(h('div', { class: 'row' }, h('label', { for: 'f-addrem' }, 'Add'), h('select', { id: 'f-addrem', onchange: (e) => { const v = +e.target.value; if (!dr.reminders.list.includes(v)) dr.reminders.list = [...dr.reminders.list, v].sort((a, b) => a - b); renderRem(); } },
         h('option', { value: '' }, 'Choose…'), REM_OPTIONS.filter((m) => !dr.reminders.list.includes(m)).map((m) => h('option', { value: m }, remText(m))))));
     }

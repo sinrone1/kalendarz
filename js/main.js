@@ -1,23 +1,23 @@
-import { expired } from './accounts.js?v=20261229195733';
-import { sound, setSoundOn } from './sound.js?v=20261229195733';
+import { expired } from './accounts.js?v=20261230140825';
+import { sound, setSoundOn } from './sound.js?v=20261230140825';
 // Start aplikacji, nawigacja (widoki, daty, gesty przesunięcia), synchronizacja w tle.
-import { newYear } from './fireworks.js?v=20261229195733';
-import * as D from './dates.js?v=20261229195733';
-import { api } from './api.js?v=20261229195733';
-import { S, emit, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, calSets, activeSet, flush, ensureRange } from './store.js?v=20261229195733';
-import { h, $, $$, ICON, onHold, wasHeld, bindPointer, lock, toast, rgba, applyTheme, applyAccent, applyTextScale, applyFont, applyTemplate } from './ui.js?v=20261229195733';
-import { createGrid, stripN } from './views/grid.js?v=20261229195733';
-import { setStripIcon, stripIcon, setMonthIcon, monthIcon } from './chrome.js?v=20261229195733';
-import { createYear } from './views/year.js?v=20261229195733';
-import { createMonth } from './views/month.js?v=20261229195733';
-import { createAgenda } from './views/agenda.js?v=20261229195733';
-import { createTasksView } from './views/tasks.js?v=20261229195733';
-import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261229195733';
-import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261229195733';
-import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261229195733';
-import { openSearch, openCalendars, openSettings, connectAccount } from './panels.js?v=20261229195733';
-import { initNotify, bodyText } from './notify.js?v=20261229195733';
-import { newDraft } from './store.js?v=20261229195733';
+import { newYear } from './fireworks.js?v=20261230140825';
+import * as D from './dates.js?v=20261230140825';
+import { api } from './api.js?v=20261230140825';
+import { S, emit, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, calSets, activeSet, flush, ensureRange } from './store.js?v=20261230140825';
+import { h, $, $$, ICON, onHold, wasHeld, bindPointer, lock, toast, rgba, applyTheme, applyAccent, applyTextScale, applyFont, applyTemplate } from './ui.js?v=20261230140825';
+import { createGrid, stripN } from './views/grid.js?v=20261230140825';
+import { setStripIcon, stripIcon, setMonthIcon, monthIcon } from './chrome.js?v=20261230140825';
+import { createYear } from './views/year.js?v=20261230140825';
+import { createMonth } from './views/month.js?v=20261230140825';
+import { createAgenda } from './views/agenda.js?v=20261230140825';
+import { createTasksView } from './views/tasks.js?v=20261230140825';
+import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20261230140825';
+import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20261230140825';
+import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20261230140825';
+import { openSearch, openCalendars, openSettings, connectAccount } from './panels.js?v=20261230140825';
+import { initNotify, bodyText } from './notify.js?v=20261230140825';
+import { newDraft } from './store.js?v=20261230140825';
 
 const host = $('#view'), strip = $('#strip'), titleText = $('#titleText'), subtitle = $('#subtitle'), statusChip = $('#status');
 const st = { view: 'day', cursor: D.today(), inst: null, busy: false };
@@ -92,7 +92,7 @@ const ctx = {
   openMonth: (first, btn) => openMonth(first, btn),
   rebuild: () => show(st.view, st.cursor, 0),
   afterSave(dr) { const d = dr.startDay; if (d !== st.cursor) setCursor(d, true); },
-  showLogin: (msg) => showLogin(msg),
+  showLogin: (msg) => { window.__kalRunning = false; showLogin(msg); },
   notifyChanged: () => notify?.syncNative(),
 };
 window.__kal = { ctx, st, S, T, sync: syncEverything }; // diagnostyka i testy e2e
@@ -322,13 +322,14 @@ function paintStatus() {
   const q = S.queue.length + T.queue.length;
   let txt = '', cls = '';
   if (!q) pendSince = 0; else if (!pendSince) { pendSince = Date.now(); setTimeout(paintStatus, 5100); }
-  if (!navigator.onLine || !S.online) { txt = q ? `Offline · ${q} ${q === 1 ? 'change' : 'changes'} waiting` : 'Offline'; cls = 'off'; }
+  if (navigator.onLine && S.authRequired) { txt = `Tap to sign in${q ? ` · ${q} waiting` : ''}`; cls = 'err'; }
+  else if (!navigator.onLine || !S.online) { txt = q ? `Offline · ${q} ${q === 1 ? 'change' : 'changes'} waiting` : 'Offline'; cls = 'off'; }
   else if (S.syncing) { txt = 'Syncing…'; cls = 'sync'; }
   else if (q && Date.now() - pendSince > 5000) { txt = `${q} ${q === 1 ? 'change' : 'changes'} waiting to send`; cls = 'pending'; }
   else if (S.lastError) { txt = 'Sync error. Tap to retry'; cls = 'err'; }
   statusChip.textContent = txt; statusChip.className = cls; statusChip.hidden = !txt;
 }
-statusChip.addEventListener('click', () => { toast('Syncing…'); syncEverything(); });
+statusChip.addEventListener('click', () => { if (navigator.onLine && S.authRequired) { signAgain(); return; } toast('Syncing…'); syncEverything(); });
 // Gdy palec leży na ekranie, odświeżenie z Google czeka: podmiana listy pod palcem gubiła stuknięcia.
 let fingers = 0, ending = false, settleT = 0, owed = false, guardT = 0;
 const touching = () => fingers > 0 || (!ending && performance.now() < settleT);
@@ -392,8 +393,20 @@ function tellExpired() {
   toast(`Sign in again: ${ex[0].email}`, { ms: 9000, action: { label: 'Sign in', fn: () => connectAccount(ctx, ex[0].email) } });
 }
 setInterval(() => { if (!document.hidden) tellExpired(); }, 15000);
+// Wygasłe logowanie głównego konta nie zasłania aplikacji: kalendarz z pamięci zostaje na ekranie, zmiany czekają w kolejce,
+// a logowanie odbywa się na miejscu (okno Google otwiera się tylko po tapnięciu).
+let toldMain = false;
+function signAgain() {
+  window.KalAccounts.again().catch((e) => toast(e instanceof Error && /^You signed in/.test(e.message) ? e.message : 'Sign-in did not finish. If nothing opened, allow pop-ups for this site.', { kind: 'error', ms: 6000, action: { label: 'Try again', fn: signAgain } }));
+}
+function tellMain() {
+  paintStatus(); if (toldMain || !navigator.onLine || document.hidden) return; toldMain = true;
+  toast('Google sign-in expired. Your changes are kept.', { ms: 12000, action: { label: 'Sign\u00a0in', fn: signAgain } });
+}
+window.addEventListener('kal:signedin', () => { toldMain = false; S.authRequired = false; S.online = true; $('#login').hidden = true; paintStatus(); toast('Signed in'); syncEverything(); });
 ctx.tasksSettingChanged = () => { applyTasksSetting(); syncEverything(); };
 async function startApp() {
+  window.__kalRunning = true;
   $('#login').hidden = true;
   st.view = ['day', 'days3', 'week', 'month', 'year', 'agenda', 'tasks'].includes(S.settings.view) && (S.settings.view !== 'tasks' || tasksEnabled()) ? S.settings.view : 'days3';
   st.cursor = D.today();
@@ -411,19 +424,18 @@ async function boot() {
   if (!window.__kalAutoTheme) { window.__kalAutoTheme = 1; // kal-auto-theme: przełączenie systemu w trybie Auto
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (S.settings.theme === 'auto') { applyTheme('auto'); ctx.rebuild?.(); } }); }
   await initTasks();
-  if ('serviceWorker' in navigator) {
-    /* podgląd: bez service workera */
-  }
+  if ('serviceWorker' in navigator && window.KAL_BUILD) navigator.serviceWorker.register('sw.js').catch(() => { /* bez trybu offline */ }); // start bez internetu i powiadomienia systemowe na iOS
   let cfg = null;
   try { cfg = await api.config(); } catch { /* offline */ }
   S.placePhotos = !!(cfg && cfg.placePhotos); S.mapSnapshots = !!(cfg && cfg.mapSnapshots);
   if (cfg && !cfg.configured) { showLogin('', false); return; }
-  if (cfg && !cfg.loggedIn) { showLogin(); return; }
+  const known = !!(S.user && S.calendars.length && window.KalAccounts?.list?.().length); // jest konto i zapisane dane: pokazujemy je od razu, logowanie może poczekać
+  if (cfg && !cfg.loggedIn) { if (!known) { showLogin(); return; } startApp(); return; }
   if (cfg && cfg.loggedIn) {
-    try { const me = await api.me(); setUser(me); } catch (e) { if (e.reauth) { showLogin('Session expired. Please sign in again.'); return; } }
+    try { const me = await api.me(); setUser(me); } catch (e) { if (e.reauth && !known) { showLogin('Session expired. Please sign in again.'); return; } }
   } else if (!S.user) { showLogin('Cannot reach the server. Connect to the internet to sign in.'); return; }
   startApp();
 }
-bus.addEventListener('reauth', () => { if (!st.inst) return; toast('Session expired. Sign in again and your offline changes will be sent.', { kind: 'error', ms: 6000 }); showLogin('Session expired. Please sign in again. Your offline changes are kept and will be sent after you sign in.'); });
+bus.addEventListener('reauth', () => { if (st.inst && window.__kalRunning) tellMain(); });
 boot();
 void calById; void flush; void rgba;

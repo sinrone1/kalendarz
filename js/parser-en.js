@@ -1,7 +1,7 @@
 // Quick-add parser for natural English ("Lunch with Anna tomorrow at 2pm", "Gym every Tuesday and Thursday at 6pm").
 // Pure functions in "wall time" (day + minutes from midnight), no DOM. Mirrors the output shape of the Polish parser.
-import { dow, dayFromYmd, ymd, fold, RR_DAYS, addMonths } from './dates.js?v=20261229195733';
-import { untilString } from './rrule.js?v=20261229195733';
+import { dow, dayFromYmd, ymd, fold, RR_DAYS, addMonths } from './dates.js?v=20261230140825';
+import { untilString } from './rrule.js?v=20261230140825';
 
 const NUM_WORDS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12 };
 const NW = Object.keys(NUM_WORDS).filter((k) => k.length > 2).join('|');
@@ -20,6 +20,7 @@ function fixHour(h, period) {
   if (h >= 1 && h <= 6) return h + 12; // "at 5" in a calendar usually means 17:00
   return h;
 }
+const hr = (s, period) => (/^0\d$/.test(s) ? (period === 'pm' && +s ? +s + 12 : +s) : fixHour(+s, period)); // „05:40” z zerem na początku to zawsze zapis 24-godzinny
 const validDate = (y, m, d) => m >= 1 && m <= 12 && d >= 1 && d <= new Date(Date.UTC(y, m, 0)).getUTCDate();
 
 export function parseQuickEn(text, now, opts = {}) {
@@ -164,7 +165,7 @@ export function parseQuickEn(text, now, opts = {}) {
       mask(rm.index, rm.index + rm[0].length);
       const colon = !!(rm[2] || rm[5]);
       const e = p2 || null, s = p1 || e;
-      const a = fixHour(h1, s || (colon ? null : per())), b = fixHour(h2, e || (colon ? null : per()));
+      const a = hr(rm[1], s || (colon ? null : per())), b = hr(rm[4], e || (colon ? null : per()));
       let bb = b; if (!e && !colon && bb <= a && bb < 12) bb += 12;
       startMin = (colon && !s ? h1 : a) * 60 + m1; endMin = (colon && !e ? h2 : bb) * 60 + m2;
     }
@@ -178,10 +179,10 @@ export function parseQuickEn(text, now, opts = {}) {
       startMin = fixHour(+tm[1], tm[3][0] + 'm') * 60 + (tm[2] ? +tm[2] : 0);
     } else if ((tm = /\b(?:at|@)\s*(\d{1,2})[:.](\d{2})\b/.exec(w)) && +tm[1] < 25 && +tm[2] < 60) {
       mask(tm.index, tm.index + tm[0].length);
-      startMin = fixHour(+tm[1] === 24 ? 0 : +tm[1], per()) * 60 + +tm[2];
+      startMin = (+tm[1] === 24 ? 0 : hr(tm[1], per())) * 60 + +tm[2];
     } else if ((tm = /\bat\s+(\d{1,2})\b(?![:.]\d)/.exec(w)) && +tm[1] <= 24) {
       mask(tm.index, tm.index + tm[0].length);
-      startMin = fixHour(+tm[1] === 24 ? 0 : +tm[1], per()) * 60;
+      startMin = (+tm[1] === 24 ? 0 : hr(tm[1], per())) * 60;
     }
   }
   // 6) numeric dates (day first: 22/12, 22.12.2026)

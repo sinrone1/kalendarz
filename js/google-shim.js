@@ -50,10 +50,14 @@
   async function signIn() { // konto główne
     const m = mainAcc();
     const t = await ask({ hint: m?.email, prompt: m ? '' : 'consent' });
+    if (m?.email) { const got = await whoIs(t.access_token).catch(() => null); if (got && got !== m.email) throw new Error(`You signed in as ${got}. Choose ${m.email}.`); } // inne konto: czekające zmiany trafiłyby w złe miejsce
     if (m) patchAcc(m.ns, t); else saveAccs([{ ns: '', email: null, ...t }]);
   }
+  // ponowne logowanie głównego konta w trakcie pracy: bez przeładowania, więc otwarte okna i wpisany tekst zostają
+  const again = () => signIn().then(() => { window.dispatchEvent(new Event('kal:signedin')); });
   // dodatkowe konta (Settings → Accounts)
   window.KalAccounts = {
+    again,
     list: () => accs().map((a, i) => ({ email: a.email || '', ns: a.ns, main: i === 0, ok: ok(a) })),
     async add() {
       const t = await ask({ prompt: 'select_account' });
@@ -81,9 +85,9 @@
     const a = e.target.closest && e.target.closest('#login-btn, #t-relogin, a[href="/auth/login"]');
     if (!a) return;
     e.preventDefault();
-    signIn().then(() => location.reload()).catch(() => {
+    (window.__kalRunning && mainAcc() ? again() : signIn().then(() => location.reload())).catch((err) => {
       const m = document.getElementById('login-msg');
-      if (m) m.textContent = 'Sign-in did not finish. Tap “Sign in with Google” again. If nothing opens, allow pop-ups for this site.';
+      if (m) m.textContent = err instanceof Error && /^You signed in/.test(err.message) ? err.message : 'Sign-in did not finish. Tap “Sign in with Google” again. If nothing opens, allow pop-ups for this site.';
     });
   }, true);
 

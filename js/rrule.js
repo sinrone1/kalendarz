@@ -1,5 +1,5 @@
 // Minimalny RRULE: parsowanie, składanie, opis po polsku, rozwijanie (do testów mocka i liczenia COUNT).
-import { dow, dayOf, dayFromYmd, ymd, MONTHS_GEN, RR_DAYS, WD_ACC, msAt } from './dates.js?v=20261229195733';
+import { dow, dayOf, dayFromYmd, ymd, MONTHS_GEN, RR_DAYS, WD_ACC, msAt } from './dates.js?v=20261230140825';
 
 export function parseRule(str) {
   const s = String(str || '').replace(/^RRULE:/i, '');
@@ -106,6 +106,41 @@ export function expandDays(ruleStr, startDay, from, to, startMin = 0) {
     if (!r.count && day > to) break;
   }
   return out;
+}
+// Wydarzenie z serii przeniesione z dnia `from` na `to`: dzień zapisany w regule idzie za nim. null = reguła nie zapisuje dnia albo jest zbyt złożona.
+export function shiftRule(rule, from, to) {
+  const r = parseRule(rule), a = ymd(from), b = ymd(to), len = (y, mo) => new Date(Date.UTC(y, mo, 0)).getUTCDate();
+  if (from === to || r.bysetpos) return null;
+  if (r.freq === 'WEEKLY' && r.byday) {
+    const was = RR_DAYS[dow(from)], now = RR_DAYS[dow(to)]; if (was === now || !r.byday.includes(was)) return null;
+    return buildRule({ ...r, byday: [...new Set(r.byday.map((x) => (x === was ? now : x)))].sort((p, q) => RR_DAYS.indexOf(p) - RR_DAYS.indexOf(q)) });
+  }
+  if (r.freq === 'MONTHLY' && r.byday?.length === 1 && !r.bymonthday) {
+    const last = r.byday[0].startsWith('-1') && b.d + 7 > len(b.y, b.mo);
+    return buildRule({ ...r, byday: [`${last ? -1 : Math.ceil(b.d / 7)}${RR_DAYS[dow(to)]}`] });
+  }
+  if (r.freq === 'MONTHLY' && r.bymonthday && !r.byday) {
+    const eom = (t) => t.d === len(t.y, t.mo), hit = (x) => x === a.d || (x === -1 && eom(a)); if (!r.bymonthday.some(hit)) return null;
+    return buildRule({ ...r, bymonthday: [...new Set(r.bymonthday.map((x) => (hit(x) ? (x === -1 && eom(b) ? -1 : b.d) : x)))] });
+  }
+  if (r.freq === 'YEARLY' && !r.byday && (r.bymonth || r.bymonthday) && (r.bymonth?.length || 1) === 1 && (r.bymonthday?.length || 1) === 1) return buildRule({ ...r, bymonth: r.bymonth ? [b.mo] : null, bymonthday: r.bymonthday ? [b.d] : null });
+  return null;
+}
+// Pierwszy dzień zmienionej serii: musi pasować do reguły, bo inaczej Google dolicza dodatkowe wystąpienie
+export function firstMatch(rule, start, delta) {
+  const r = parseRule(rule), free = { ...r, count: null, until: null, interval: 1 }, one = r.freq !== 'WEEKLY' || r.byday?.length === 1;
+  const t = ymd(start + delta), x = r.freq === 'MONTHLY' ? dayFromYmd(t.y, t.mo, 1) : one ? start + delta : Math.min(start, start + delta);
+  return expandDays(free, x, x, x + 400)[0] ?? start + delta;
+}
+// Zmiana serii z godzinnej na całodniową (i odwrotnie): daty w UNTIL, EXDATE i RDATE muszą być tego samego rodzaju co początek
+export function retypeRecurrence(list, allDay, min = 0, oldMin = 0) { // oldMin: dotychczasowa godzina serii
+  const p = (n) => String(n).padStart(2, '0');
+  return list.map((x) => {
+    if (/^RRULE:/i.test(x)) { const r = parseRule(x); if (!r.until) return x; const d = untilDay(r.until); return buildRule({ ...r, until: untilString(allDay && msAt(d, oldMin) > untilMs(r.until) ? d - 1 : d, allDay) }); } // koniec przed godziną wydarzenia: tego dnia już go nie było
+    const m = /^(EXDATE|RDATE)[^:]*:(.+)$/i.exec(x); if (!m) return x;
+    const days = m[2].split(',').map((v) => { const d = ymd(untilDay(v)); return `${d.y}${p(d.mo)}${p(d.d)}`; });
+    return allDay ? `${m[1]};VALUE=DATE:${days.join(',')}` : `${m[1]};TZID=Europe/Warsaw:${days.map((d) => `${d}T${p(Math.floor(min / 60))}${p(min % 60)}00`).join(',')}`;
+  });
 }
 // Ile wystąpień jest przed danym dniem (do podziału serii z COUNT)
 export function countBefore(ruleStr, startDay, beforeDay, startMin = 0) {

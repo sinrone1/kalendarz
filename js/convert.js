@@ -1,11 +1,11 @@
 // Zamiana zadania na wydarzenie i odwrotnie. Google nie ma takiej operacji: otwieramy wypełniony edytor, po „Add” powstaje nowa pozycja, a stara jest usuwana (z Undo).
-import * as D from './dates.js?v=20261229195733';
-import { S, newDraft, deleteEvent, evColor, getMaster, flush } from './store.js?v=20261229195733';
-import { T, childrenOf, deleteTask, flushTasks, isTmp, parseNotes, UNDO_MS } from './tasks.js?v=20261229195733';
-import { toast, actionSheet } from './ui.js?v=20261229195733';
-import { openEditor, applyDefaultReminder } from './sheets.js?v=20261229195733';
-import { openTaskEditor } from './tasksheets.js?v=20261229195733';
-import { parseRule, buildRule, countBefore } from './rrule.js?v=20261229195733';
+import * as D from './dates.js?v=20261230140825';
+import { S, newDraft, deleteEvent, evColor, getMaster, flush } from './store.js?v=20261230140825';
+import { T, childrenOf, deleteTask, flushTasks, isTmp, parseNotes, UNDO_MS } from './tasks.js?v=20261230140825';
+import { toast, actionSheet } from './ui.js?v=20261230140825';
+import { openEditor, applyDefaultReminder } from './sheets.js?v=20261230140825';
+import { openTaskEditor } from './tasksheets.js?v=20261230140825';
+import { parseRule, buildRule, countBefore } from './rrule.js?v=20261230140825';
 
 const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 function nearestColorId(hex) { // wydarzenia mają stałą paletę Google: bierzemy najbliższy kolor
@@ -34,10 +34,11 @@ export function taskToEvent(ctx, task, st) {
     draft: dr, heading: 'Task → Event',
     hint: 'The task is deleted after you tap Add. ' + (st.p ? 'Events have no priority, so it is not kept. ' : '') + (kids.length ? 'Subtasks are listed in the notes.' : ''),
     onAdded: async (nev) => {
-      if (navigator.onLine) await flush().catch(() => {});
+      const sent = () => !S.queue.some((q) => q.type === 'insert' && q.id === nev.id);
+      if (navigator.onLine) for (let i = 0; i < 3 && !sent(); i++) { const f = await flush().catch(() => null); if (!f || f.stalled) break; }
       if (!S.events.get(nev.key)) { toast('Could not create the event. The task was kept.', { kind: 'error' }); return; }
       const cur = T.tasks.find((x) => x.listId === task.listId && x.id === task.id) || task;
-      const undo = deleteTask(cur);
+      const undo = deleteTask(cur, sent() ? {} : { needsEvent: nev.id }); // offline: zadanie zniknie dopiero, gdy Google przyjmie wydarzenie
       toast('Converted to event', { ms: UNDO_MS, action: { label: 'Undo', fn: async () => { undo(); await deleteEvent(S.events.get(nev.key) || nev, 'all'); ctx.refresh?.(); } } });
     },
   });

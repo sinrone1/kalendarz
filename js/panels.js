@@ -1,15 +1,15 @@
-import { accounts, canAdd, nsOf, needsSignIn, grouped, addAccount, signInAccount, removeAccount } from './accounts.js?v=20261229195733';
-import { fireworks } from './fireworks.js?v=20261229195733';
-import { sound, setSoundOn } from './sound.js?v=20261229195733';
+import { accounts, canAdd, nsOf, needsSignIn, grouped, addAccount, signInAccount, removeAccount } from './accounts.js?v=20261230140825';
+import { fireworks } from './fireworks.js?v=20261230140825';
+import { sound, setSoundOn } from './sound.js?v=20261230140825';
 // Panele: wyszukiwarka, kalendarze, ustawienia.
-import * as D from './dates.js?v=20261229195733';
-import { S, subscribe, calById, calSets, activeSet, createSet, applySet, renameSet, deleteSet, dropAccount, createCalendar, editCalendar, removeCalendar, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261229195733';
-import { MAP_APPS } from './places.js?v=20261229195733';
-import { h, sheet, actionSheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent, TEXT_SIZES, applyTextScale, FONTS, applyFont, fontOf, TEMPLATES, applyTemplate } from './ui.js?v=20261229195733';
-import { support, requestPermission } from './notify.js?v=20261229195733';
-import * as db from './db.js?v=20261229195733';
-import { searchTasks, syncEverything, tasksEnabled, T, listById, setListInCalendar, listColor, activeLists, dropAccountTasks } from './tasks.js?v=20261229195733';
-import { dueLabel, openListSheet } from './tasksheets.js?v=20261229195733';
+import * as D from './dates.js?v=20261230140825';
+import { S, subscribe, calById, calSets, activeSet, createSet, applySet, renameSet, deleteSet, dropAccount, createCalendar, editCalendar, removeCalendar, calName, evColor, searchLocal, searchRemote, setCalendarVisible, syncAll, writableCals, saveSettings, logoutAndWipe, canEdit, emit } from './store.js?v=20261230140825';
+import { MAP_APPS } from './places.js?v=20261230140825';
+import { h, sheet, actionSheet, toast, ICON, $, applyTheme, ACCENTS, applyAccent, TEXT_SIZES, applyTextScale, FONTS, applyFont, fontOf, TEMPLATES, applyTemplate } from './ui.js?v=20261230140825';
+import { support, requestPermission } from './notify.js?v=20261230140825';
+import * as db from './db.js?v=20261230140825';
+import { searchTasks, syncEverything, tasksEnabled, T, listById, setListInCalendar, listColor, activeLists, dropAccountTasks } from './tasks.js?v=20261230140825';
+import { dueLabel, openListSheet } from './tasksheets.js?v=20261230140825';
 
 // ---- wyszukiwarka ---------------------------------------------------------------------------------------
 export function openSearch(ctx) {
