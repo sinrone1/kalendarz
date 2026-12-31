@@ -1,10 +1,10 @@
-import { sound } from '../sound.js?v=20261230140825';
+import { sound } from '../sound.js?v=20261231111334';
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261230140825';
-import { eventImageUrl, imageUrlNow } from '../api.js?v=20261230140825';
-import { setAllDayOrder } from '../tasks.js?v=20261230140825';
-import { S, adSorter, adHash, adOrder, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261230140825';
-import { h, createFader, easeHeight, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261230140825';
+import * as D from '../dates.js?v=20261231111334';
+import { eventImageUrl, imageUrlNow } from '../api.js?v=20261231111334';
+import { setAllDayOrder } from '../tasks.js?v=20261231111334';
+import { S, adSorter, adHash, adOrder, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261231111334';
+import { h, createFader, easeHeight, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261231111334';
 
 const SNAP = 15;
 const SLOP = 14; // px: o tyle trzeba ruszyć palcem po podniesieniu, żeby cokolwiek się przesunęło (drgnięcie palca nic nie zmienia)
@@ -132,7 +132,11 @@ export function createGrid(ctx, mode, anchor) {
   function evBox(seg, day) {
     const { ev, a, b } = seg;
     const c = evColor(ev);
-    const top = (seg.pin ? seg.top : a) * ppm, height = seg.pin || Math.max(14, (b - a) * ppm - 1);
+    // skrócona doba (Day starts / Day ends): blok wydarzenia przez północ zaczyna się i kończy na widocznej krawędzi, więc tytuł nie chowa się w ukrytych godzinach
+    const va = !seg.pin && seg.cont && b > H0 * 60 ? Math.max(a, H0 * 60) : a, vb = !seg.pin && seg.contEnd && a < H1 * 60 ? Math.min(b, H1 * 60) : b;
+    const top = (seg.pin ? seg.top : va) * ppm, height = seg.pin || Math.max(14, (vb - va) * ppm - 1);
+    const cross = !ev.task && (seg.cont || seg.contEnd), wd = cross ? D.WD_SHORT[D.dow(ev.endDay)] : '';
+    const tLbl = !cross ? D.fmtTime(a) : seg.cont ? (mode === 'week' || (strip && SN > 3) ? `→${D.fmtMs(ev.e)}` : seg.contEnd && !strip ? `until ${wd} ${D.fmtMs(ev.e)}` : `until ${D.fmtMs(ev.e)}`) : mode === 'week' || (strip && SN > 3) ? D.fmtTime(a) : `${D.fmtTime(a)} → ${strip ? '' : wd + ' '}${D.fmtMs(ev.e)}`;
     const editable = canEdit(ev); // przenosić można także wydarzenia przechodzące przez północ; długość zmienia się tylko przy wydarzeniu w obrębie jednego dnia
     const resizable = editable && !seg.cont && !seg.contEnd;
     const time = `${D.fmtTime(a)}–${D.fmtTime(b === 1440 ? 1440 : b)}`;
@@ -141,8 +145,8 @@ export function createGrid(ctx, mode, anchor) {
       class: `ev ${seg.pin ? (seg.two ? 'pin' : 'pin one') : height < 30 * TS ? 's' : ''} ${seg.cont ? 'cont' : ''} ${editable ? 'editable' : ''} ${ev.task ? 'task' : ''} ${ev.done ? 'done' : ''}`, dataset: { key: ev.key },
       style: { top: `${top}px`, height: `${height}px`, '--c': c, '--bg': bgTint(c, 0.3), '--fg': fgTint(c, 0.62) },
     },
-    !short && h('div', { class: 'm tmr' }, ev.allDay ? '' : D.fmtTime(a)),
-    h('div', { class: 't' }, ev.task ? taskDot(ev) : null, seg.pin ? h('span', { class: 'tx' }, ev.title || '(No title)') : ev.title || '(No title)', short && !seg.pin ? h('span', { class: 'tm' }, ' ' + D.fmtTime(a)) : null),
+    !short && h('div', { class: 'm tmr' }, ev.allDay ? '' : tLbl),
+    h('div', { class: 't' }, ev.task ? taskDot(ev) : null, seg.pin ? h('span', { class: 'tx' }, ev.title || '(No title)') : ev.title || '(No title)', short && !seg.pin ? h('span', { class: 'tm' }, ' ' + tLbl) : null),
     height >= 84 * TS && ev.location ? h('div', { class: 'm loc' }, ev.location) : null,
     null); // bez uchwytu do rozciągania: długość zmienia się w edytorze
     void time;

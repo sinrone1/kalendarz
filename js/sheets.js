@@ -1,16 +1,16 @@
-import { grouped } from './accounts.js?v=20261230140825';
-import { eventToTask } from './convert.js?v=20261230140825';
-import { tasksEnabled } from './tasks.js?v=20261230140825';
+import { grouped } from './accounts.js?v=20261231111334';
+import { eventToTask } from './convert.js?v=20261231111334';
+import { tasksEnabled } from './tasks.js?v=20261231111334';
 // Arkusze: szczegóły wydarzenia, edytor, szybkie dodawanie (język naturalny + dyktowanie), wybór zakresu serii.
-import * as D from './dates.js?v=20261230140825';
-import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261230140825';
-import { placeSuggest, mapLink } from './places.js?v=20261230140825';
-import { ruleToState, composeRule, repeatRows } from './repeat.js?v=20261230140825';
-import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261230140825';
-import { parseQuick } from './parser.js?v=20261230140825';
-import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker } from './ui.js?v=20261230140825';
-import { placePhotoUrl, mapSnapshotUrl, shrinkImage, uploadImage, eventImageUrl, imageUrlNow } from './api.js?v=20261230140825';
-import { timeBtn } from './timepick.js?v=20261230140825';
+import * as D from './dates.js?v=20261231111334';
+import { S, calById, calName, evColor, canEdit, writableCals, defaultCalendar, draftFromEvent, newDraft, createEvent, updateEvent, deleteEvent, effectiveReminders, getMaster, cachedMaster, UNDO_MS } from './store.js?v=20261231111334';
+import { placeSuggest, mapLink } from './places.js?v=20261231111334';
+import { ruleToState, composeRule, repeatRows } from './repeat.js?v=20261231111334';
+import { parseRule, buildRule, describeRule, untilString, untilDay } from './rrule.js?v=20261231111334';
+import { parseQuick } from './parser.js?v=20261231111334';
+import { h, sheet, actionSheet, toast, ICON, linkify, rgba, isLight, growTitle, notesField, splitEmoji, withEmoji, emojiButton, gradientPicker } from './ui.js?v=20261231111334';
+import { placePhotoUrl, mapSnapshotUrl, shrinkImage, uploadImage, eventImageUrl, imageUrlNow } from './api.js?v=20261231111334';
+import { timeBtn } from './timepick.js?v=20261231111334';
 
 export const remText = (m) => m === 0 ? 'At time of event' : m < 60 ? `${m} min before` : m < 1440 ? `${m / 60} h before` : m % 10080 === 0 ? `${m / 10080} ${m / 10080 === 1 ? 'week' : 'weeks'} before` : `${m / 1440} ${m / 1440 === 1 ? 'day' : 'days'} before`;
 export const REM_OPTIONS = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
@@ -114,7 +114,7 @@ export function openEditor(ctx, { ev = null, draft = null, duplicateOf = null, h
   const remCard = h('div', { class: 'card' });
   const colorRow = h('div', { class: 'swatches' });
 
-  let multiDay = null;
+  let multiDay = null, rolled = false; // rolled: datę końca przesunęła aplikacja, bo wybrana godzina wypadała przed początkiem
   const syncTravelLater = () => queueMicrotask(() => { try { syncTravel(); } catch { /* jeszcze nie utworzone */ } });
   function renderTime() {
     syncTravelLater();
@@ -143,9 +143,9 @@ export function openEditor(ctx, { ev = null, draft = null, duplicateOf = null, h
       const setS = (day, min) => { const dur = dr.endMs - dr.startMs; dr.startMs = D.msAt(day, min); dr.endMs = dr.startMs + dur; dr.startDay = D.dayOf(dr.startMs); sd.value = D.isoDate(D.dayOf(dr.startMs)); ed.value = D.isoDate(D.dayOf(dr.endMs)); st.set(D.minOf(dr.startMs)); et.set(D.minOf(dr.endMs)); renderRep(); };
       const setE = (day, min) => { dr.endMs = D.msAt(day, min); ed.value = D.isoDate(D.dayOf(dr.endMs)); et.set(D.minOf(dr.endMs)); };
       const sd = dayIn('f-start', dr.startMs, (d) => setS(d, D.minOf(dr.startMs)));
-      const ed = dayIn('f-end', dr.endMs, (d) => setE(d, D.minOf(dr.endMs)));
+      const ed = dayIn('f-end', dr.endMs, (d) => { rolled = false; setE(d, D.minOf(dr.endMs)); });
       const st = timeBtn({ id: 'f-start-t', minutes: D.minOf(dr.startMs), title: 'Start', onPick: (m) => setS(D.dayOf(dr.startMs), m) });
-      const et = timeBtn({ id: 'f-end-t', minutes: D.minOf(dr.endMs), title: 'End', onPick: (m) => setE(D.dayOf(dr.endMs), m) });
+      const et = timeBtn({ id: 'f-end-t', minutes: D.minOf(dr.endMs), title: 'End', onPick: (m) => { let d = D.dayOf(dr.endMs); const s0 = D.dayOf(dr.startMs); if (d <= s0 && m <= D.minOf(dr.startMs)) { d = s0 + 1; rolled = true; } else if (rolled && d === s0 + 1 && m > D.minOf(dr.startMs)) { d = s0; rolled = false; } setE(d, m); } }); // koniec wcześniejszy niż początek = następny dzień (18:00–09:00)
       timeCard.append(h('div', { class: 'row' }, h('label', { for: 'f-start' }, 'Start'), h('div', { class: 'inl dt' }, sd, st)), h('div', { class: 'row' }, h('label', { for: 'f-end' }, 'End'), h('div', { class: 'inl dt' }, ed, et)));
     }
   }

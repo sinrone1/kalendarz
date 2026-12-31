@@ -1,6 +1,6 @@
 // Fajerwerki noworoczne: 1 stycznia przy pierwszym otwarciu aplikacji, raz w roku na danym urządzeniu.
-import { h } from './ui.js?v=20261230140825';
-import { sound } from './sound.js?v=20261230140825';
+import { h } from './ui.js?v=20261231111334';
+import { sound } from './sound.js?v=20261231111334';
 
 const KEY = 'kal.newYear', SHOW = 9000, OUT = 700;
 const COLORS = ['#ff5a5f', '#ffb52e', '#ffe66d', '#4ade80', '#38bdf8', '#818cf8', '#e879f9', '#ff8ad1', '#ffffff'];
