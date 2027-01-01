@@ -1,9 +1,9 @@
-import { needsSignIn, nsOf, rawOf } from './accounts.js?v=20270101143538';
+import { needsSignIn, nsOf, rawOf } from './accounts.js?v=20270101145233';
 // Stan aplikacji, cache, synchronizacja dwukierunkowa z Google Calendar, kolejka zmian offline.
-import * as D from './dates.js?v=20270101143538';
-import { api, ApiError } from './api.js?v=20270101143538';
-import * as db from './db.js?v=20270101143538';
-import { parseRule, buildRule, countBefore, untilString, untilFromMs, shiftRule, firstMatch, retypeRecurrence } from './rrule.js?v=20270101143538';
+import * as D from './dates.js?v=20270101145233';
+import { api, ApiError } from './api.js?v=20270101145233';
+import * as db from './db.js?v=20270101145233';
+import { parseRule, buildRule, countBefore, untilString, untilFromMs, shiftRule, firstMatch, retypeRecurrence } from './rrule.js?v=20270101145233';
 
 const blocked = (op) => needsSignIn(op.calId) || (op.dest && needsSignIn(op.dest)); // zmiana czeka na ponowne logowanie do swojego konta
 export const KEY_SEP = '\u0001';
@@ -406,7 +406,8 @@ async function enqueue(op) {
 async function dropOp(op) { S.queue = S.queue.filter((x) => x !== op); await db.queueTable.delMany([op.qid]); }
 export const pendingCount = () => S.queue.length;
 
-async function putLocal(raw, calId) { const ev = norm(raw, calId); S.events.set(ev.key, ev); await db.eventsTable.putMany([evRecord(ev)]); return ev; }
+const setLocal = (raw, calId) => { const ev = norm(raw, calId); S.events.set(ev.key, ev); return ev; };
+async function putLocal(raw, calId) { const ev = setLocal(raw, calId); await db.eventsTable.putMany([evRecord(ev)]); return ev; }
 async function delLocal(calId, id) { const k = keyOf(calId, id); S.events.delete(k); await db.eventsTable.delMany([k]); }
 
 // odpowiedź z Google + zmiany, które czekają jeszcze w kolejce: na ekranie zostaje najnowsza wersja
@@ -429,7 +430,12 @@ async function runOp(op) {
     try { await api.remove(op.calId, op.id); } catch (e) { if (!(e instanceof ApiError && (e.status === 404 || e.status === 410))) throw e; }
     touch(op.calId, op.id, { gone: true });
   } else if (op.type === 'move') {
-    const r = await api.move(op.calId, op.id, op.dest); await delLocal(op.calId, op.id); if (r.id !== op.id) await delLocal(op.dest, op.id); await putLocal(r, op.dest); touch(op.calId, op.id, { gone: true }); touch(op.dest, r.id, { updated: r.updated });
+    const r = await api.move(op.calId, op.id, op.dest);
+    touch(op.calId, op.id, { gone: true }); touch(op.dest, r.id, { updated: r.updated });
+    const later = S.queue.filter((x) => x !== op && x.calId === op.dest && x.id === op.id);
+    if (!later.some((x) => x.type === 'delete' || x.type === 'move')) { let raw = r; for (const x of later) if (x.type === 'patch') raw = mergeNulls(JSON.parse(JSON.stringify(raw)), x.body); await putLocal(raw, op.dest); }
+    if (!S.queue.some((x) => x !== op && x.type === 'move' && x.id === op.id && x.dest === op.calId)) await delLocal(op.calId, op.id); // chyba że zaraz wraca do tego kalendarza
+    if (r.id !== op.id) await delLocal(op.dest, op.id);
   }
 }
 let flushPromise = null;
@@ -510,34 +516,34 @@ function needOnline() {
 }
 
 // ---- mutacje --------------------------------------------------------------------------------------------------------------
+const soon = (pr) => Promise.race([pr.catch((e) => console.warn('db', e)), new Promise((res) => setTimeout(res, 400))]);
 export async function createEvent(draft) {
   const id = uid();
   const body = stripNulls(toBody({ ...draft, id: null }));
   body.id = id;
   const now = new Date().toISOString();
   const raw = { kind: 'calendar#event', status: 'confirmed', created: now, updated: now, ...body };
-  const ev = await putLocal(raw, draft.calId);
-  await enqueue({ type: 'insert', calId: draft.calId, id, body });
-  reveal(draft.calId); emit('data'); kick();
+  // ekran i kolejka od razu, zapis w pamięci telefonu w tle: zacięta pamięć nie może schować wydarzenia
+  const ev = setLocal(raw, draft.calId);
+  const saved = Promise.all([db.eventsTable.putMany([evRecord(ev)]), enqueue({ type: 'insert', calId: draft.calId, id, body })]);
+  reveal(draft.calId); emit('data'); kick(20);
+  await soon(saved);
   return ev;
-}
-async function patchLocal(ev, body) {
-  const raw = mergeNulls(JSON.parse(JSON.stringify((S.events.get(ev.key) || ev).raw)), body);
-  return putLocal(raw, ev.calId);
 }
 export async function updateEvent(ev, draft, scope = 'this') {
   const inst = !!ev.recurringId;
   if (!inst || scope === 'this') {
     const body = toBody(draft, { instance: inst });
     // zmiana kalendarza (dozwolona tylko dla zwykłych wydarzeń i całych serii)
-    await patchLocal(ev, body);
-    await enqueue({ type: 'patch', calId: ev.calId, id: ev.id, body });
-    if (draft.calId && draft.calId !== ev.calId && !inst) {
-      await enqueue({ type: 'move', calId: ev.calId, id: ev.id, dest: draft.calId });
-      await delLocal(ev.calId, ev.id);
-      const raw = mergeNulls(JSON.parse(JSON.stringify(ev.raw)), body); await putLocal(raw, draft.calId); reveal(draft.calId);
-    }
-    emit('data'); kick();
+    // jak przy dodawaniu: najpierw ekran i kolejka, bez czekania na pamięć telefonu; wydarzenie jest widoczne w każdej chwili
+    const move = draft.calId && draft.calId !== ev.calId && !inst;
+    const raw = mergeNulls(JSON.parse(JSON.stringify((S.events.get(ev.key) || ev).raw)), body);
+    const now = setLocal(raw, move ? draft.calId : ev.calId); if (move) S.events.delete(ev.key);
+    const saved = Promise.all([move ? db.eventsTable.delMany([ev.key]) : null, db.eventsTable.putMany([evRecord(now)]),
+      enqueue({ type: 'patch', calId: ev.calId, id: ev.id, body }), move ? enqueue({ type: 'move', calId: ev.calId, id: ev.id, dest: draft.calId }) : null]);
+    if (move) reveal(draft.calId);
+    emit('data'); kick(20);
+    await soon(saved);
     return;
   }
   needOnline();

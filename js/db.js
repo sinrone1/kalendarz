@@ -29,23 +29,29 @@ function open() {
   return dbp;
 }
 const wrap = (rq) => new Promise((res, rej) => { rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error); });
-async function tx(store, mode, fn, retry = true) {
+// iOS potrafi zaciąć zapis bez żadnego błędu (np. po powrocie z tła). Po STUCK ms uznajemy połączenie za martwe i otwieramy nowe.
+const STUCK = 4000;
+const limited = (pr) => { let t; return Promise.race([pr, new Promise((_, rej) => { t = setTimeout(() => rej(Object.assign(new Error('storage connection closed'), { name: 'InvalidStateError' })), STUCK); })]).finally(() => clearTimeout(t)); };
+async function tx(store, mode, fn, retry = true) { return limited(txRun(store, mode, fn)).catch(async (e) => {
+  // połączenie zamknięte przez system albo zacięte: otwieramy bazę ponownie i próbujemy raz jeszcze
+  if (retry && (e?.name === 'InvalidStateError' || e?.name === 'TransactionInactiveError' || e?.name === 'AbortError' || /closing|closed/i.test(e?.message || ''))) {
+    try { dbCur?.close(); } catch { /* już zamknięte */ }
+    dbp = null;
+    return tx(store, mode, fn, false);
+  }
+  // pamięć podręczna to tylko kopia: jej błąd nie może zatrzymać zapisu do Google ani zdjąć wydarzenia z ekranu
+  if (mode === 'readwrite') { console.warn('db', store, e); return null; }
+  throw e;
+}); }
+async function txRun(store, mode, fn) {
   const db = await open();
   if (!db) return null;
-  try {
+  {
     const t = db.transaction(store, mode);
     const done = new Promise((res, rej) => { t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); });
     const out = await fn(t.objectStore(store));
     await done;
     return out;
-  } catch (e) {
-    // połączenie zamknięte przez system (np. po powrocie z tła): otwieramy bazę ponownie i próbujemy raz jeszcze
-    if (retry && (e?.name === 'InvalidStateError' || e?.name === 'TransactionInactiveError' || /closing|closed/i.test(e?.message || ''))) {
-      if (dbp) { try { (await dbp)?.close(); } catch { /* już zamknięte */ } }
-      dbp = null;
-      return tx(store, mode, fn, false);
-    }
-    throw e;
   }
 }
 
