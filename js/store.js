@@ -1,9 +1,9 @@
-import { needsSignIn, nsOf, rawOf } from './accounts.js?v=20270101122419';
+import { needsSignIn, nsOf, rawOf } from './accounts.js?v=20270101143538';
 // Stan aplikacji, cache, synchronizacja dwukierunkowa z Google Calendar, kolejka zmian offline.
-import * as D from './dates.js?v=20270101122419';
-import { api, ApiError } from './api.js?v=20270101122419';
-import * as db from './db.js?v=20270101122419';
-import { parseRule, buildRule, countBefore, untilString, untilFromMs, shiftRule, firstMatch, retypeRecurrence } from './rrule.js?v=20270101122419';
+import * as D from './dates.js?v=20270101143538';
+import { api, ApiError } from './api.js?v=20270101143538';
+import * as db from './db.js?v=20270101143538';
+import { parseRule, buildRule, countBefore, untilString, untilFromMs, shiftRule, firstMatch, retypeRecurrence } from './rrule.js?v=20270101143538';
 
 const blocked = (op) => needsSignIn(op.calId) || (op.dest && needsSignIn(op.dest)); // zmiana czeka na ponowne logowanie do swojego konta
 export const KEY_SEP = '\u0001';
@@ -296,6 +296,14 @@ export async function setCalendarVisible(calId, visible) {
   if (visible && !S.sync[calId]) { const c = calById(calId); if (c) { try { await syncCal(c); await persistMeta(); emit('data'); } catch { /* sync ponowi */ } } }
 }
 
+// Wydarzenie zapisane w ukrytym kalendarzu znikało z ekranu zaraz po zapisie, choć było w Google: taki kalendarz włączamy i mówimy o tym
+function reveal(calId) {
+  const c = calById(calId); if (!c || !S.hidden.has(calId)) return;
+  setCalendarVisible(calId, true).catch(() => { /* zapis ustawień ponowi się przy następnej zmianie */ });
+  setTimeout(() => syncAll(), 1500); // w czasie ukrycia kalendarz nie był odświeżany
+  bus.dispatchEvent(new CustomEvent('revealed', { detail: { id: calId, name: calName(c) } }));
+}
+
 // ---- zestawy kalendarzy ------------------------------------------------------------------------------------------------
 // Zestaw = które kalendarze i projekty zadań są ukryte. Zmiana widoczności przy włączonym zestawie zapisuje się w tym zestawie.
 export const calSets = () => S.settings.calSets || [];
@@ -510,7 +518,7 @@ export async function createEvent(draft) {
   const raw = { kind: 'calendar#event', status: 'confirmed', created: now, updated: now, ...body };
   const ev = await putLocal(raw, draft.calId);
   await enqueue({ type: 'insert', calId: draft.calId, id, body });
-  emit('data'); kick();
+  reveal(draft.calId); emit('data'); kick();
   return ev;
 }
 async function patchLocal(ev, body) {
@@ -527,15 +535,16 @@ export async function updateEvent(ev, draft, scope = 'this') {
     if (draft.calId && draft.calId !== ev.calId && !inst) {
       await enqueue({ type: 'move', calId: ev.calId, id: ev.id, dest: draft.calId });
       await delLocal(ev.calId, ev.id);
-      const raw = mergeNulls(JSON.parse(JSON.stringify(ev.raw)), body); await putLocal(raw, draft.calId);
+      const raw = mergeNulls(JSON.parse(JSON.stringify(ev.raw)), body); await putLocal(raw, draft.calId); reveal(draft.calId);
     }
     emit('data'); kick();
     return;
   }
   needOnline();
   const master = await getMaster(ev);
-  if (scope === 'all') return patchSeries(ev, draft, master);
-  return splitSeries(ev, draft, master);
+  const r = await (scope === 'all' ? patchSeries : splitSeries)(ev, draft, master);
+  if (draft.calId && draft.calId !== ev.calId) reveal(draft.calId);
+  return r;
 }
 export async function getMaster(ev) {
   const id = ev.recurringId || ev.id;

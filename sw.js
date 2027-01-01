@@ -1,6 +1,6 @@
 // Service worker: aplikacja otwiera się bez internetu i może pokazywać powiadomienia systemowe na iOS.
 // Strona zawsze najpierw z sieci (nowa wersja wchodzi od razu), a pliki z numerem wersji z pamięci. Danych z Google nie dotyka.
-const BUILD = '20270101122419', CACHE = 'kal-app-' + BUILD, V = '?v=' + BUILD;
+const BUILD = '20270101143538', CACHE = 'kal-app-' + BUILD, V = '?v=' + BUILD;
 const JS = ['google-shim', 'chrome', 'main', 'accounts', 'api', 'convert', 'dates', 'db', 'dragsort', 'emoji-data', 'fireworks', 'notify', 'panels', 'parser-en', 'parser', 'places', 'repeat', 'rrule', 'sheets', 'sound', 'store', 'tasks', 'tasksheets', 'timepick', 'ui', 'views/agenda', 'views/grid', 'views/month', 'views/tasks', 'views/year'];
 const CORE = ['./', 'app.css' + V, ...JS.map((x) => `js/${x}.js${V}`)];
 const EXTRA = ['manifest.json' + V, 'icons/icon-192.png', 'icons/apple-touch-icon.png', ...['barlow-cond-800i', 'chakra-700', 'figtree', 'jersey-15', 'marcellus', 'playfair-italic', 'press-start'].flatMap((x) => [`fonts/${x}.woff2`, `fonts/${x}-ext.woff2`])];
