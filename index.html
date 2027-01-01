@@ -10,10 +10,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Calendar">
 <meta name="format-detection" content="telephone=no">
-<link rel="manifest" href="manifest.json?v=20270101121953">
+<link rel="manifest" href="manifest.json?v=20270101122419">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="app.css?v=20270101121953">
+<link rel="stylesheet" href="app.css?v=20270101122419">
 <title>Calendar</title>
 </head>
 <body>
@@ -50,10 +50,12 @@
     <h1>Calendar</h1>
     <p id="login-msg"></p>
     <a id="login-btn" class="google-btn" href="#">Sign in with Google</a>
+    <a id="login-acc" class="google-btn" href="#" hidden>Sign in with Google</a>
+    <button id="login-later" type="button" hidden>Not now</button>
     <p id="login-setup" hidden class="setup">Google sign-in is not configured.</p>
   </div>
 </div>
-<script>window.KAL_BUILD = '20270101121953';</script>
+<script>window.KAL_BUILD = '20270101122419';</script>
 <script>
 // samoczynna aktualizacja: przy starcie i po każdym powrocie do aplikacji sprawdza, czy na serwerze jest nowsza wersja
 (function () {
@@ -72,8 +74,8 @@
   setInterval(check, 5 * 60 * 1000);
 })();
 </script>
-<script src="js/google-shim.js?v=20270101121953"></script>
-<script type="module" src="js/chrome.js?v=20270101121953"></script>
-<script type="module" src="js/main.js?v=20270101121953"></script>
+<script src="js/google-shim.js?v=20270101122419"></script>
+<script type="module" src="js/chrome.js?v=20270101122419"></script>
+<script type="module" src="js/main.js?v=20270101122419"></script>
 </body>
 </html>

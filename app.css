@@ -211,6 +211,7 @@ a { color: var(--blue); }
 #login { position: fixed; inset: 0; z-index: 5000; background: radial-gradient(120% 80% at 50% 0%, #1b2233 0%, #000 60%); display: grid; place-items: center; padding: 24px; }
 .login-card { max-width: 380px; text-align: center; } .login-card h1 { margin: 12px 0 8px; font-size: 2rem; letter-spacing: -.02em; } .login-card p { color: var(--t2); font-weight: 500; line-height: 1.5; margin: 0 0 24px; }
 .login-icon img { border-radius: 22px; box-shadow: 0 10px 40px rgba(10, 132, 255, .35); }
+#login-later { display: block; margin: 14px auto 0; min-height: 44px; padding: 0 20px; border: 0; background: none; color: var(--t2); font: inherit; font-weight: 600; }
 .google-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 54px; padding: 0 28px; border-radius: 14px; background: #fff; color: #111; font-weight: 700; font-size: 1rem; text-decoration: none; }
 .setup code { color: #ffd60a; font-size: 0.7647rem; }
 @media (min-width: 700px) { .sheet { border-radius: 18px; margin-bottom: 4vh; } .sheet.tall { height: 88dvh; } }

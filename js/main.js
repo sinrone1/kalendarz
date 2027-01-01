@@ -1,23 +1,23 @@
-import { expired } from './accounts.js?v=20270101121953';
-import { sound, setSoundOn } from './sound.js?v=20270101121953';
+import { expired, signInAccount } from './accounts.js?v=20270101122419';
+import { sound, setSoundOn } from './sound.js?v=20270101122419';
 // Start aplikacji, nawigacja (widoki, daty, gesty przesunięcia), synchronizacja w tle.
-import { newYear } from './fireworks.js?v=20270101121953';
-import * as D from './dates.js?v=20270101121953';
-import { api } from './api.js?v=20270101121953';
-import { S, emit, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, calSets, activeSet, flush, ensureRange } from './store.js?v=20270101121953';
-import { h, $, $$, ICON, onHold, wasHeld, bindPointer, lock, toast, rgba, applyTheme, applyAccent, applyTextScale, applyFont, applyTemplate } from './ui.js?v=20270101121953';
-import { createGrid, stripN } from './views/grid.js?v=20270101121953';
-import { setStripIcon, stripIcon, setMonthIcon, monthIcon } from './chrome.js?v=20270101121953';
-import { createYear } from './views/year.js?v=20270101121953';
-import { createMonth } from './views/month.js?v=20270101121953';
-import { createAgenda } from './views/agenda.js?v=20270101121953';
-import { createTasksView } from './views/tasks.js?v=20270101121953';
-import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20270101121953';
-import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20270101121953';
-import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20270101121953';
-import { openSearch, openCalendars, openSettings, connectAccount } from './panels.js?v=20270101121953';
-import { initNotify, bodyText } from './notify.js?v=20270101121953';
-import { newDraft } from './store.js?v=20270101121953';
+import { newYear } from './fireworks.js?v=20270101122419';
+import * as D from './dates.js?v=20270101122419';
+import { api } from './api.js?v=20270101122419';
+import { S, emit, init, syncAll, subscribe, bus, setUser, saveSettings, dayData, evColor, reschedule as storeReschedule, draftFromEvent, updateEvent, calById, calSets, activeSet, flush, ensureRange } from './store.js?v=20270101122419';
+import { h, $, $$, ICON, onHold, wasHeld, bindPointer, lock, toast, rgba, applyTheme, applyAccent, applyTextScale, applyFont, applyTemplate } from './ui.js?v=20270101122419';
+import { createGrid, stripN } from './views/grid.js?v=20270101122419';
+import { setStripIcon, stripIcon, setMonthIcon, monthIcon } from './chrome.js?v=20270101122419';
+import { createYear } from './views/year.js?v=20270101122419';
+import { createMonth } from './views/month.js?v=20270101122419';
+import { createAgenda } from './views/agenda.js?v=20270101122419';
+import { createTasksView } from './views/tasks.js?v=20270101122419';
+import { openTaskEditor, openTaskQuickAdd } from './tasksheets.js?v=20270101122419';
+import { updateTask, T, initTasks, syncEverything, tasksEnabled, rebuildEvents, openCount } from './tasks.js?v=20270101122419';
+import { openDetails, openEditor, openQuickAdd, askScope, applyDefaultReminder } from './sheets.js?v=20270101122419';
+import { openSearch, openCalendars, openSettings } from './panels.js?v=20270101122419';
+import { initNotify, bodyText } from './notify.js?v=20270101122419';
+import { newDraft } from './store.js?v=20270101122419';
 
 const host = $('#view'), strip = $('#strip'), titleText = $('#titleText'), subtitle = $('#subtitle'), statusChip = $('#status');
 const st = { view: 'day', cursor: D.today(), inst: null, busy: false };
@@ -329,7 +329,7 @@ function paintStatus() {
   else if (S.lastError) { txt = 'Sync error. Tap to retry'; cls = 'err'; }
   statusChip.textContent = txt; statusChip.className = cls; statusChip.hidden = !txt;
 }
-statusChip.addEventListener('click', () => { if (navigator.onLine && S.authRequired) { signAgain(); return; } toast('Syncing…'); syncEverything(); });
+statusChip.addEventListener('click', () => { if (navigator.onLine && S.authRequired) { tellMain(); return; } toast('Syncing…'); syncEverything(); });
 // Gdy palec leży na ekranie, odświeżenie z Google czeka: podmiana listy pod palcem gubiła stuknięcia.
 let fingers = 0, ending = false, settleT = 0, owed = false, guardT = 0;
 const touching = () => fingers > 0 || (!ending && performance.now() < settleT);
@@ -375,6 +375,7 @@ function showLogin(msg, configured = true) {
   $('#login-msg').textContent = msg || 'Sign in with Google to sync your calendars. Google may ask you to sign in again about once an hour.';
   $('#login-btn').hidden = !configured;
   $('#login-setup').hidden = configured;
+  $('#login-acc').hidden = true; $('#login-later').hidden = true;
 }
 function applyTasksSetting() {
   const on = tasksEnabled();
@@ -384,26 +385,35 @@ function applyTasksSetting() {
 }
 // zmiana zestawu: zadania są osobnym źródłem na siatce, więc przeliczamy je razem z kalendarzami
 ctx.setChanged = () => { rebuildEvents(); emit('data'); st.inst?.paint(); updateChrome(); };
-ctx.accountsChanged = () => { toldExpired = ''; updateChrome(); syncEverything(); };
-// dodatkowe konto wymaga ponownego logowania: jeden komunikat z przyciskiem (okno Google otworzy się tylko po tapnięciu)
-let toldExpired = '';
-function tellExpired() {
-  const ex = expired(), k = ex.map((a) => a.email).join(); if (!ex.length) { toldExpired = ''; return; }
-  if (k === toldExpired || !st.inst) return; toldExpired = k;
-  toast(`Sign in again: ${ex[0].email}`, { ms: 9000, action: { label: 'Sign in', fn: () => connectAccount(ctx, ex[0].email) } });
-}
-setInterval(() => { if (!document.hidden) tellExpired(); }, 15000);
-// Wygasłe logowanie głównego konta nie zasłania aplikacji: kalendarz z pamięci zostaje na ekranie, zmiany czekają w kolejce,
-// a logowanie odbywa się na miejscu (okno Google otwiera się tylko po tapnięciu).
-let toldMain = false;
-function signAgain() {
-  window.KalAccounts.again().catch((e) => toast(e instanceof Error && /^You signed in/.test(e.message) ? e.message : 'Sign-in did not finish. If nothing opened, allow pop-ups for this site.', { kind: 'error', ms: 6000, action: { label: 'Try again', fn: signAgain } }));
-}
+ctx.accountsChanged = () => { updateChrome(); syncEverything(); };
+// Wygasłe logowanie zasłania cały ekran (życzenie użytkownika: ma być jasne, czy jest zalogowany). Gdy otwarte jest okno edycji albo coś się
+// pisze, ekran czeka do zamknięcia, żeby nie zgubić wpisanego tekstu. Bez internetu nie zasłania: kalendarz z pamięci zostaje widoczny.
+const later = new Set(); // dodatkowe konta odłożone przyciskiem „Not now” do następnego otwarcia
+const busyNow = () => !!document.querySelector('.sheet-root') || !!document.activeElement?.matches?.('input,textarea,select,[contenteditable="true"]') || touching();
+let loginT = 0;
 function tellMain() {
-  paintStatus(); if (toldMain || !navigator.onLine || document.hidden) return; toldMain = true;
-  toast('Google sign-in expired. Your changes are kept.', { ms: 12000, action: { label: 'Sign\u00a0in', fn: signAgain } });
+  paintStatus(); clearTimeout(loginT);
+  if (!S.authRequired || !navigator.onLine || document.hidden || ($('#login').hidden === false && $('#login-acc').hidden)) return;
+  if (busyNow()) { loginT = setTimeout(tellMain, 600); return; }
+  showLogin('You are signed out of Google. Sign in to sync your calendars and tasks. Your changes are kept.');
 }
-window.addEventListener('kal:signedin', () => { toldMain = false; S.authRequired = false; S.online = true; $('#login').hidden = true; paintStatus(); toast('Signed in'); syncEverything(); });
+function tellExpired() {
+  if (!st.inst || S.authRequired || !navigator.onLine || !$('#login').hidden || busyNow()) return;
+  const a = expired().find((x) => !later.has(x.email)); if (!a) return;
+  showLogin(`You are signed out of ${a.email}. Sign in to sync its calendars and tasks.`);
+  $('#login-btn').hidden = true; $('#login-acc').hidden = false; $('#login-later').hidden = false; $('#login-acc').dataset.email = a.email;
+}
+$('#login-acc').addEventListener('click', (e) => {
+  e.preventDefault(); const email = e.currentTarget.dataset.email;
+  signInAccount(email).then(() => { $('#login').hidden = true; toast(`Signed in: ${email}`); ctx.accountsChanged(); tellExpired(); })
+    .catch((err) => { $('#login-msg').textContent = err instanceof Error && /^You signed in/.test(err.message) ? err.message : 'Sign-in did not finish. Tap “Sign in with Google” again. If nothing opens, allow pop-ups for this site.'; });
+});
+$('#login-later').addEventListener('click', () => { later.add($('#login-acc').dataset.email); $('#login').hidden = true; tellExpired(); });
+setInterval(() => { if (!document.hidden) { if (S.authRequired) tellMain(); else tellExpired(); } }, 15000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tellMain(); });
+window.addEventListener('offline', () => { if (window.__kalRunning) $('#login').hidden = true; });
+window.addEventListener('online', tellMain);
+window.addEventListener('kal:signedin', () => { S.authRequired = false; S.online = true; $('#login').hidden = true; paintStatus(); toast('Signed in'); syncEverything(); setTimeout(tellExpired, 400); });
 ctx.tasksSettingChanged = () => { applyTasksSetting(); syncEverything(); };
 async function startApp() {
   window.__kalRunning = true;
@@ -414,7 +424,7 @@ async function startApp() {
   paintStatus();
   notify = initNotify({ showBanner, openEvent: (k) => { if (String(k).startsWith('task')) { ctx.openTaskKey(k); return; } const ev = S.events.get(k); if (ev) ctx.jumpToEvent(ev); } });
   applyTasksSetting();
-  syncEverything();
+  tellMain(); syncEverything();
   setTimeout(tellExpired, 1200);
   newYear();
 }
@@ -430,7 +440,7 @@ async function boot() {
   S.placePhotos = !!(cfg && cfg.placePhotos); S.mapSnapshots = !!(cfg && cfg.mapSnapshots);
   if (cfg && !cfg.configured) { showLogin('', false); return; }
   const known = !!(S.user && S.calendars.length && window.KalAccounts?.list?.().length); // jest konto i zapisane dane: pokazujemy je od razu, logowanie może poczekać
-  if (cfg && !cfg.loggedIn) { if (!known) { showLogin(); return; } startApp(); return; }
+  if (cfg && !cfg.loggedIn) { if (!known) { showLogin(); return; } S.authRequired = true; startApp(); return; }
   if (cfg && cfg.loggedIn) {
     try { const me = await api.me(); setUser(me); } catch (e) { if (e.reauth && !known) { showLogin('Session expired. Please sign in again.'); return; } }
   } else if (!S.user) { showLogin('Cannot reach the server. Connect to the internet to sign in.'); return; }
