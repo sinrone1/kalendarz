@@ -1,10 +1,10 @@
-import { sound } from '../sound.js?v=20261231111334';
+import { sound } from '../sound.js?v=20270101121953';
 // Widok dnia i tygodnia: sekcja całodniowych na górze + oś czasu z gestami przesuwania i zmiany czasu trwania.
-import * as D from '../dates.js?v=20261231111334';
-import { eventImageUrl, imageUrlNow } from '../api.js?v=20261231111334';
-import { setAllDayOrder } from '../tasks.js?v=20261231111334';
-import { S, adSorter, adHash, adOrder, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20261231111334';
-import { h, createFader, easeHeight, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20261231111334';
+import * as D from '../dates.js?v=20270101121953';
+import { eventImageUrl, imageUrlNow } from '../api.js?v=20270101121953';
+import { setAllDayOrder } from '../tasks.js?v=20270101121953';
+import { S, adSorter, adHash, adOrder, dayData, evColor, gradOf, canEdit, calById, calName, saveSettings } from '../store.js?v=20270101121953';
+import { h, createFader, easeHeight, taskDot, bindPointer, lock, rgba, lighten, bgTint, fgTint, textScale } from '../ui.js?v=20270101121953';
 
 const SNAP = 15;
 const SLOP = 14; // px: o tyle trzeba ruszyć palcem po podniesieniu, żeby cokolwiek się przesunęło (drgnięcie palca nic nie zmienia)

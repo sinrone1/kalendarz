@@ -1,16 +1,17 @@
 // Fajerwerki noworoczne: 1 stycznia przy pierwszym otwarciu aplikacji, raz w roku na danym urządzeniu.
-import { h } from './ui.js?v=20261231111334';
-import { sound } from './sound.js?v=20261231111334';
+import { h } from './ui.js?v=20270101121953';
+import { sound } from './sound.js?v=20270101121953';
 
-const KEY = 'kal.newYear', SHOW = 9000, OUT = 700;
+const KEY = 'kal.newYearSeen', SHOW = 9000, OUT = 700, SEEN = 2500; // SEEN: po tylu ms na ekranie pokaz uznajemy za obejrzany
 const COLORS = ['#ff5a5f', '#ffb52e', '#ffe66d', '#4ade80', '#38bdf8', '#818cf8', '#e879f9', '#ff8ad1', '#ffffff'];
 const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)];
 let live = null;
 
-export function fireworks(year = new Date().getFullYear()) {
+export function fireworks(year = new Date().getFullYear(), onSeen = null) {
   if (live) return;
+  const seen = () => { onSeen?.(); onSeen = null; };
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; // system prosi o mniej ruchu: same życzenia
-  const cv = h('canvas'), skip = h('button', { type: 'button', class: 'fw-skip', onclick: (e) => { e.stopPropagation(); end(); } }, 'Skip');
+  const cv = h('canvas'), skip = h('button', { type: 'button', class: 'fw-skip', onclick: (e) => { e.stopPropagation(); seen(); end(); } }, 'Skip');
   const box = h('div', { class: 'fw', role: 'dialog', 'aria-label': 'Happy New Year' }, cv, h('div', { class: 'fw-t' }, h('span', {}, 'Happy New Year'), h('b', {}, String(year))), skip);
   document.body.append(box); live = box;
   const g = cv.getContext('2d'), k = Math.min(2, devicePixelRatio || 1);
@@ -28,7 +29,7 @@ export function fireworks(year = new Date().getFullYear()) {
     sound('boom');
   };
   const frame = (now) => {
-    const d = Math.min(0.04, (now - (last || now)) / 1000); last = now; t += d * 1000;
+    const d = Math.min(0.04, (now - (last || now)) / 1000); last = now; t += d * 1000; if (t > SEEN) seen();
     fade += d; if (fade > 0.045) { g.globalCompositeOperation = 'destination-out'; g.globalAlpha = 1 - Math.pow(0.0025, fade); g.fillStyle = '#000'; g.fillRect(0, 0, W, H); fade = 0; } // smugi gasną; rzadziej, a mocniej, bo słabe gaszenie zostawia szary osad
     g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
     if (!over && t > next && t < SHOW - 1400) { launch(); if (Math.random() < 0.35) launch(); next = t + (t > SHOW - 3200 ? rnd(160, 300) : rnd(380, 720)); } // finał gęstszy
@@ -52,18 +53,21 @@ export function fireworks(year = new Date().getFullYear()) {
   }
   for (const n of ['touchstart', 'touchmove', 'touchend', 'pointerup', 'pointermove', 'click']) box.addEventListener(n, (e) => e.stopPropagation(), { passive: true }); // nic nie trafia do kalendarza pod spodem
   box.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (over || calm || e.target === skip) return; launch(e.clientX, e.clientY); }); // stuknięcie odpala rakietę w to miejsce
-  if (calm) setTimeout(end, 4000); else raf = requestAnimationFrame(frame);
+  if (calm) setTimeout(() => { if (!document.hidden) seen(); end(); }, 4000); else raf = requestAnimationFrame(frame);
 }
 
+// Rok zapisujemy dopiero po obejrzeniu, nie przed pokazem: przeładowanie do nowej wersji albo szybkie wyjście z aplikacji zjadało życzenia.
+let wait = false, done = '';
 function check() {
-  const d = new Date(); if (d.getMonth() !== 0 || d.getDate() !== 1 || document.hidden) return;
-  const y = String(d.getFullYear());
-  try { if (localStorage.getItem(KEY) === y) return; localStorage.setItem(KEY, y); } catch { if (window.__kalNY) return; window.__kalNY = 1; }
-  setTimeout(() => fireworks(d.getFullYear()), 500);
+  const d = new Date(); if (wait || live || d.getMonth() !== 0 || d.getDate() !== 1 || document.hidden) return;
+  const y = String(d.getFullYear()); if (done === y) return;
+  try { if (localStorage.getItem(KEY) === y) { done = y; return; } } catch { /* tryb prywatny: raz na otwarcie */ }
+  wait = true;
+  setTimeout(() => { wait = false; if (document.hidden) return; fireworks(d.getFullYear(), () => { done = y; try { localStorage.setItem(KEY, y); } catch { /* */ } }); }, 500);
 }
 let armed = false;
 export function newYear() {
   check(); if (armed) return; armed = true;
-  document.addEventListener('visibilitychange', check); // powrót do aplikacji, która czekała w tle
-  const n = new Date(), left = new Date(n.getFullYear() + 1, 0, 1) - n; if (left < 864e5) setTimeout(check, left + 300); // otwarta o północy
+  document.addEventListener('visibilitychange', check); addEventListener('pageshow', check); addEventListener('focus', check); // powrót do aplikacji, która czekała w tle
+  setInterval(check, 2000); // otwarta o północy, także gdy działa od kilku dni
 }
